@@ -14,3 +14,30 @@
         clippy::unwrap_used
     )
 )]
+
+mod class;
+mod code;
+mod container;
+mod debug;
+mod error;
+mod file;
+mod mutf8;
+mod names;
+mod reader;
+mod validate;
+mod value;
+
+pub use class::{ClassData, EncodedField, EncodedMethod, access};
+pub use code::{CatchHandler, CodeItem, Instructions, TryItem};
+pub use container::{DexContainer, Header, Section};
+pub use debug::{DebugInfo, LineEntry};
+pub use error::{DexError, Result};
+pub use file::{
+    CallSite, ClassDef, DexFile, FieldId, FieldIdx, MethodHandle, MethodHandleKind, MethodId,
+    MethodIdx, ProtoId, ProtoIdx, StringIdx, TypeIdx,
+};
+pub use mutf8::DexString;
+pub use value::{
+    Annotation, AnnotationsDirectory, EncodedAnnotation, EncodedValue, MemberAnnotations,
+    Visibility,
+};

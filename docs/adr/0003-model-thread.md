@@ -1,6 +1,6 @@
 # ADR 0003: Model thread dan monitor
 
-- **Status:** Diusulkan
+- **Status:** Diterima
 - **Tanggal:** 2027-01-01
 - **Task:** P0-01, diimplementasikan di P0-06
 

@@ -1,0 +1,10 @@
+[package]
+name = "orata-dex-testkit"
+description = "Pembuat file DEX kecil untuk tes. Tidak ikut di produk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -5,6 +5,13 @@ version = 4
 [[package]]
 name = "orata-dex"
 version = "0.0.0"
+dependencies = [
+ "orata-dex-testkit",
+]
+
+[[package]]
+name = "orata-dex-testkit"
+version = "0.0.0"
 
 [[package]]
 name = "orata-vm"

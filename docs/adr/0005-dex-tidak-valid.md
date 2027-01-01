@@ -1,6 +1,6 @@
 # ADR 0005: Penanganan DEX tidak valid
 
-- **Status:** Diusulkan
+- **Status:** Diterima
 - **Tanggal:** 2027-01-01
 - **Task:** P0-01, diimplementasikan di P0-02 sampai P0-06
 
@@ -19,6 +19,8 @@ Pemeriksaan dibagi tiga lapis:
 | 1. File | Saat DEX dibuka | Header, checksum, batas dan alignment setiap bagian, urutan ID, semua index | File ditolak dengan error bertipe |
 | 2. Method | Sekali, sebelum eksekusi pertama | Opcode dikenal, register di dalam frame, lompatan ke awal instruksi, payload selaras, rentang try/catch, eksekusi tidak melewati akhir kode | `VerifyError` |
 | 3. Eksekusi | Setiap operasi | Kelas objek cocok dengan pemilik field atau method, batas array, jenis elemen, jumlah argumen | Exception Java yang sesuai |
+
+Lapis 1 punya batas biaya: jumlah byte yang diperiksa tidak boleh melewati 64 kali ukuran file ditambah 1 MiB. Tanpa batas ini, file kecil yang merujuk satu item besar dari ribuan tempat bisa membuat validasi berjalan berjam-jam.
 
 Setelah lapis 2 lolos, interpreter boleh mengakses register tanpa pemeriksaan batas. Setiap blok `unsafe` yang memakainya merujuk ke invarian ini.
 
