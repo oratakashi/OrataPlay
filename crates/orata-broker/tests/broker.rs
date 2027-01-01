@@ -1,6 +1,9 @@
 //! Tes integrasi. Program ini berperan sebagai penguji, sebagai broker, dan
 //! sebagai aplikasi di dalam AppContainer.
 
+#[cfg(windows)]
+mod common;
+
 #[cfg(not(windows))]
 fn main() {}
 
@@ -14,17 +17,15 @@ mod windows {
     use std::fs::{self, OpenOptions};
     use std::io::{self, PipeReader, PipeWriter, Read, Write};
     use std::os::windows::fs::OpenOptionsExt;
-    use std::path::{Path, PathBuf};
-    use std::process::{Child, Command, Output, Stdio};
+    use std::process::{Command, Stdio};
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use orata_broker::{Config, run};
     use orata_ipc::{AppRequest, BrokerEvent, Message, OpenMode, Peer, decode};
-    use orata_sandbox::{DataRoot, PipeServer, Profile, connect_pipe, from_arg, from_value};
+    use orata_sandbox::{PipeServer, connect_pipe, from_arg, from_value};
 
-    const WAIT: Duration = Duration::from_secs(20);
-    const IDLE: Duration = Duration::from_secs(3);
+    use super::common::{Fixture, IDLE, Primary, WAIT, broker, data_dir, note, wait_for};
+
     const A: &str = "dev.orata.brokertest.a";
     const B: &str = "dev.orata.brokertest.b";
 
@@ -37,159 +38,8 @@ mod windows {
         }
     }
 
-    struct Fixture {
-        root: PathBuf,
-        pipe: String,
-        data: DataRoot,
-    }
-
-    impl Fixture {
-        fn new() -> Self {
-            let id = std::process::id();
-            let root = std::env::temp_dir().join(format!("orata-broker-{id}"));
-            fs::create_dir(&root).unwrap();
-            let data = DataRoot::create(root.join("data")).unwrap();
-            for package in [A, B] {
-                let dirs = data.app(&Profile::create(package).unwrap()).unwrap();
-                fs::copy(std::env::current_exe().unwrap(), dirs.code.join("app.exe")).unwrap();
-            }
-            let pipe = format!(r"\\.\pipe\orata-broker-test-{id}");
-            Self { root, pipe, data }
-        }
-
-        fn command(&self, args: &[&str]) -> Command {
-            let mut command = Command::new(std::env::current_exe().unwrap());
-            command
-                .arg("broker")
-                .arg(self.data_root())
-                .arg(&self.pipe)
-                .args(args);
-            command
-        }
-
-        fn data_root(&self) -> PathBuf {
-            self.root.join("data")
-        }
-
-        /// Instance utama, setelah pipe-nya siap menerima perintah.
-        fn primary(&self) -> Primary {
-            let mut primary = Primary(self.command(&[]).spawn().unwrap());
-            wait_for("broker siap", || {
-                assert!(primary.0.try_wait().unwrap().is_none(), "broker mati");
-                connect_pipe(&self.pipe).ok()
-            });
-            primary
-        }
-
-        /// Pemanggilan kedua: meneruskan perintah lalu keluar.
-        fn send(&self, args: &[&str]) -> Output {
-            self.command(args).stderr(Stdio::piped()).output().unwrap()
-        }
-
-        fn ok(&self, args: &[&str]) {
-            let output = self.send(args);
-            let error = String::from_utf8_lossy(&output.stderr);
-            assert!(output.status.success(), "{args:?}: {error}");
-        }
-
-        fn start(&self, package: &str) {
-            let exe = self.folder(package, "code").join("app.exe");
-            self.ok(&["start", package, exe.to_str().unwrap()]);
-        }
-
-        /// Diulang sampai aplikasinya selesai handshake.
-        fn tell(&self, package: &str, text: &str) {
-            wait_for("aplikasi siap", || {
-                self.send(&["tell", package, text])
-                    .status
-                    .success()
-                    .then_some(())
-            });
-        }
-
-        fn folder(&self, package: &str, name: &str) -> PathBuf {
-            self.data_root().join("apps").join(package).join(name)
-        }
-
-        /// Baris yang ditulis aplikasi ke `data` miliknya, begitu ada.
-        fn report(&self, package: &str, name: &str) -> String {
-            let path = self.folder(package, "data").join(name);
-            wait_for(name, || {
-                fs::read_to_string(&path)
-                    .ok()
-                    .filter(|text| text.ends_with('\n'))
-            })
-        }
-
-        fn log(&self) -> String {
-            fs::read_to_string(self.data_root().join("logs").join("broker.log")).unwrap_or_default()
-        }
-
-        fn logged(&self, event: &str, package: &str) -> usize {
-            let wanted = format!("\"event\":\"{event}\",\"package\":\"{package}\"");
-            self.log().matches(&wanted).count()
-        }
-
-        /// Aplikasi memegang `alive` tanpa berbagi, jadi bisa dibuka setelah ia mati.
-        fn alive(&self, package: &str) -> bool {
-            let path = self.folder(package, "data").join("alive");
-            OpenOptions::new().read(true).open(path).is_err()
-        }
-
-        fn clear_reports(&self) {
-            for package in [A, B] {
-                let _ = fs::remove_dir_all(self.folder(package, "data"));
-                let profile = Profile::create(package).unwrap();
-                self.data.app(&profile).unwrap();
-            }
-        }
-    }
-
-    impl Drop for Fixture {
-        fn drop(&mut self) {
-            for _ in 0..100 {
-                if fs::remove_dir_all(&self.root).is_ok() {
-                    break;
-                }
-                thread::sleep(Duration::from_millis(100));
-            }
-            let _ = Profile::delete(A);
-            let _ = Profile::delete(B);
-        }
-    }
-
-    /// Broker yang dimatikan saat dibuang, supaya tes gagal tidak meninggalkan proses.
-    struct Primary(Child);
-
-    impl Primary {
-        fn exit(mut self) {
-            wait_for("broker keluar", || self.0.try_wait().unwrap())
-                .success()
-                .then_some(())
-                .expect("broker keluar dengan kode 0");
-        }
-    }
-
-    impl Drop for Primary {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-
-    fn wait_for<T>(what: &str, mut ready: impl FnMut() -> Option<T>) -> T {
-        let deadline = Instant::now() + WAIT;
-        loop {
-            if let Some(value) = ready() {
-                return value;
-            }
-            assert!(Instant::now() < deadline, "menunggu terlalu lama: {what}");
-            thread::sleep(Duration::from_millis(20));
-        }
-    }
-
     fn tests() {
-        let fixture = Fixture::new();
+        let fixture = Fixture::new("broker", [A, B]);
         let run = |name: &str, test: &dyn Fn(&Fixture)| {
             fixture.clear_reports();
             test(&fixture);
@@ -372,36 +222,10 @@ mod windows {
         assert_eq!(fixture.log().matches("broker_start").count(), starts + 1);
     }
 
-    // Peran broker.
-
-    fn broker(root: &str, pipe: &str, args: Vec<String>) {
-        let config = Config {
-            root: PathBuf::from(root),
-            pipe: pipe.to_owned(),
-            idle: IDLE,
-        };
-        let result = run(&config, args, |apps, args| {
-            let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            match args.as_slice() {
-                [] => Ok(()),
-                ["start", package, exe] => apps.start(package, Path::new(exe)),
-                ["stop", package] => apps.stop(package),
-                ["tell", package, text] => apps.send("", package, text.as_bytes().to_vec()),
-                _ => Err(format!("perintah tidak dikenal: {}", args.join(" "))),
-            }
-        })
-        .unwrap();
-        if let Err(reason) = result {
-            eprintln!("{reason}");
-            std::process::exit(1);
-        }
-    }
-
     // Peran aplikasi. Folder `data` ditemukan dari letak exe di `code`.
 
     fn app(input: &str, output: &str) {
-        let exe = std::env::current_exe().unwrap();
-        let data = exe.parent().unwrap().parent().unwrap().join("data");
+        let data = data_dir().unwrap();
         let _alive = OpenOptions::new()
             .write(true)
             .create(true)
@@ -484,14 +308,5 @@ mod windows {
             Err(error) => format!("{:?}", error.kind()),
         };
         format!("read={read} write={write}")
-    }
-
-    fn note(data: &Path, name: &str, line: &str) {
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(data.join(name))
-            .unwrap();
-        writeln!(file, "{line}").unwrap();
     }
 }

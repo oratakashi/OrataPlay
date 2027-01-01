@@ -20,6 +20,8 @@ Proses tepercaya: satu instance per pengguna, tabel proses aplikasi, penerusan p
 
 - Aplikasi dijalankan dengan argumen `--ipc <masuk> <keluar>`, berisi handle pipe.
 - Data ada di `%LOCALAPPDATA%\OrataPlay\`, log di `logs\broker.log`.
-- `tests/broker.rs` menjalankan dirinya sendiri sebagai broker dan sebagai aplikasi, dengan nama pipe dan folder sendiri. Tes ini menunggu broker menganggur, jadi butuh puluhan detik.
+- `tests/broker.rs` menjalankan dirinya sendiri sebagai broker dan sebagai aplikasi, dengan nama pipe dan folder sendiri. Tes ini menunggu broker menganggur, jadi butuh puluhan detik. Fixture-nya di `tests/common/`.
+- `tests/attacker.rs` adalah program penyerang: aplikasi jahat di bawah broker sungguhan. Setiap serangan punya kontrol positif di luar sandbox. Jalankan setelah mengubah broker atau sandbox, dan tambahkan serangan di sana saat ada jalan masuk baru.
+- Program penyerang menaruh file berawalan `orata-attack-` di `Documents` dan folder Startup, membukanya, lalu menghapusnya. Tes internet menyambung ke `1.1.1.1:443` dan meresolusi `example.com`. Tanpa internet tes itu dilewati, kecuali di CI.
 
 Aturan lengkapnya di [[0010-broker|ADR 0010]].

@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-04 selesai, berikutnya P1-05.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-05 selesai, berikutnya P1-06.
 
 ## Daftar isi
 
@@ -292,11 +292,11 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 ### Milestone 1C: Serangan
 
 **P1-05 Program penyerang (M)**
-- [ ] Coba baca `Documents` milik Windows, data aplikasi lain, dan `state`. Hubungi loopback dan internet tanpa izin.
-- [ ] Coba buka proses broker, buat proses anak, buka named pipe aplikasi lain, dan tulis ke registry autostart.
-- [ ] Kirim IPC rusak: panjang palsu, banjir pesan, pesan sebelum handshake.
-- [ ] Setiap serangan punya kontrol positif di luar sandbox, supaya kegagalan membuktikan sandbox bekerja dan bukan tesnya yang salah.
-- [ ] Jadi suite permanen di CI.
+- [x] Coba baca `Documents` milik Windows, data aplikasi lain, dan `state`. Hubungi loopback dan internet tanpa izin.
+- [x] Coba buka proses broker, buat proses anak, buka named pipe aplikasi lain, dan tulis ke registry autostart.
+- [x] Kirim IPC rusak: panjang palsu, banjir pesan, pesan sebelum handshake.
+- [x] Setiap serangan punya kontrol positif di luar sandbox, supaya kegagalan membuktikan sandbox bekerja dan bukan tesnya yang salah.
+- [x] Jadi suite permanen di CI: `crates/orata-broker/tests/attacker.rs` ikut `cargo test --workspace`. Belum pernah dijalankan di runner.
 
 **P1-06 Spike halaman JIT (S)**
 - [ ] Mapping ganda: satu view baca-tulis, satu view baca-eksekusi, di dalam AppContainer.
@@ -835,5 +835,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P1-05.
+1. Kerjakan P1-06.
 2. Siapkan mesin build LineageOS selama Fase 1.
