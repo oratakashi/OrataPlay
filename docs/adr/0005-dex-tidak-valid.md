@@ -1,3 +1,8 @@
+---
+tags: [adr]
+aliases: [ADR 0005]
+---
+
 # ADR 0005: Penanganan DEX tidak valid
 
 - **Status:** Diterima
@@ -39,3 +44,7 @@ Image sistem melewati pemeriksaan yang sama. Jalur khusus untuknya hanya dibuat 
 
 - Kode yang ditolak verifier Android karena tipe tetap bisa mulai berjalan di sini, lalu gagal saat eksekusi.
 - JIT (P5-02) butuh informasi tipe per register. Sebagian pekerjaan verifier tipe akan muncul di sana.
+
+## Terkait
+
+[[ADR]], [[0004-frame-interpreter|ADR 0004]], [[Format DEX]], [[Crate orata-dex]], [[Fuzzing]]

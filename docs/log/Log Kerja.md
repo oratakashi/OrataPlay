@@ -1,0 +1,17 @@
+---
+tags: [log, indeks]
+aliases: [Worklog]
+---
+
+# Log Kerja
+
+> [[Home]] · [[Plan]] · [[Alur Kerja]]
+
+Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditulis sebelum mulai, "Sesudah" setelah selesai. Yang terbaru di atas.
+
+| Tanggal | Pekerjaan | Status |
+| --- | --- | --- |
+| 2027-01-01 | [[P0-03 Decoder dan disassembler]] | Berjalan |
+| 2027-01-01 | [[Handbook Obsidian]] | Selesai |
+| 2027-01-01 | [[P0-02 Parser DEX]] | Selesai |
+| 2027-01-01 | [[P0-01 Workspace]] | Selesai |

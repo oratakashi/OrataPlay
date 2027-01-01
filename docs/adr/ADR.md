@@ -1,0 +1,18 @@
+---
+tags: [adr, indeks]
+aliases: [Daftar ADR, Keputusan arsitektur]
+---
+
+# Keputusan arsitektur
+
+> [[Home]] · [[Arsitektur]] · [[Plan]]
+
+Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulang. Isi keputusan yang sudah diterima tidak diubah, melainkan diganti oleh ADR baru.
+
+| ADR | Keputusan singkat | Status |
+| --- | --- | --- |
+| [[0001-layout-objek\|0001 Layout objek]] | Referensi 32 bit, field selaras dengan `core-oj` | Diterima |
+| [[0002-gc\|0002 Garbage collector]] | Mark-sweep tanpa pemindahan, root presisi | Diterima |
+| [[0003-model-thread\|0003 Model thread dan monitor]] | Satu thread OS per thread Java, satu lock VM | Diterima |
+| [[0004-frame-interpreter\|0004 Frame interpreter]] | Dua larik per frame: nilai dan referensi | Diterima |
+| [[0005-dex-tidak-valid\|0005 Penanganan DEX tidak valid]] | Tiga lapis pemeriksaan, dengan batas biaya | Diterima |

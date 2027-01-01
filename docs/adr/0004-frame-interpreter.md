@@ -1,3 +1,8 @@
+---
+tags: [adr]
+aliases: [ADR 0004]
+---
+
 # ADR 0004: Frame interpreter
 
 - **Status:** Diterima
@@ -41,3 +46,7 @@ Dispatch memakai satu loop dengan `match` atas opcode. Teknik lain hanya dipakai
 - Setiap tulis register menyentuh dua larik. Ini biaya interpreter yang diterima.
 - Peta ini tidak membuktikan kelas objek sudah benar. Itu ditangani ADR 0005.
 - Semua status frame bisa dibaca di titik mana pun, yang dibutuhkan JDWP (P4-10) dan deoptimisasi (P5-02).
+
+## Terkait
+
+[[ADR]], [[0002-gc|ADR 0002]], [[0005-dex-tidak-valid|ADR 0005]], [[Format DEX]], [[Crate orata-vm]]

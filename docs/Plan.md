@@ -1,26 +1,32 @@
+---
+tags: [rencana]
+---
+
 # Plan Implementasi OrataPlay
 
-Dibuat 1 Jan 2027 berdasarkan [docs/PRD.md](docs/PRD.md). PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
+> [[Home]] · Spesifikasi: [[PRD]] · Hasil tiap task: [[Log Kerja]] · Aturan main: [[Alur Kerja]]
+
+Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
 **Status:** Fase 0 berjalan. P0-01 dan P0-02 selesai, berikutnya P0-03.
 
 ## Daftar isi
 
-1. [Cara memakai plan ini](#1-cara-memakai-plan-ini)
-2. [Peta fase](#2-peta-fase)
-3. [Kondisi awal dan persiapan](#3-kondisi-awal-dan-persiapan)
-4. [Celah di PRD dan usulan penanganannya](#4-celah-di-prd-dan-usulan-penanganannya)
-5. [Keputusan yang dibutuhkan dari kamu](#5-keputusan-yang-dibutuhkan-dari-kamu)
-6. [Fase 0: DEX VM minimal](#6-fase-0-dex-vm-minimal)
-7. [Fase 1: Broker dan sandbox](#7-fase-1-broker-dan-sandbox)
-8. [Fase 2: Framework dan Activity pertama](#8-fase-2-framework-dan-activity-pertama)
-9. [Fase 3: Install dan aplikasi nyata](#9-fase-3-install-dan-aplikasi-nyata)
-10. [Fase 4: Multi-app dan integrasi Windows](#10-fase-4-multi-app-dan-integrasi-windows)
-11. [Fase 5: JIT dan library x86_64](#11-fase-5-jit-dan-library-x86_64)
-12. [Fase 6: ARM64, grafis, dan media](#12-fase-6-arm64-grafis-dan-media)
-13. [Pelacakan requirement](#13-pelacakan-requirement)
-14. [Strategi tes](#14-strategi-tes)
-15. [Risiko teratas](#15-risiko-teratas)
+1. [[#1. Cara memakai plan ini|Cara memakai plan ini]]
+2. [[#2. Peta fase|Peta fase]]
+3. [[#3. Kondisi awal dan persiapan|Kondisi awal dan persiapan]]
+4. [[#4. Celah di PRD dan usulan penanganannya|Celah di PRD dan usulan penanganannya]]
+5. [[#5. Keputusan yang dibutuhkan dari kamu|Keputusan yang dibutuhkan dari kamu]]
+6. [[#6. Fase 0 DEX VM minimal|Fase 0: DEX VM minimal]]
+7. [[#7. Fase 1 Broker dan sandbox|Fase 1: Broker dan sandbox]]
+8. [[#8. Fase 2 Framework dan Activity pertama|Fase 2: Framework dan Activity pertama]]
+9. [[#9. Fase 3 Install dan aplikasi nyata|Fase 3: Install dan aplikasi nyata]]
+10. [[#10. Fase 4 Multi-app dan integrasi Windows|Fase 4: Multi-app dan integrasi Windows]]
+11. [[#11. Fase 5 JIT dan library x86_64|Fase 5: JIT dan library x86_64]]
+12. [[#12. Fase 6 ARM64, grafis, dan media|Fase 6: ARM64, grafis, dan media]]
+13. [[#13. Pelacakan requirement|Pelacakan requirement]]
+14. [[#14. Strategi tes|Strategi tes]]
+15. [[#15. Risiko teratas|Risiko teratas]]
 
 ## 1. Cara memakai plan ini
 
@@ -36,7 +42,8 @@ Dibuat 1 Jan 2027 berdasarkan [docs/PRD.md](docs/PRD.md). PRD menentukan **apa**
 - [ ] Setiap `unsafe` punya `// SAFETY:`. `orata-dex`, `orata-apk`, dan `orata-ipc` tetap `#![forbid(unsafe_code)]`.
 - [ ] Input tak tepercaya menghasilkan error bertipe, bukan panic.
 - [ ] Method atau service yang belum ada mencatat nama lengkapnya, lalu melempar error.
-- [ ] Keputusan arsitektur baru punya ADR di `docs/adr/`.
+- [ ] Keputusan arsitektur baru punya ADR di [[ADR]].
+- [ ] Catatan sebelum dan sesudah ada di [[Log Kerja]].
 - [ ] Checkbox di PRD dan plan ini diperbarui. Hal yang belum dites ditulis apa adanya.
 
 ### Berhenti dan tanya
@@ -81,17 +88,19 @@ Hasil pemeriksaan mesin pada 1 Jan 2027:
 | Rust | 1.99.1 `x86_64-pc-windows-msvc` | Dikunci lewat `rust-toolchain.toml` |
 | Linker | VS Build Tools 2022 terpasang | Pastikan workload C++ dan Windows SDK ada lewat build pertama |
 | `cargo-deny` | Dipasang di P0-01, versi 0.22.3 | - |
-| `cargo-fuzz` | Dipasang di P0-02, versi 0.13.2, dengan Rust nightly | Cara pakai ada di `fuzz/README.md` |
-| JDK, `kotlinc`, `d8` | Tidak ditemukan di PATH | Dibutuhkan mulai P0-03 untuk membuat fixture |
+| `cargo-fuzz` | Dipasang di P0-02, versi 0.13.2, dengan Rust nightly | Lihat [[Fuzzing]] |
+| JDK | Temurin 21 di `D:\Android\jdk-21`, tidak ada di PATH | Dipakai untuk membuat fixture |
+| Android SDK | `D:\Android\sdk`: build-tools 36.0.0 dan 37.0.0 (`d8`, `dexdump`), platform 37, emulator, lisensi sudah diterima | System image yang ada hanya API 29. Image API 37 dibutuhkan di P2 |
+| `kotlinc` | Belum ada | Dibutuhkan mulai P0-03 |
 | `adb` | Ada | Dipakai mulai Fase 3 |
-| WSL | `wsl.exe` ada, distro belum diperiksa | Kandidat mesin build P2-01 |
+| WSL | Ubuntu 24.04 (WSL2) sudah berjalan, VHDX-nya di D: | Kandidat mesin build P2-01 |
 | Android Studio dan Emulator API 37 | Belum diperiksa | Emulator untuk P2 (AC 3), Studio untuk P3-10 |
 
 ### Mesin build LineageOS
 
 Dokumentasi AOSP menyarankan sekitar 400 GB disk dan RAM 64 GB. Mesin ini cukup untuk disk, tetapi RAM-nya separuh dari saran. Pilihannya:
 
-1. **WSL2 di mesin ini.** Gratis. Simpan VHDX di D: (lokasi bawaannya C:, yang tidak cukup). D: memakai exFAT, jadi uji dulu apakah WSL2 menerimanya. Simpan source di ext4 dan bukan `/mnt/d`, tambah swap, dan batasi paralelisme. Kita hanya butuh sebagian modul, jadi build penuh mungkin bisa dihindari.
+1. **WSL2 di mesin ini.** Gratis. Simpan VHDX di D: (lokasi bawaannya C:, yang tidak cukup). Ubuntu yang ada sudah memakai cara ini, jadi exFAT bukan hambatan. Simpan source di ext4 dan bukan `/mnt/d`, tambah swap, dan batasi paralelisme. Kita hanya butuh sebagian modul, jadi build penuh mungkin bisa dihindari.
 2. **Server Linux sewaan.** RAM cukup, tetapi berbiaya.
 
 Usulan: coba WSL2 dulu, pindah ke server kalau gagal karena memori.
@@ -123,7 +132,7 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 | # | Keputusan | Paling lambat | Usulan |
 | --- | --- | --- | --- |
 | K1 | Repo GitHub: privat atau publik. CI `windows-latest` membutuhkannya | P0-01 | **Diputuskan 1 Jan 2027: privat dulu**, ditinjau lagi bersama K6 |
-| K2 | Izin memasang JDK, compiler Kotlin, dan Android build-tools, termasuk menerima lisensi Android SDK | P0-03 | Pasang di D:, kunci versinya |
+| K2 | Izin mengunduh compiler Kotlin. JDK dan Android SDK sudah ada di D: | P0-03 | Pasang di D:, kunci versinya |
 | K3 | Persetujuan atas usulan C1 sampai C15 | Sebelum fase terkait | C1 sampai C3 dipakai sejak P0-01. Sisanya: terima semua, tinjau C10 terpisah |
 | K4 | Mesin build LineageOS | Sebelum P2-01, idealnya selama Fase 1 | WSL2 dulu |
 | K5 | Akses jaringan lokal untuk aplikasi | P3-06 | Izin terpisah per aplikasi, default mati |

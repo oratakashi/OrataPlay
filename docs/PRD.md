@@ -1,4 +1,10 @@
+---
+tags: [produk]
+---
+
 # PRD OrataPlay
+
+> [[Home]] · Rencana pelaksanaan: [[Plan]] · Ringkasan teknis: [[Arsitektur]] · Keputusan: [[ADR]]
 
 1 Jan 2027 · @Oratakashi
 
