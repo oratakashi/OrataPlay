@@ -16,6 +16,7 @@ flowchart TD
   broker --> ui[orata-ui]
   broker --> installd[orata-installd]
   broker --> adbd[orata-adbd]
+  broker --> push[orata-push]
   broker --> a[orata-runtime: app A]
   broker --> b[orata-runtime: app B]
 ```
