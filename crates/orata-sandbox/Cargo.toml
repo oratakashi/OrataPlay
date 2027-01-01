@@ -26,7 +26,9 @@ windows-sys = { version = "=0.61.2", features = [
 [dev-dependencies]
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
     "Win32_System_Ioctl",
+    "Win32_System_Memory",
     "Win32_System_Threading",
 ] }
 orata-ipc = { path = "../orata-ipc" }

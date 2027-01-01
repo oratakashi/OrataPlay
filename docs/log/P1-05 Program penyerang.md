@@ -45,7 +45,7 @@ status: selesai
 
 **Belum diuji:**
 
-- Runner CI. Isolasi jaringan AppContainer ditegakkan lewat Windows Firewall, dan perilakunya saat firewall dimatikan belum diuji. Di mesin ini firewall menyala. Kalau tes jaringan merah di CI, periksa ini dulu.
+- Isolasi jaringan AppContainer ditegakkan lewat Windows Firewall, dan perilakunya saat firewall dimatikan belum diuji. Di mesin ini firewall menyala. CI di PR 14 lolos, termasuk tes jaringan.
 - Jaringan lokal (LAN) dan menerima sambungan dari luar, karena tesnya butuh listener non-loopback yang memunculkan dialog firewall.
 - Memori broker saat dibanjiri.
 - Banjir `Send` yang sah ke aplikasi lain. Belum ada izin atau kuota antar aplikasi sebelum P4-02.

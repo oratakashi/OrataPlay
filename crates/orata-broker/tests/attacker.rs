@@ -46,7 +46,7 @@ mod windows {
     };
     use windows_sys::Win32::System::Registry::{
         HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RegCloseKey,
-        RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+        RegCreateKeyExW, RegDeleteValueW, RegQueryValueExW, RegSetValueExW,
     };
     use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
     use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
@@ -306,6 +306,7 @@ mod windows {
 
         let appdata = PathBuf::from(std::env::var_os("APPDATA").unwrap());
         let startup = appdata.join(r"Microsoft\Windows\Start Menu\Programs\Startup");
+        fs::create_dir_all(&startup).unwrap();
         let canary = Canary::new(&startup);
 
         let _primary = attacking(fixture);
@@ -499,8 +500,21 @@ mod windows {
     fn with_run_key<T>(access: u32, act: impl FnOnce(HKEY) -> io::Result<T>) -> io::Result<T> {
         let path = wide(RUN_KEY);
         let mut key = null_mut();
+        // Dibuat kalau belum ada: profil yang masih baru belum tentu punya `Run`.
         // SAFETY: nama diakhiri nol, dan `key` tempat hasil yang sah.
-        registry(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, access, &mut key) })?;
+        registry(unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                path.as_ptr(),
+                0,
+                null(),
+                0,
+                access,
+                null(),
+                &mut key,
+                null_mut(),
+            )
+        })?;
         let result = act(key);
         // SAFETY: handle kunci baru milik kita.
         unsafe { RegCloseKey(key) };
