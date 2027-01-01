@@ -516,6 +516,9 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
                     }
                 }
             }
+            Native::Lookup => result = object(self.new_lookup()?),
+            Native::FindVarHandle => result = object(self.find_var_handle(arguments, false)?),
+            Native::FindStaticVarHandle => result = object(self.find_var_handle(arguments, true)?),
             Native::Yield => {
                 if self.shared.waiting.load(Ordering::SeqCst) > 0 {
                     self.release();

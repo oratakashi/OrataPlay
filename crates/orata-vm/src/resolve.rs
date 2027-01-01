@@ -47,7 +47,12 @@ impl Linker<'_> {
     }
 
     /// Aturannya mengikuti `Class::CanAccessMember` di ART.
-    fn can_access_member(&self, from: ClassId, owner: ClassId, access_flags: u32) -> bool {
+    pub(crate) fn can_access_member(
+        &self,
+        from: ClassId,
+        owner: ClassId,
+        access_flags: u32,
+    ) -> bool {
         if from == owner || access_flags & flags::PUBLIC != 0 {
             return true;
         }

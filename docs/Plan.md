@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 sampai P0-06 selesai, berikutnya P0-07.
+**Status:** Fase 0 berjalan. P0-01 sampai P0-07 selesai, berikutnya P0-08.
 
 ## Daftar isi
 
@@ -212,8 +212,8 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - **Bukti:** tes per opcode memakai pembuat DEX, lalu seluruhnya diulang dalam mode stres GC.
 
 **P0-07 `invoke-polymorphic` dan `invoke-custom` (M)**
-- [ ] `core-oj` Android 17 sudah dipastikan memakai `VarHandle`, antara lain di `AtomicInteger`, `FutureTask`, dan `ConcurrentLinkedQueue`. Masih perlu diperiksa: output `d8` untuk minSdk tinggi.
-- [ ] Implementasikan `VarHandle` lebih dulu. `MethodHandle` umum dan `invoke-custom` diimplementasikan atau ditunda lewat ADR.
+- [x] `core-oj` Android 17 memakai `VarHandle`, antara lain di `AtomicInteger`, `FutureTask`, dan `ConcurrentLinkedQueue`. `d8` untuk minSdk tinggi menulis `invoke-polymorphic` hanya untuk `VarHandle` dan `MethodHandle`.
+- [x] `VarHandle` diimplementasikan. `MethodHandle` dan `invoke-custom` ditunda lewat [[0007-method-handle-ditunda|ADR 0007]].
 
 ### Milestone 0C: Pembuktian
 
@@ -246,7 +246,7 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 **Tujuan:** VM berjalan di AppContainer yang dikendalikan broker.
 **Prasyarat:** gate Fase 0 disetujui. Mulai siapkan mesin build LineageOS secara paralel (K4).
 
-**ADR:** 0006 protokol IPC, 0007 profil dan ACL sandbox, 0008 siklus hidup proses, 0009 hasil spike JIT.
+**ADR:** 0006 protokol IPC, 0007 profil dan ACL sandbox, 0008 siklus hidup proses, 0009 hasil spike JIT. Nomor 0006 dan 0007 sudah terpakai di Fase 0, jadi nomor ADR di plan ini hanya perkiraan. Nomor sebenarnya mengikuti urutan penulisan.
 
 ### Milestone 1A: Kanal dan isolasi
 
@@ -759,5 +759,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P0-07.
+1. Kerjakan P0-08.
 2. Siapkan mesin build LineageOS selama Fase 1.
