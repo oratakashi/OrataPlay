@@ -29,7 +29,7 @@ status: berjalan
 **Hasil:**
 
 - Paket apt dipasang user. `repo` ada di `~/bin/repo`, `git lfs install` sudah dijalankan.
-- `C:\Users\Oratakashi\.wslconfig` dibuat: RAM 24 GB, swap 32 GB di `D:\WSL\swap.vhdx`. Belum berlaku sampai WSL di-restart (`wsl --shutdown`), dan itu harus dilakukan sebelum build.
+- `C:\Users\Oratakashi\.wslconfig` dibuat: RAM 18 GB, 14 CPU, swap 32 GB di `D:\WSL\swap.vhdx`. Belum berlaku sampai WSL di-restart (`wsl --shutdown`), dan itu harus dilakukan sebelum build.
 - Source di-init di `~/android/lineage` (ext4, `D:\WSL\Ubuntu-24.04\ext4.vhdx`). `repo sync` berjalan dari `~/android/sync.sh`, lognya `~/android/sync.log`. Sync bisa dilanjutkan dengan menjalankan skrip itu lagi.
 - `repo` dijalankan dengan `PATH=/usr/local/bin:/usr/bin:/bin`, supaya tidak memakai `git` dan `python3` dari Nix.
 
@@ -45,3 +45,10 @@ status: berjalan
 - Swap bawaan WSL berada di `%TEMP%` (C:, sisa 52 GB), jadi swap besar harus dipindah ke D:.
 
 **Belum diuji:**
+
+**Build:**
+
+- Dimulai 2027-01-01 lewat `~/android/build.sh` (`breakfast sdk_phone_x86_64 eng`, lalu `m -j8`). Log lengkap di `~/android/build.log`.
+- Source hasil sync sekitar 200 GB (selesai dalam 72 menit).
+- `.wslconfig` sudah berlaku: WSL melihat RAM 23 GB dan swap 32 GB.
+- PC freeze saat build pertama dan di-restart paksa. Penyebabnya belum dipastikan. Beban diturunkan (`.wslconfig` 18 GB dan 14 CPU, `m -j6`), `out/` dihapus, lalu build diulang.
