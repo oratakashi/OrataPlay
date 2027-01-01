@@ -9,6 +9,9 @@ public class Object {
 
     public native int hashCode();
 
+    /** Kelas yang menimpanya diantrekan GC sebelum dibebaskan. */
+    protected void finalize() throws Throwable {}
+
     public boolean equals(Object other) {
         return this == other;
     }

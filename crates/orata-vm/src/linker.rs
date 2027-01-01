@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use orata_dex::{ClassData, ClassDef, DexContainer, DexFile, MethodIdx, TypeIdx, access};
+use orata_dex::{
+    ClassData, ClassDef, DexContainer, DexFile, EncodedValue, MethodIdx, StringIdx, TypeIdx, access,
+};
 
 use crate::class::{Class, ClassId, Field, FieldRef, LoaderId, Method, MethodRef, SigId, flags};
 use crate::error::{ErrorKind, LinkError, Result};
@@ -59,6 +61,24 @@ pub(crate) fn mutf8(name: &str) -> Vec<u8> {
         }
     }
     bytes
+}
+
+/// MUTF-8 yang sudah divalidasi parser menjadi UTF-16.
+fn utf16(bytes: &[u8]) -> Vec<u16> {
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut bytes = bytes.iter().map(|&byte| u16::from(byte));
+    while let Some(first) = bytes.next() {
+        let mut next = || bytes.next().unwrap_or_default() & 0x3f;
+        units.push(match first {
+            0..=0x7f => first,
+            0x80..=0xdf => (first & 0x1f) << 6 | next(),
+            _ => {
+                let middle = next();
+                (first & 0x0f) << 12 | middle << 6 | next()
+            }
+        });
+    }
+    units
 }
 
 fn invalid(class: &[u8], reason: &str) -> LinkError {
@@ -164,6 +184,53 @@ impl<'a> Linker<'a> {
     pub fn field_name(&self, field: FieldRef) -> String {
         let (name, _) = &self.signature_names[self.field(field).sig.0 as usize];
         text(name)
+    }
+
+    /// Descriptor tipe field, misalnya `I`.
+    pub(crate) fn field_type(&self, field: FieldRef) -> &[u8] {
+        &self.signature_names[self.field(field).sig.0 as usize].1
+    }
+
+    /// `true` kalau `finalize()` milik kelas ini bukan yang dari `Object`.
+    pub(crate) fn has_finalizer(&self, class: ClassId, object: ClassId) -> bool {
+        let Some(sig) = self.lookup_signature("finalize", "()V") else {
+            return false;
+        };
+        let slots = &self.class(class).vtable;
+        slots
+            .iter()
+            .filter(|slot| slot.sig == sig)
+            .any(|slot| self.method(slot.method()).class != object)
+    }
+
+    fn definition(&self, class: ClassId) -> Result<(&DexFile<'a>, u32)> {
+        let (dex, index) = self
+            .class(class)
+            .definition
+            .ok_or_else(|| LinkError::new(ErrorKind::ClassFormat, "kelas tanpa definisi"))?;
+        Ok((&self.dex[dex as usize], index))
+    }
+
+    /// Nilai awal field static, sesuai urutan deklarasinya. Bisa lebih sedikit.
+    pub(crate) fn static_values(&self, class: ClassId) -> Result<Vec<EncodedValue>> {
+        if self.class(class).definition.is_none() {
+            return Ok(Vec::new());
+        }
+        let (dex, index) = self.definition(class)?;
+        Ok(dex.static_values(&dex.class_def(index)?)?)
+    }
+
+    /// String di DEX milik `class`, sebagai UTF-16.
+    pub(crate) fn string_constant(&self, class: ClassId, index: StringIdx) -> Result<Vec<u16>> {
+        let (dex, _) = self.definition(class)?;
+        Ok(utf16(dex.string(index)?.as_bytes()))
+    }
+
+    /// Kelas yang dirujuk sebuah konstanta di DEX milik `class`.
+    pub(crate) fn type_constant(&mut self, class: ClassId, index: TypeIdx) -> Result<ClassId> {
+        let (dex, _) = self.definition(class)?;
+        let name = dex.type_descriptor(index)?.as_bytes();
+        self.load(self.class(class).loader, name)
     }
 
     pub(crate) fn intern(&mut self, name: &[u8], ty: &[u8]) -> Result<SigId> {
@@ -302,7 +369,7 @@ impl<'a> Linker<'a> {
                 }
             }
         }
-        let id = self.link(defining, dex, name, &definition)?;
+        let id = self.link(defining, (dex, index), name, &definition)?;
         self.loaded.insert(key, Ok(id));
         Ok(Step::Done(id))
     }
@@ -364,7 +431,7 @@ impl<'a> Linker<'a> {
     fn link(
         &mut self,
         loader: LoaderId,
-        dex: u32,
+        (dex, class_def): (u32, u32),
         name: &[u8],
         definition: &ClassDef,
     ) -> Result<ClassId> {
@@ -374,7 +441,7 @@ impl<'a> Linker<'a> {
         };
         let mut class = empty_class(Box::from(name), loader);
         class.access_flags = definition.access_flags;
-        class.dex = Some(dex);
+        class.definition = Some((dex, class_def));
         if let Some(ty) = definition.superclass {
             class.superclass = Some(supertype(self, ty)?);
         }
@@ -581,7 +648,7 @@ fn empty_class(name: Box<[u8]>, loader: LoaderId) -> Class {
         all_interfaces: Vec::new(),
         component: None,
         is_primitive: false,
-        dex: None,
+        definition: None,
         fields: Vec::new(),
         methods: Vec::new(),
         declared_fields: HashMap::new(),

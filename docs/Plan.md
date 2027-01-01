@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 sampai P0-04 selesai, berikutnya P0-05.
+**Status:** Fase 0 berjalan. P0-01 sampai P0-05 selesai, berikutnya P0-06. Root GC dari frame, monitor, dan thread menyusul di sana.
 
 ## Daftar isi
 
@@ -191,12 +191,12 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - [x] Registry native method, dengan log nama lengkap untuk yang belum ada.
 
 **P0-05 Heap dan GC (L)**
-- [ ] Allocator dengan kelas ukuran dan jalur objek besar. Batas heap bisa diatur.
-- [ ] Mark-sweep dengan stack penanda eksplisit, bukan rekursi, supaya linked list panjang tidak menghabiskan stack.
-- [ ] Root: frame, handle native, static field, string intern, monitor, dan thread.
-- [ ] Weak, soft, phantom reference, `ReferenceQueue`, dan finalizer. Intern bersifat weak.
-- [ ] Mode stres: GC di setiap alokasi, dengan pengisian memori bekas pakai.
-- [ ] `OutOfMemoryError` dilempar tanpa butuh alokasi baru.
+- [x] Allocator dengan kelas ukuran dan jalur objek besar. Batas heap bisa diatur.
+- [x] Mark-sweep dengan stack penanda eksplisit, bukan rekursi, supaya linked list panjang tidak menghabiskan stack.
+- [ ] Root: frame, handle native, static field, string intern, monitor, dan thread. Handle dan static field sudah ada, intern bersifat weak; frame, monitor, dan thread disambung di P0-06.
+- [x] Weak, soft, phantom reference, `ReferenceQueue`, dan finalizer. Intern bersifat weak.
+- [x] Mode stres: GC di setiap alokasi, dengan pengisian memori bekas pakai.
+- [x] `OutOfMemoryError` dilempar tanpa butuh alokasi baru.
 
 **P0-06 Interpreter (XL)**
 - [ ] Pecah menjadi commit: (a) move, const, aritmetika; (b) array dan field; (c) invoke dan return; (d) branch dan `switch`; (e) exception; (f) monitor dan thread.
@@ -705,5 +705,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P0-05.
+1. Kerjakan P0-06.
 2. Siapkan mesin build LineageOS selama Fase 1.
