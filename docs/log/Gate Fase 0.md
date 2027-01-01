@@ -2,13 +2,14 @@
 tags: [log, fase-0, gate]
 tanggal: 2027-01-01
 status: selesai
+disetujui: 2027-01-01
 ---
 
 # Gate Fase 0
 
 > [[Log Kerja]] · [[Plan#Gate Fase 0]] · [[P0-08 Bootstrap dan CLI]]
 
-Dijalankan di Windows 11, Intel i7-12700F. **Menunggu persetujuan sebelum Fase 1.**
+Dijalankan di Windows 11, Intel i7-12700F. **Disetujui 1 Jan 2027.**
 
 ## Acceptance criteria
 

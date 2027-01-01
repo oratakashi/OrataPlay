@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** P0-01 sampai P0-08 selesai dan [[Gate Fase 0]] sudah dijalankan. Fase 1 menunggu persetujuan.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 selesai, berikutnya P1-02.
 
 ## Daftar isi
 
@@ -261,10 +261,10 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 ### Milestone 1A: Kanal dan isolasi
 
 **P1-01 `orata-ipc` (M)**
-- [ ] Frame: panjang, versi, ID permintaan, tipe, lalu isi `postcard`. Batas 1 MiB diperiksa sebelum alokasi.
-- [ ] Handshake versi, permintaan dan balasan, event satu arah, timeout, dan pembatalan.
-- [ ] Transport dipisah dari skema, karena crate ini melarang `unsafe`. Kode pipe Win32 tinggal di `orata-sandbox`.
-- [ ] Batas permintaan tertunda per klien, supaya satu aplikasi tidak menghabiskan memori broker.
+- [x] Frame: panjang, versi, ID permintaan, tipe, lalu isi `postcard`. Batas 1 MiB diperiksa sebelum alokasi.
+- [x] Handshake versi, permintaan dan balasan, event satu arah, timeout, dan pembatalan.
+- [x] Transport dipisah dari skema, karena crate ini melarang `unsafe`. Kode pipe Win32 tinggal di `orata-sandbox`.
+- [x] Batas permintaan tertunda per klien, supaya satu aplikasi tidak menghabiskan memori broker.
 - **Bukti:** tes bolak-balik, versi tidak cocok, pesan raksasa, dan fuzzing decoder.
 
 **P1-02 `orata-sandbox` (L)**
@@ -834,5 +834,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Tinjau [[Gate Fase 0]] dan setujui Fase 1.
+1. Kerjakan P1-02.
 2. Siapkan mesin build LineageOS selama Fase 1.

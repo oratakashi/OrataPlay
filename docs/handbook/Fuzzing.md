@@ -4,7 +4,7 @@ tags: [handbook, pengujian]
 
 # Fuzzing
 
-> [[Home]] · [[Setup Lingkungan]] · [[Crate orata-dex]] · [[Crate orata-vm]]
+> [[Home]] · [[Setup Lingkungan]] · [[Crate orata-dex]] · [[Crate orata-vm]] · [[Crate orata-ipc]]
 
 Target ada di folder `fuzz/`, di luar workspace utama karena butuh Rust nightly. CI menjalankan tiap target 60 detik di Linux. Sebelum gate Fase 0, jalankan 30 menit sesuai [[Plan#Gate Fase 0]].
 
@@ -24,6 +24,12 @@ Target kedua, `dex_link`, memuat semua kelas dari DEX yang lolos parser, memilih
 
 ```powershell
 cargo +nightly fuzz run dex_link -- -fork=6 -max_total_time=1800 -timeout=10
+```
+
+Target ketiga, `ipc_decode`, membaca frame IPC dari byte acak lalu men-decode isinya:
+
+```powershell
+cargo +nightly fuzz run ipc_decode -- -max_total_time=300 -timeout=10
 ```
 
 ## Kalau ada crash

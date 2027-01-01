@@ -18,3 +18,4 @@ Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulan
 | [[0005-dex-tidak-valid\|0005 Penanganan DEX tidak valid]] | Tiga lapis pemeriksaan, dengan batas biaya | Diterima |
 | [[0006-bangun-thread\|0006 Satu sinyal bangun]] | Antrean masuk monitor diganti satu condvar bersama | Diterima |
 | [[0007-method-handle-ditunda\|0007 VarHandle dan penundaan MethodHandle]] | `VarHandle` diimplementasikan, `MethodHandle` dan `invoke-custom` ditunda | Diterima |
+| [[0008-protokol-ipc\|0008 Protokol IPC]] | Header tetap, isi `postcard`, kirim tanpa memblokir, batas per sambungan | Diterima |
