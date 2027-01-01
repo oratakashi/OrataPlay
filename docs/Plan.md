@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 selesai, berikutnya P1-02.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 dan P1-02 selesai, berikutnya P1-03.
 
 ## Daftar isi
 
@@ -268,11 +268,11 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - **Bukti:** tes bolak-balik, versi tidak cocok, pesan raksasa, dan fuzzing decoder.
 
 **P1-02 `orata-sandbox` (L)**
-- [ ] Buat, buka, dan hapus profil AppContainer dengan nama hash dari package name.
-- [ ] Proses dibuat dengan daftar handle eksplisit. Tes membuktikan handle lain tidak ikut terwariskan.
-- [ ] ACL sesuai bagian Lokasi data di PRD: `image` dan `code` baca saja, `data` hanya SID aplikasi, `state` tertutup.
-- [ ] Job object yang mati bersama broker, tanpa celah antara proses dibuat dan dimasukkan ke job.
-- [ ] Mitigasi proses tambahan yang tidak memblokir JIT, hasilnya dicatat di ADR 0007.
+- [x] Buat, buka, dan hapus profil AppContainer dengan nama hash dari package name.
+- [x] Proses dibuat dengan daftar handle eksplisit. Tes membuktikan handle lain tidak ikut terwariskan.
+- [x] ACL sesuai bagian Lokasi data di PRD: `image` dan `code` baca saja, `data` hanya SID aplikasi, `state` tertutup.
+- [x] Job object yang mati bersama broker, tanpa celah antara proses dibuat dan dimasukkan ke job.
+- [x] Mitigasi proses tambahan yang tidak memblokir JIT, hasilnya dicatat di [[0009-sandbox|ADR 0009]].
 - **Bukti:** tes integrasi di Windows nyata, tanpa hak admin.
 
 ### Milestone 1B: Broker
@@ -834,5 +834,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P1-02.
+1. Kerjakan P1-03.
 2. Siapkan mesin build LineageOS selama Fase 1.

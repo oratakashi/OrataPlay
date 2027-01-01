@@ -6,7 +6,7 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[0008-protokol-ipc|ADR 0008]]
 
-Protokol antara broker dan proses lain: framing, handshake versi, permintaan dan balasan, event satu arah, batas waktu, dan pembatalan. Tanpa `unsafe` dan tanpa akses OS. Pipe Win32 akan ada di `orata-sandbox`.
+Protokol antara broker dan proses lain: framing, handshake versi, permintaan dan balasan, event satu arah, batas waktu, dan pembatalan. Tanpa `unsafe` dan tanpa akses OS. Transportnya dua pipe anonim, lihat [[Crate orata-sandbox]].
 
 ## Pemakaian
 

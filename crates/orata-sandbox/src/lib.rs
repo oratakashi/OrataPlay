@@ -1,0 +1,43 @@
+//! Sandbox Windows untuk proses aplikasi (docs/adr/0009-sandbox.md).
+//!
+//! Transport IPC cukup dua `std::io::pipe`, satu per arah. Ujung milik anak
+//! diberikan ke [`spawn`], dan anak membukanya dengan [`from_arg`].
+
+#![cfg(windows)]
+
+mod data;
+mod process;
+mod profile;
+
+use std::ffi::OsStr;
+use std::io;
+use std::os::windows::ffi::OsStrExt;
+
+use windows_sys::core::BOOL;
+
+pub use data::{AppDirs, DataRoot, check_package_name};
+pub use process::{Child, from_arg, spawn};
+pub use profile::Profile;
+
+/// UTF-16 diakhiri nol. Nol di tengah ditolak, karena akan memotong teks diam-diam.
+fn wide(text: impl AsRef<OsStr>) -> io::Result<Vec<u16>> {
+    let mut wide: Vec<u16> = text.as_ref().encode_wide().collect();
+    if wide.contains(&0) {
+        return Err(invalid("teks berisi karakter nol"));
+    }
+    wide.push(0);
+    Ok(wide)
+}
+
+/// Hasil `BOOL` Win32. Harus dipanggil langsung setelah fungsinya.
+fn check(ok: BOOL) -> io::Result<()> {
+    if ok == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+fn invalid(reason: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, reason)
+}
