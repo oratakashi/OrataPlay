@@ -4,8 +4,8 @@ Satu keputusan per file, dimulai dari [template](0000-template.md). Nomor tidak 
 
 | ADR | Judul | Status |
 | --- | --- | --- |
-| [0001](0001-layout-objek.md) | Layout objek | Diusulkan |
-| [0002](0002-gc.md) | Garbage collector | Diusulkan |
-| [0003](0003-model-thread.md) | Model thread dan monitor | Diusulkan |
-| [0004](0004-frame-interpreter.md) | Frame interpreter | Diusulkan |
-| [0005](0005-dex-tidak-valid.md) | Penanganan DEX tidak valid | Diusulkan |
+| [0001](0001-layout-objek.md) | Layout objek | Diterima |
+| [0002](0002-gc.md) | Garbage collector | Diterima |
+| [0003](0003-model-thread.md) | Model thread dan monitor | Diterima |
+| [0004](0004-frame-interpreter.md) | Frame interpreter | Diterima |
+| [0005](0005-dex-tidak-valid.md) | Penanganan DEX tidak valid | Diterima |

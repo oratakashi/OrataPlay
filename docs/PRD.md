@@ -188,7 +188,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 **Tujuan:** file `.dex` hasil compile Kotlin berjalan di Windows.
 
 - [x] **P0-01** Workspace, CI `windows-latest`, `cargo-deny`, versi toolchain terkunci, dan kerangka ADR.
-- [ ] **P0-02** `orata-dex`: header, string, type, proto, field, method, class data, dan code item. Checksum serta semua offset divalidasi.
+- [x] **P0-02** `orata-dex`: header, string, type, proto, field, method, class data, dan code item. Checksum serta semua offset divalidasi.
 - [ ] **P0-03** Decoder semua opcode Dalvik untuk DEX versi 035 sampai 041, termasuk format container v41, plus disassembler untuk debug.
 - [ ] **P0-04** Class linker: loading, superclass, interface, vtable, static initializer, dan class loader bertingkat.
 - [ ] **P0-05** Heap dan GC, termasuk weak reference dan string intern.

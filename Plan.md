@@ -2,7 +2,7 @@
 
 Dibuat 1 Jan 2027 berdasarkan [docs/PRD.md](docs/PRD.md). PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 selesai, berikutnya P0-02.
+**Status:** Fase 0 berjalan. P0-01 dan P0-02 selesai, berikutnya P0-03.
 
 ## Daftar isi
 
@@ -81,7 +81,7 @@ Hasil pemeriksaan mesin pada 1 Jan 2027:
 | Rust | 1.99.1 `x86_64-pc-windows-msvc` | Dikunci lewat `rust-toolchain.toml` |
 | Linker | VS Build Tools 2022 terpasang | Pastikan workload C++ dan Windows SDK ada lewat build pertama |
 | `cargo-deny` | Dipasang di P0-01, versi 0.22.3 | - |
-| `cargo-fuzz` | Tidak ditemukan di PATH | Pasang di P0-02 |
+| `cargo-fuzz` | Dipasang di P0-02, versi 0.13.2, dengan Rust nightly | Cara pakai ada di `fuzz/README.md` |
 | JDK, `kotlinc`, `d8` | Tidak ditemukan di PATH | Dibutuhkan mulai P0-03 untuk membuat fixture |
 | `adb` | Ada | Dipakai mulai Fase 3 |
 | WSL | `wsl.exe` ada, distro belum diperiksa | Kandidat mesin build P2-01 |
@@ -156,11 +156,12 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - **Bukti:** CI hijau, dan branch percobaan berisi dependensi GPL ditolak `cargo-deny`.
 
 **P0-02 Parser DEX (M)**
-- [ ] Pembaca byte dengan pemeriksaan batas, LEB128, dan MUTF-8 termasuk surrogate dan `\0` dua byte.
-- [ ] Header, string, type, proto, field, method, class data, code item, try/catch, annotation, encoded value, call site, dan method handle.
-- [ ] Validasi checksum, offset, alignment, urutan ID, serta batas index. Overflow integer diperiksa.
-- [ ] Pembuat DEX kecil khusus tes untuk membentuk file rusak secara sengaja.
-- [ ] Target fuzzing dan korpus awal.
+- [x] Pembaca byte dengan pemeriksaan batas, LEB128, dan MUTF-8 termasuk surrogate dan `\0` dua byte.
+- [x] Header, string, type, proto, field, method, class data, code item, try/catch, annotation, encoded value, call site, dan method handle.
+- [x] Validasi checksum, offset, alignment, urutan ID, serta batas index. Overflow integer diperiksa.
+- [x] Pembuat DEX kecil khusus tes untuk membentuk file rusak secara sengaja.
+- [x] Target fuzzing dan korpus awal.
+- Versi 036 ditolak seperti di ART. Data `hiddenapi` dan signature SHA-1 tidak dibaca. Aturan kombinasi access flag diperiksa class linker (P0-04).
 - **Bukti:** tes per struktur, tes file terpotong di setiap offset, fuzzing singkat di CI.
 
 **P0-03 Decoder dan disassembler (M)**
@@ -695,6 +696,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Tinjau ADR 0001 sampai 0005, lalu kerjakan P0-02.
-2. Putuskan K2 sebelum P0-03.
-3. Siapkan mesin build LineageOS selama Fase 1.
+1. Putuskan K2, lalu kerjakan P0-03.
+2. Siapkan mesin build LineageOS selama Fase 1.

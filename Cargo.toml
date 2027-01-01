@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 orata-dex = { path = "crates/orata-dex" }
+orata-dex-testkit = { path = "crates/orata-dex-testkit" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

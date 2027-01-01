@@ -1,6 +1,6 @@
 # ADR 0001: Layout objek
 
-- **Status:** Diusulkan
+- **Status:** Diterima
 - **Tanggal:** 2027-01-01
 - **Task:** P0-01, dipakai mulai P0-04
 

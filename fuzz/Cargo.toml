@@ -1,0 +1,31 @@
+[package]
+name = "orata-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Di luar workspace utama, karena butuh toolchain nightly.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+orata-dex = { path = "../crates/orata-dex" }
+orata-dex-testkit = { path = "../crates/orata-dex-testkit" }
+
+[[bin]]
+name = "dex_parse"
+path = "fuzz_targets/dex_parse.rs"
+test = false
+doc = false
+bench = false
+
+# Menulis korpus awal dari file contoh yang dipakai tes.
+[[bin]]
+name = "seed_corpus"
+path = "seed_corpus.rs"
+test = false
+doc = false
+bench = false
