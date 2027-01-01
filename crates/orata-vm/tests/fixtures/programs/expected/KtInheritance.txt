@@ -1,0 +1,8 @@
+[1] Selamat pagi, Ani
+[2] Selamat pagi, Bo
+[Ikan berkata ..., Anjing berkata guk]
+HAI!
+5
+sebelum lazy
+menghitung
+hasil hasil

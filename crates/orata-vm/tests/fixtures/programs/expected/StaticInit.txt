@@ -1,0 +1,11 @@
+konstan
+---
+static Parent
+static Child
+blok Parent
+ctor Parent, nilai 0
+blok Child, field 42
+ctor Child(default)
+ctor Child()
+---
+5

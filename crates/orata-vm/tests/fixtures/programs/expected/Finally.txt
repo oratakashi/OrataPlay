@@ -1,0 +1,12 @@
+2
+1
+inti
+finally 1
+finally 2
+tangkap dalam
+finally 3
+putaran 0
+selesai 0
+selesai 1
+putaran 2
+selesai 2

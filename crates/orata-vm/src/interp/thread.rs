@@ -30,6 +30,8 @@ const HOST_STACK: usize = 8 << 20;
 pub enum RunError {
     /// Exception yang tidak tertangkap di thread utama, beserta stack trace-nya.
     Uncaught(String),
+    /// `System.exit` dipanggil.
+    Exit(i32),
     /// Method awalnya tidak bisa dipakai.
     Link(LinkError),
     Host(String),
@@ -39,6 +41,7 @@ impl fmt::Display for RunError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Uncaught(trace) => write!(f, "Exception in thread \"main\" {trace}"),
+            Self::Exit(code) => write!(f, "System.exit({code})"),
             Self::Link(error) => error.fmt(f),
             Self::Host(reason) => f.write_str(reason),
         }
@@ -81,6 +84,8 @@ struct Shared<'v, 'a> {
     waiting: AtomicUsize,
     sleeping: AtomicUsize,
     exit: AtomicBool,
+    /// Diisi `System.exit`.
+    status: Mutex<Option<i32>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -221,6 +226,14 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
         } else {
             Ok(())
         }
+    }
+
+    /// `System.exit`: semua thread berhenti di safepoint atau titik tunggu berikutnya.
+    pub(super) fn exit(&mut self, status: i32) -> Unwind {
+        lock(&self.shared.status).get_or_insert(status);
+        self.shared.exit.store(true, Ordering::SeqCst);
+        self.shared.wake();
+        Unwind::Exit
     }
 
     pub(super) fn wake(&mut self) {
@@ -516,6 +529,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
                     }
                 }
             }
+            Native::Lang(native) => result = self.lang_native(native, arguments)?,
             Native::Lookup => result = object(self.new_lookup()?),
             Native::FindVarHandle => result = object(self.find_var_handle(arguments, false)?),
             Native::FindStaticVarHandle => result = object(self.find_var_handle(arguments, true)?),
@@ -531,7 +545,11 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
     }
 
     /// Thread utama: menjalankan `method`, lalu menunggu semua thread non-daemon.
-    fn run_main(mut self, method: MethodRef, arguments: &[(u32, ObjRef)]) -> Result<u64, String> {
+    fn run_main(
+        mut self,
+        method: MethodRef,
+        arguments: &[(u32, ObjRef)],
+    ) -> Result<u64, Option<String>> {
         let tid = self.tid;
         let vm = self.vm();
         vm.machine.threads.insert(tid, ThreadInfo::new(false));
@@ -554,7 +572,8 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
                 self.vm().machine.returned = object;
                 Ok(bits)
             }
-            Err(_) => Err(self.take_uncaught()),
+            Err(Unwind::Thrown) => Err(Some(self.take_uncaught())),
+            Err(Unwind::Exit) => Err(None),
         };
         self.vm().machine.threads.remove(&tid);
         self.shared.wake();
@@ -621,6 +640,7 @@ impl<'a> Vm<'a> {
             waiting: AtomicUsize::new(0),
             sleeping: AtomicUsize::new(0),
             exit: AtomicBool::new(false),
+            status: Mutex::default(),
         };
         let outcome = std::thread::scope(|scope| {
             let shared = &shared;
@@ -631,7 +651,13 @@ impl<'a> Vm<'a> {
                 })
                 .map_err(|error| RunError::Host(error.to_string()))?;
             match main.join() {
-                Ok(outcome) => outcome.map_err(RunError::Uncaught),
+                // `System.exit` menang atas apa pun yang terjadi di thread utama.
+                Ok(outcome) => match (*lock(&shared.status), outcome) {
+                    (Some(status), _) => Err(RunError::Exit(status)),
+                    (None, outcome) => outcome.map_err(|trace| {
+                        RunError::Uncaught(trace.unwrap_or_else(|| "thread berhenti".to_owned()))
+                    }),
+                },
                 Err(panic) => std::panic::resume_unwind(panic),
             }
         });

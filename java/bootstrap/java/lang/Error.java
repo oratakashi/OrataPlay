@@ -10,4 +10,8 @@ public class Error extends Throwable {
     public Error(String message, Throwable cause) {
         super(message, cause);
     }
+
+    public Error(Throwable cause) {
+        super(cause);
+    }
 }

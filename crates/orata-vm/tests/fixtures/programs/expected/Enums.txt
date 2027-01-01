@@ -1,0 +1,7 @@
+ADD + 13 0 Op
+MUL * 42 1 Op
+GREEN
+-2
+true
+RED
+tidak ada PINK

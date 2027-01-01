@@ -1,0 +1,4 @@
+diinterupsi, status false
+wait diinterupsi
+false false
+selesai

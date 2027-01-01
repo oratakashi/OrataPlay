@@ -147,7 +147,7 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// Kelas yang diwakili objek `Class`.
-    fn represented(&mut self, object: ObjRef) -> Exec<ClassId> {
+    pub(super) fn represented(&mut self, object: ObjRef) -> Exec<ClassId> {
         match self.vm().class_id_of(object) {
             Some(class) => Ok(class),
             None => self.verify_error("objek Class tidak dikenal"),

@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 sampai P0-07 selesai, berikutnya P0-08.
+**Status:** P0-01 sampai P0-08 selesai dan [[Gate Fase 0]] sudah dijalankan. Fase 1 menunggu persetujuan.
 
 ## Daftar isi
 
@@ -218,11 +218,11 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 ### Milestone 0C: Pembuktian
 
 **P0-08 Bootstrap dan CLI (L)**
-- [ ] Daftar otomatis kelas dan method JDK yang dirujuk program uji dan `kotlin-stdlib`, sebagai batas lingkup `java/bootstrap`.
-- [ ] Tulis sendiri kelas yang dibutuhkan, tanpa menyalin OpenJDK. Folder ini dibuang dari produk di P2-03.
-- [ ] `orata-vm run <file.dex> <Class>` dengan exit code, batas heap, dan opsi trace.
-- [ ] Harness: compile sumber, jalankan di JVM dan OrataPlay, bandingkan stdout dan exit code.
-- [ ] Minimal 40 program:
+- [x] Daftar otomatis kelas dan method JDK yang dirujuk program uji dan `kotlin-stdlib`, sebagai batas lingkup `java/bootstrap`.
+- [x] Tulis sendiri kelas yang dibutuhkan, tanpa menyalin OpenJDK. Folder ini dibuang dari produk di P2-03.
+- [x] `orata-vm run <file.dex> <Class>` dengan exit code, batas heap, dan opsi trace.
+- [x] Harness: compile sumber, jalankan di JVM dan OrataPlay, bandingkan stdout dan exit code.
+- [x] Minimal 40 program:
 
 | Kelompok | Jumlah minimal | Contoh |
 | --- | --- | --- |
@@ -236,10 +236,10 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 
 ### Gate Fase 0
 
-- [ ] **AC 1:** 40 program atau lebih cocok dengan JVM.
-- [ ] **AC 2:** fuzzing parser 30 menit tanpa panic atau hang.
-- [ ] **AC 3:** alokasi sementara 1 GB selesai dengan heap 64 MB.
-- [ ] Laporan: hasil aktual, kecepatan interpreter pada beberapa benchmark kecil sebagai pembanding Fase 5, dan hal yang ditunda.
+- [x] **AC 1:** 40 program atau lebih cocok dengan JVM.
+- [x] **AC 2:** fuzzing parser 30 menit tanpa panic atau hang.
+- [x] **AC 3:** alokasi sementara 1 GB selesai dengan heap 64 MB.
+- [x] Laporan: hasil aktual, kecepatan interpreter pada beberapa benchmark kecil sebagai pembanding Fase 5, dan hal yang ditunda. Lihat [[Gate Fase 0]].
 
 ## 7. Fase 1: Broker dan sandbox
 
@@ -759,5 +759,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P0-08.
+1. Tinjau [[Gate Fase 0]] dan setujui Fase 1.
 2. Siapkan mesin build LineageOS selama Fase 1.

@@ -58,3 +58,34 @@ fn disasm_reports_bad_input() {
     }
     assert_eq!(orata_vm(&["disasm"]).status.code(), Some(2));
 }
+
+fn program(name: &str) -> String {
+    format!(
+        "{}/tests/fixtures/programs/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
+}
+
+#[test]
+fn run_traces_calls_on_stderr() {
+    let output = orata_vm(&["run", "--trace", &program("java.dex"), "Finally"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("LFinally;.main:"));
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("2\n1\n"));
+}
+
+#[test]
+fn run_reports_bad_input() {
+    let dex = program("java.dex");
+    let output = orata_vm(&["run", &dex, "TidakAda"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("TidakAda"));
+    let bad: [&[&str]; 3] = [
+        &["run"],
+        &["run", &dex],
+        &["run", "--heap-mb", "x", &dex, "Finally"],
+    ];
+    for arguments in bad {
+        assert_eq!(orata_vm(arguments).status.code(), Some(2));
+    }
+}

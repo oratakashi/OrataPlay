@@ -1,0 +1,7 @@
+[Budi:25, Dewi:31, Citra:31, Agus:40]
+[Agus:40, Budi:25, Citra:31, Dewi:31]
+[Agus:40, Citra:31, Dewi:31, Budi:25]
+[Agus:40, Dewi:31, Budi:25, Citra:31]
+[Jeruk, apel, mangga, pisang]
+[pisang, mangga, apel, Jeruk]
+[apel, Jeruk, mangga, pisang]

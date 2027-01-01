@@ -1,0 +1,3 @@
+mulai static
+EIIE rusak
+NoClassDefFoundError

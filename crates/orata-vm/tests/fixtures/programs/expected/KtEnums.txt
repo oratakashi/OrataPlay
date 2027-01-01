@@ -1,0 +1,7 @@
+0 MERKURIUS 0.055 [BUMI, YUPITER]
+1 BUMI 1.0 [YUPITER]
+2 YUPITER 317.8 []
+true
+3
+raksasa
+true

@@ -1,0 +1,23 @@
+[9, 36, 81, 144]
+{1=[1, 5, 9], 2=[2, 6, 10], 3=[3, 7, 11], 0=[4, 8, 12]}
+[k1=1, k2=2, k3=3]
+[2, 4, 6, 8, 10, 12] [1, 3, 5, 7, 9, 11]
+[(2, 1), (4, 3), (6, 5)]
+479001600
+78 6.5 12 12
+[anggur, apel, ara, jeruk, pisang]
+[ara, apel, jeruk, pisang, anggur]
+[pisang, jeruk, ara, apel, anggur]
+[ara, apel, jeruk, pisang, anggur]
+[[pisang, apel], [jeruk, ara], [anggur]]
+3
+<pisang; apel; jeruk; ara; anggur>
+{p=2, i=1, s=1, a=5, n=2, g=3, e=2, l=1, j=1, r=3, u=2, k=1}
+[p, i, s, a, n, g, e, l, j, r, u, k]
+{p=1, a=3, j=1}
+[jeruk, pisang, sawo]
+[3, 1, 2, 5]
+[1, 3]
+[2, 1]
+[0, 1, 4, 9, 16]
+[a, b]

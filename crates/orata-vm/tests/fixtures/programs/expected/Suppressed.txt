@@ -1,0 +1,16 @@
+buka a
+buka b
+tutup b
+tutup a
+isi gagal
+  ditekan: gagal tutup b
+  ditekan: gagal tutup a
+buka a
+buka b
+tutup b
+tutup a
+gagal tutup b
+  ditekan: gagal tutup a
+buka c
+isi c
+tutup c

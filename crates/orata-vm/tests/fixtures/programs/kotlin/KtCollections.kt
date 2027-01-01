@@ -1,0 +1,35 @@
+@file:JvmName("KtCollections")
+
+fun main() {
+    val numbers = (1..12).toList()
+    println(numbers.filter { it % 3 == 0 }.map { it * it })
+    println(numbers.groupBy { it % 4 })
+    println(numbers.associateBy { "k$it" }.entries.take(3))
+    val (even, odd) = numbers.partition { it % 2 == 0 }
+    println("$even $odd")
+    println(even.zip(odd).take(3))
+    println(numbers.fold(1L) { acc, n -> acc * n })
+    println(numbers.sum().toString() + " " + numbers.average() + " " + numbers.maxOrNull() + " " + numbers.minByOrNull { -it })
+    val words = listOf("pisang", "apel", "jeruk", "ara", "anggur")
+    println(words.sorted())
+    println(words.sortedBy { it.length })
+    println(words.sortedByDescending { it })
+    println(words.sortedWith(compareBy<String> { it.length }.thenByDescending { it }))
+    println(words.chunked(2))
+    println(words.windowed(3).size)
+    println(words.joinToString(separator = "; ", prefix = "<", postfix = ">"))
+    val counts = mutableMapOf<Char, Int>()
+    for (c in words.joinToString("")) counts[c] = (counts[c] ?: 0) + 1
+    println(counts)
+    println(words.flatMap { it.toList() }.distinct())
+    println(words.groupingBy { it.first() }.eachCount())
+    val mutable = words.toMutableList()
+    mutable.removeAll { it.startsWith("a") }
+    mutable.add(0, "sawo")
+    println(mutable.reversed())
+    println(setOf(3, 1, 2) + setOf(2, 5))
+    println(listOf(1, 2, 3) - listOf(2))
+    println(buildList { add(1); add(2) }.asReversed())
+    println(IntArray(5) { it * it }.toList())
+    println(arrayOf("b", "a").sortedArray().contentToString())
+}

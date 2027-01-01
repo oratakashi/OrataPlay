@@ -1,0 +1,7 @@
+Kdor, Gxqld 2027! Halo, Dunia 2027!
+katak true
+rumah false
+malam true
+a true
+i=4 m=1 p=2 s=4 
+false true 15

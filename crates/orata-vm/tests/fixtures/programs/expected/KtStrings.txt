@@ -1,0 +1,20 @@
+nama OrataPlay versi 4, panjang 9
+ORATAPLAY orataplay
+[a, b, , c]
+rapi|
+007x..|
+yalPatarO
+1;2;3;4;5
+[Ora, taP, lay]
+Or ay
+2
+ratalay
+(3, 7)
+127.5
+null
+OrataPlayOrataPlay
+[baris1, baris2]
+true
+Or@t@Pl@y
+C
+OPaaalrty

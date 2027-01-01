@@ -223,7 +223,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 - [x] **P0-05** Heap dan GC, termasuk weak reference dan string intern.
 - [x] **P0-06** Interpreter: aritmetika, array, field, invoke, `switch`, exception, dan monitor.
 - [x] **P0-07** `invoke-polymorphic` dan `invoke-custom`, atau ADR yang menunda keduanya dengan alasan.
-- [ ] **P0-08** Core library mini di `java/bootstrap`, hanya untuk tes, dan CLI `orata-vm run <file.dex> <Class>`.
+- [x] **P0-08** Core library mini di `java/bootstrap`, hanya untuk tes, dan CLI `orata-vm run <file.dex> <Class>`.
 
 **Acceptance criteria:**
 
