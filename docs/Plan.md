@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-06 selesai, berikutnya Gate Fase 1.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). P1-01 sampai P1-06 selesai. [[Gate Fase 1]] sudah dijalankan dan menunggu persetujuan.
 
 ## Daftar isi
 
@@ -305,10 +305,10 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 
 ### Gate Fase 1
 
-- [ ] **AC 1:** semua serangan gagal, semua kontrol positif berhasil.
-- [ ] **AC 2:** dua proses aplikasi bertukar pesan lewat broker.
-- [ ] **AC 3:** mematikan broker mengakhiri semua anak, dan crash aplikasi tidak menjatuhkan broker.
-- [ ] Laporan: hasil [[0012-halaman-jit|ADR 0012]] dan pengukuran awal PERF-01.
+- [x] **AC 1:** semua serangan gagal, semua kontrol positif berhasil.
+- [x] **AC 2:** dua proses aplikasi bertukar pesan lewat broker.
+- [x] **AC 3:** mematikan broker mengakhiri semua anak, dan crash aplikasi tidak menjatuhkan broker.
+- [x] Laporan: hasil [[0012-halaman-jit|ADR 0012]] dan pengukuran awal PERF-01 ([[Gate Fase 1]]).
 
 ## 8. Fase 2: Framework dan Activity pertama
 
