@@ -11,14 +11,14 @@ fn main() -> std::io::Result<()> {
     for (index, data) in samples::all().into_iter().enumerate() {
         fs::write(corpus.join(format!("sample-{index}.dex")), data)?;
     }
-    for kind in ["valid", "invalid"] {
-        let fixtures = root
-            .join("../crates/orata-dex/tests/fixtures/art")
-            .join(kind);
+    for kind in ["art/valid", "art/invalid", "d8"] {
+        let fixtures = root.join("../crates/orata-dex/tests/fixtures").join(kind);
         for entry in fs::read_dir(fixtures)? {
             let path = entry?.path();
-            let name = path.file_name().expect("nama file");
-            fs::copy(&path, corpus.join(name))?;
+            if path.extension().is_some_and(|extension| extension == "dex") {
+                let name = path.file_name().expect("nama file");
+                fs::copy(&path, corpus.join(name))?;
+            }
         }
     }
     Ok(())

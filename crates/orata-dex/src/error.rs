@@ -32,6 +32,8 @@ pub enum DexError {
         offset: u32,
         reason: &'static str,
     },
+    /// Kode sebuah method tidak bisa dijalankan. `pc` dalam code unit.
+    BadInstruction { pc: u32, reason: &'static str },
     /// Item yang saling tumpang tindih membuat validasi jauh lebih mahal dari ukuran file.
     TooComplex,
 }
@@ -68,6 +70,7 @@ impl fmt::Display for DexError {
                 offset,
                 reason,
             } => write!(f, "{item} di {offset:#x}: {reason}"),
+            Self::BadInstruction { pc, reason } => write!(f, "instruksi di {pc:04x}: {reason}"),
             Self::TooComplex => f.write_str("item saling tumpang tindih terlalu banyak"),
         }
     }

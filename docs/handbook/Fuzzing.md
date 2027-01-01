@@ -28,4 +28,4 @@ cargo +nightly fuzz run dex_parse -- -fork=6 -max_total_time=1800 -timeout=10
 
 ## Yang diperiksa
 
-Setelah `parse` berhasil, semua accessor dipanggil dan tidak boleh gagal. Checksum diperbaiki lebih dulu supaya input menembus ke validasi berikutnya.
+Setelah `parse` berhasil, semua accessor dipanggil dan tidak boleh gagal. Setiap method lalu diperiksa, dibaca, dan ditampilkan. Kode yang lolos pemeriksaan harus bisa dibaca sampai akhir. Checksum diperbaiki lebih dulu supaya input menembus ke validasi berikutnya.

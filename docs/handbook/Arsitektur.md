@@ -24,17 +24,18 @@ flowchart TD
 
 | Crate | Status | Catatan |
 | --- | --- | --- |
-| [[Crate orata-dex]] | Parser dan validasi struktur | Tanpa `unsafe`, tanpa akses OS |
+| [[Crate orata-dex]] | Parser, decoder, dan pemeriksaan method | Tanpa `unsafe`, tanpa akses OS |
 | [[Crate orata-dex-testkit]] | Lengkap untuk kebutuhan sekarang | Hanya untuk tes |
-| [[Crate orata-vm]] | Kerangka CLI | VM mulai di P0-04 |
+| [[Crate orata-vm]] | CLI `disasm` | VM mulai di P0-04 |
 
 Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 
 ## Perjalanan sebuah file DEX
 
 1. `orata-dex` memeriksa struktur file dan menolak yang rusak. Aturannya di [[0005-dex-tidak-valid|ADR 0005]].
-2. Class linker di `orata-vm` membuat kelas dengan layout dari [[0001-layout-objek|ADR 0001]].
-3. Interpreter menjalankan method di frame dari [[0004-frame-interpreter|ADR 0004]], di thread dari [[0003-model-thread|ADR 0003]].
-4. GC dari [[0002-gc|ADR 0002]] membersihkan objek yang tidak terpakai.
+2. `orata-dex` memeriksa instruksi setiap method sekali, sebelum eksekusi pertamanya.
+3. Class linker di `orata-vm` membuat kelas dengan layout dari [[0001-layout-objek|ADR 0001]].
+4. Interpreter menjalankan method di frame dari [[0004-frame-interpreter|ADR 0004]], di thread dari [[0003-model-thread|ADR 0003]].
+5. GC dari [[0002-gc|ADR 0002]] membersihkan objek yang tidak terpakai.
 
-Langkah 2 sampai 4 masih rancangan.
+Pemanggilan langkah 2 dan seluruh langkah 3 sampai 5 masih rancangan.

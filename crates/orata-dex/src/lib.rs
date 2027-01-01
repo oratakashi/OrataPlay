@@ -19,24 +19,31 @@ mod class;
 mod code;
 mod container;
 mod debug;
+mod disasm;
 mod error;
 mod file;
+mod instruction;
 mod mutf8;
 mod names;
+mod opcode;
 mod reader;
 mod validate;
 mod value;
+mod verify;
 
 pub use class::{ClassData, EncodedField, EncodedMethod, access};
 pub use code::{CatchHandler, CodeItem, Instructions, TryItem};
 pub use container::{DexContainer, Header, Section};
 pub use debug::{DebugInfo, LineEntry};
+pub use disasm::Disassembly;
 pub use error::{DexError, Result};
 pub use file::{
     CallSite, ClassDef, DexFile, FieldId, FieldIdx, MethodHandle, MethodHandleKind, MethodId,
     MethodIdx, ProtoId, ProtoIdx, StringIdx, TypeIdx,
 };
+pub use instruction::{Arguments, Instruction, Ints, Item, Operands, Payload};
 pub use mutf8::DexString;
+pub use opcode::{Flow, Format, IndexKind, Opcode, OpcodeInfo, Wide};
 pub use value::{
     Annotation, AnnotationsDirectory, EncodedAnnotation, EncodedValue, MemberAnnotations,
     Visibility,

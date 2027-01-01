@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 dan P0-02 selesai, berikutnya P0-03.
+**Status:** Fase 0 berjalan. P0-01 sampai P0-03 selesai, berikutnya P0-04.
 
 ## Daftar isi
 
@@ -91,7 +91,7 @@ Hasil pemeriksaan mesin pada 1 Jan 2027:
 | `cargo-fuzz` | Dipasang di P0-02, versi 0.13.2, dengan Rust nightly | Lihat [[Fuzzing]] |
 | JDK | Temurin 21 di `D:\Android\jdk-21`, tidak ada di PATH | Dipakai untuk membuat fixture |
 | Android SDK | `D:\Android\sdk`: build-tools 36.0.0 dan 37.0.0 (`d8`, `dexdump`), platform 37, emulator, lisensi sudah diterima | System image yang ada hanya API 29. Image API 37 dibutuhkan di P2 |
-| `kotlinc` | Belum ada | Dibutuhkan mulai P0-03 |
+| `kotlinc` | 2.5.0 di `D:\Android\kotlinc-2.5.0`, tidak ada di PATH | Dipakai untuk membuat fixture |
 | `adb` | Ada | Dipakai mulai Fase 3 |
 | WSL | Ubuntu 24.04 (WSL2) sudah berjalan, VHDX-nya di D: | Kandidat mesin build P2-01 |
 | Android Studio dan Emulator API 37 | Belum diperiksa | Emulator untuk P2 (AC 3), Studio untuk P3-10 |
@@ -132,7 +132,7 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 | # | Keputusan | Paling lambat | Usulan |
 | --- | --- | --- | --- |
 | K1 | Repo GitHub: privat atau publik. CI `windows-latest` membutuhkannya | P0-01 | **Diputuskan 1 Jan 2027: privat dulu**, ditinjau lagi bersama K6 |
-| K2 | Izin mengunduh compiler Kotlin. JDK dan Android SDK sudah ada di D: | P0-03 | Pasang di D:, kunci versinya |
+| K2 | Izin mengunduh compiler Kotlin. JDK dan Android SDK sudah ada di D: | P0-03 | **Diputuskan:** diizinkan, versi 2.5.0 terpasang |
 | K3 | Persetujuan atas usulan C1 sampai C15 | Sebelum fase terkait | C1 sampai C3 dipakai sejak P0-01. Sisanya: terima semua, tinjau C10 terpisah |
 | K4 | Mesin build LineageOS | Sebelum P2-01, idealnya selama Fase 1 | WSL2 dulu |
 | K5 | Akses jaringan lokal untuk aplikasi | P3-06 | Izin terpisah per aplikasi, default mati |
@@ -174,10 +174,10 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - **Bukti:** tes per struktur, tes file terpotong di setiap offset, fuzzing singkat di CI.
 
 **P0-03 Decoder dan disassembler (M)**
-- [ ] Tabel opcode tunggal sebagai sumber decoder, disassembler, dan kelak JIT.
-- [ ] Semua format instruksi, payload `switch` dan `fill-array-data`, versi 035 sampai 041, serta container v41 dengan beberapa DEX.
-- [ ] Pemeriksaan struktural tiap method: register di dalam frame, target lompatan di awal instruksi, payload selaras, eksekusi tidak jatuh melewati akhir.
-- [ ] CLI `orata-vm disasm <file.dex>`.
+- [x] Tabel opcode tunggal sebagai sumber decoder, disassembler, dan kelak JIT.
+- [x] Semua format instruksi, payload `switch` dan `fill-array-data`, versi 035 sampai 041, serta container v41 dengan beberapa DEX.
+- [x] Pemeriksaan struktural tiap method: register di dalam frame, target lompatan di awal instruksi, payload selaras, eksekusi tidak jatuh melewati akhir.
+- [x] CLI `orata-vm disasm <file.dex>`.
 - **Bukti:** hasil dibandingkan dengan `dexdump` untuk fixture nyata. Kalau `d8` tidak bisa menghasilkan v41, pakai fixture buatan dan catat.
 
 ### Milestone 0B: VM hidup

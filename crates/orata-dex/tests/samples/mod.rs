@@ -1,5 +1,6 @@
 //! DEX contoh yang memakai semua struktur, untuk tes dan korpus fuzzing.
 
+use orata_dex::{Format, IndexKind, Opcode};
 use orata_dex_testkit::*;
 
 fn annotation(ty: &str, elements: Vec<(&str, Value)>) -> Annotation {
@@ -114,6 +115,7 @@ pub fn full(version: u16) -> Dex {
 }
 
 /// Satu file per versi yang didukung, ditambah container berisi dua DEX.
+#[allow(dead_code)] // Tidak semua tes memakai setiap contoh.
 pub fn all() -> Vec<Vec<u8>> {
     let mut files: Vec<_> = [35, 37, 38, 39, 40, 41]
         .into_iter()
@@ -123,4 +125,67 @@ pub fn all() -> Vec<Vec<u8>> {
     second.classes = vec![Class::new("Ldemo/Second;")];
     files.push(build_container(&[full(41), second]));
     files
+}
+
+/// Satu method berisi setiap opcode dengan beberapa pola operand, di container v41
+/// dengan dua DEX. Kodenya tidak bisa dijalankan, hanya untuk decoder.
+#[allow(dead_code)]
+pub fn all_opcodes() -> Vec<u8> {
+    let mut class = Class::new("Ldemo/Opcodes;");
+    let code = Code::new(16, 5, |ids| {
+        let mut units = Vec::new();
+        for opcode in Opcode::ALL {
+            let info = opcode.info();
+            let index = match info.index {
+                IndexKind::None | IndexKind::CallSite | IndexKind::MethodHandle => 0,
+                IndexKind::String => ids.string("tab\t \"kutip\" \\ é"),
+                IndexKind::Type => ids.ty("[Ljava/lang/String;"),
+                IndexKind::Field => ids.field("Ldemo/Opcodes;", "nilai", "[J"),
+                IndexKind::Method | IndexKind::MethodAndProto => {
+                    ids.method("Ldemo/Opcodes;", "panggil", "(I[JLjava/lang/String;)D")
+                }
+                IndexKind::Proto => ids.proto("(JF)V"),
+            } as u16;
+            for (high, rest) in [
+                (0x21, [0x7001, 0x4321, 0x0005, 0x1234]),
+                (0x5f, [0xfffe, 0xba98, 0xffff, 0x8000]),
+                (0x80, [0x8000, 0x8000, 0x0001, 0xfff0]),
+                (0x0f, [0x0102, 0x0001, 0x7fff, 0x0000]),
+            ] {
+                // Bentuk pendek menerima maksimal 5 argumen.
+                let high = match info.format {
+                    Format::F35c | Format::F45cc => high % 0x60,
+                    _ => high,
+                };
+                if *opcode == Opcode::Nop && high < 4 {
+                    continue;
+                }
+                let mut unit = vec![u16::from_le_bytes([*opcode as u8, high])];
+                unit.extend(rest);
+                if info.index != IndexKind::None {
+                    unit[1] = index;
+                }
+                if info.format == Format::F31c {
+                    unit[2] = 0;
+                }
+                if info.index == IndexKind::MethodAndProto {
+                    unit[3] = ids.proto("(JF)V") as u16;
+                }
+                unit.truncate(info.format.units() as usize);
+                units.extend(unit);
+            }
+        }
+        if units.len() % 2 == 1 {
+            units.push(0);
+        }
+        units.extend([0x0100, 2, 0xffff, 0xffff, 3, 0, 0xfffd, 0xffff]);
+        units.extend([0x0200, 1, 7, 0, 0x10, 0]);
+        units.extend([0x0300, 1, 3, 0, 0x0201, 0x0003]);
+        units.push(0x000e);
+        units
+    });
+    class.methods = vec![Method::new("semua", "()V", PUBLIC | STATIC, Some(code))];
+    let mut dex = Dex::new(41);
+    dex.classes = vec![class];
+    build_container(&[full(41), dex])
 }

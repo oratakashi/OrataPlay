@@ -1,0 +1,907 @@
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@0004
+0003: return-void
+0000: nop // spacer
+0001: nop // spacer
+0002: nop // spacer
+0003: nop // spacer
+0004: return-void
+0000: nop // spacer
+0001: nop // spacer
+0002: nop // spacer
+0003: nop // spacer
+0004: move v1, v2
+0005: move v15, v5
+0006: move v0, v8
+0007: move v15, v0
+0008: move/from16 v33, v28673
+000a: move/from16 v95, v65534
+000c: move/from16 v128, v32768
+000e: move/from16 v15, v258
+0010: move/16 v28673, v17185
+0013: move/16 v65534, v47768
+0016: move/16 v32768, v32768
+0019: move/16 v258, v1
+001c: move-wide v1, v2
+001d: move-wide v15, v5
+001e: move-wide v0, v8
+001f: move-wide v15, v0
+0020: move-wide/from16 v33, v28673
+0022: move-wide/from16 v95, v65534
+0024: move-wide/from16 v128, v32768
+0026: move-wide/from16 v15, v258
+0028: move-wide/16 v28673, v17185
+002b: move-wide/16 v65534, v47768
+002e: move-wide/16 v32768, v32768
+0031: move-wide/16 v258, v1
+0034: move-object v1, v2
+0035: move-object v15, v5
+0036: move-object v0, v8
+0037: move-object v15, v0
+0038: move-object/from16 v33, v28673
+003a: move-object/from16 v95, v65534
+003c: move-object/from16 v128, v32768
+003e: move-object/from16 v15, v258
+0040: move-object/16 v28673, v17185
+0043: move-object/16 v65534, v47768
+0046: move-object/16 v32768, v32768
+0049: move-object/16 v258, v1
+004c: move-result v33
+004d: move-result v95
+004e: move-result v128
+004f: move-result v15
+0050: move-result-wide v33
+0051: move-result-wide v95
+0052: move-result-wide v128
+0053: move-result-wide v15
+0054: move-result-object v33
+0055: move-result-object v95
+0056: move-result-object v128
+0057: move-result-object v15
+0058: move-exception v33
+0059: move-exception v95
+005a: move-exception v128
+005b: move-exception v15
+005c: return-void
+005d: return-void
+005e: return-void
+005f: return-void
+0060: return v33
+0061: return v95
+0062: return v128
+0063: return v15
+0064: return-wide v33
+0065: return-wide v95
+0066: return-wide v128
+0067: return-wide v15
+0068: return-object v33
+0069: return-object v95
+006a: return-object v128
+006b: return-object v15
+006c: const/4 v1, #int 2 // #2
+006d: const/4 v15, #int 5 // #5
+006e: const/4 v0, #int -8 // #f8
+006f: const/4 v15, #int 0 // #0
+0070: const/16 v33, #int 28673 // #7001
+0072: const/16 v95, #int -2 // #fffe
+0074: const/16 v128, #int -32768 // #8000
+0076: const/16 v15, #int 258 // #102
+0078: const v33, #float 161.438 // #43217001
+007b: const v95, #float -0.0011673 // #ba98fffe
+007e: const v128, #float -4.59177e-41 // #80008000
+0081: const v15, #float 9.2197e-41 // #00010102
+0084: const/high16 v33, #int 1879113728 // #7001
+0086: const/high16 v95, #int -131072 // #fffe
+0088: const/high16 v128, #int -2147483648 // #8000
+008a: const/high16 v15, #int 16908288 // #102
+008c: const-wide/16 v33, #int 28673 // #7001
+008e: const-wide/16 v95, #int -2 // #fffe
+0090: const-wide/16 v128, #int -32768 // #8000
+0092: const-wide/16 v15, #int 258 // #102
+0094: const-wide/32 v33, #float 161.438 // #43217001
+0097: const-wide/32 v95, #float -0.0011673 // #ba98fffe
+009a: const-wide/32 v128, #float -4.59177e-41 // #80008000
+009d: const-wide/32 v15, #float 9.2197e-41 // #00010102
+00a0: const-wide v33, #double 5.53293e-221 // #1234000543217001
+00a5: const-wide v95, #double -1.39067e-309 // #8000ffffba98fffe
+00aa: const-wide v128, #double nan // #fff0000180008000
+00af: const-wide v15, #double 6.95314e-310 // #00007fff00010102
+00b4: const-wide/high16 v33, #long 8070732007224639488 // #7001
+00b6: const-wide/high16 v95, #long -562949953421312 // #fffe
+00b8: const-wide/high16 v128, #long -9223372036854775808 // #8000
+00ba: const-wide/high16 v15, #long 72620543991349248 // #102
+00bc: const-string v33, "tab\t \"kutip\" \\ é" // string@000f
+00be: const-string v95, "tab\t \"kutip\" \\ é" // string@000f
+00c0: const-string v128, "tab\t \"kutip\" \\ é" // string@000f
+00c2: const-string v15, "tab\t \"kutip\" \\ é" // string@000f
+00c4: const-string/jumbo v33, "tab\t \"kutip\" \\ é" // string@0000000f
+00c7: const-string/jumbo v95, "tab\t \"kutip\" \\ é" // string@0000000f
+00ca: const-string/jumbo v128, "tab\t \"kutip\" \\ é" // string@0000000f
+00cd: const-string/jumbo v15, "tab\t \"kutip\" \\ é" // string@0000000f
+00d0: const-class v33, [Ljava/lang/String; // type@0009
+00d2: const-class v95, [Ljava/lang/String; // type@0009
+00d4: const-class v128, [Ljava/lang/String; // type@0009
+00d6: const-class v15, [Ljava/lang/String; // type@0009
+00d8: monitor-enter v33
+00d9: monitor-enter v95
+00da: monitor-enter v128
+00db: monitor-enter v15
+00dc: monitor-exit v33
+00dd: monitor-exit v95
+00de: monitor-exit v128
+00df: monitor-exit v15
+00e0: check-cast v33, [Ljava/lang/String; // type@0009
+00e2: check-cast v95, [Ljava/lang/String; // type@0009
+00e4: check-cast v128, [Ljava/lang/String; // type@0009
+00e6: check-cast v15, [Ljava/lang/String; // type@0009
+00e8: instance-of v1, v2, [Ljava/lang/String; // type@0009
+00ea: instance-of v15, v5, [Ljava/lang/String; // type@0009
+00ec: instance-of v0, v8, [Ljava/lang/String; // type@0009
+00ee: instance-of v15, v0, [Ljava/lang/String; // type@0009
+00f0: array-length v1, v2
+00f1: array-length v15, v5
+00f2: array-length v0, v8
+00f3: array-length v15, v0
+00f4: new-instance v33, [Ljava/lang/String; // type@0009
+00f6: new-instance v95, [Ljava/lang/String; // type@0009
+00f8: new-instance v128, [Ljava/lang/String; // type@0009
+00fa: new-instance v15, [Ljava/lang/String; // type@0009
+00fc: new-array v1, v2, [Ljava/lang/String; // type@0009
+00fe: new-array v15, v5, [Ljava/lang/String; // type@0009
+0100: new-array v0, v8, [Ljava/lang/String; // type@0009
+0102: new-array v15, v0, [Ljava/lang/String; // type@0009
+0104: filled-new-array {v1, v2}, [Ljava/lang/String; // type@0009
+0107: filled-new-array {v8, v9, v10, v11, v15}, [Ljava/lang/String; // type@0009
+010a: filled-new-array {v0, v0}, [Ljava/lang/String; // type@0009
+010d: filled-new-array {}, [Ljava/lang/String; // type@0009
+0110: filled-new-array/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, [Ljava/lang/String; // type@0009
+0113: filled-new-array/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, [Ljava/lang/String; // type@0009
+0116: filled-new-array/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, [Ljava/lang/String; // type@0009
+0119: filled-new-array/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, [Ljava/lang/String; // type@0009
+011c: fill-array-data v33, 4321711d // +43217001
+011f: fill-array-data v95, ba99011d // +ba98fffe
+0122: fill-array-data v128, 80008122 // +80008000
+0125: fill-array-data v15, 00010227 // +00010102
+0128: throw v33
+0129: throw v95
+012a: throw v128
+012b: throw v15
+012c: goto 014d // +0021
+012d: goto 018c // +005f
+012e: goto 00ae // -0080
+012f: goto 013e // +000f
+0130: goto/16 7131 // +7001
+0132: goto/16 0130 // -0002
+0134: goto/16 ffff8134 // -8000
+0136: goto/16 0238 // +0102
+0138: goto/32 #43217001
+013b: goto/32 #ba98fffe
+013e: goto/32 #80008000
+0141: goto/32 #00010102
+0144: packed-switch v33, 43217145 // +43217001
+0147: packed-switch v95, ba990145 // +ba98fffe
+014a: packed-switch v128, 8000814a // +80008000
+014d: packed-switch v15, 0001024f // +00010102
+0150: sparse-switch v33, 43217151 // +43217001
+0153: sparse-switch v95, ba990151 // +ba98fffe
+0156: sparse-switch v128, 80008156 // +80008000
+0159: sparse-switch v15, 0001025b // +00010102
+015c: cmpl-float v33, v1, v112
+015e: cmpl-float v95, v254, v255
+0160: cmpl-float v128, v0, v128
+0162: cmpl-float v15, v2, v1
+0164: cmpg-float v33, v1, v112
+0166: cmpg-float v95, v254, v255
+0168: cmpg-float v128, v0, v128
+016a: cmpg-float v15, v2, v1
+016c: cmpl-double v33, v1, v112
+016e: cmpl-double v95, v254, v255
+0170: cmpl-double v128, v0, v128
+0172: cmpl-double v15, v2, v1
+0174: cmpg-double v33, v1, v112
+0176: cmpg-double v95, v254, v255
+0178: cmpg-double v128, v0, v128
+017a: cmpg-double v15, v2, v1
+017c: cmp-long v33, v1, v112
+017e: cmp-long v95, v254, v255
+0180: cmp-long v128, v0, v128
+0182: cmp-long v15, v2, v1
+0184: if-eq v1, v2, 7185 // +7001
+0186: if-eq v15, v5, 0184 // -0002
+0188: if-eq v0, v8, ffff8188 // -8000
+018a: if-eq v15, v0, 028c // +0102
+018c: if-ne v1, v2, 718d // +7001
+018e: if-ne v15, v5, 018c // -0002
+0190: if-ne v0, v8, ffff8190 // -8000
+0192: if-ne v15, v0, 0294 // +0102
+0194: if-lt v1, v2, 7195 // +7001
+0196: if-lt v15, v5, 0194 // -0002
+0198: if-lt v0, v8, ffff8198 // -8000
+019a: if-lt v15, v0, 029c // +0102
+019c: if-ge v1, v2, 719d // +7001
+019e: if-ge v15, v5, 019c // -0002
+01a0: if-ge v0, v8, ffff81a0 // -8000
+01a2: if-ge v15, v0, 02a4 // +0102
+01a4: if-gt v1, v2, 71a5 // +7001
+01a6: if-gt v15, v5, 01a4 // -0002
+01a8: if-gt v0, v8, ffff81a8 // -8000
+01aa: if-gt v15, v0, 02ac // +0102
+01ac: if-le v1, v2, 71ad // +7001
+01ae: if-le v15, v5, 01ac // -0002
+01b0: if-le v0, v8, ffff81b0 // -8000
+01b2: if-le v15, v0, 02b4 // +0102
+01b4: if-eqz v33, 71b5 // +7001
+01b6: if-eqz v95, 01b4 // -0002
+01b8: if-eqz v128, ffff81b8 // -8000
+01ba: if-eqz v15, 02bc // +0102
+01bc: if-nez v33, 71bd // +7001
+01be: if-nez v95, 01bc // -0002
+01c0: if-nez v128, ffff81c0 // -8000
+01c2: if-nez v15, 02c4 // +0102
+01c4: if-ltz v33, 71c5 // +7001
+01c6: if-ltz v95, 01c4 // -0002
+01c8: if-ltz v128, ffff81c8 // -8000
+01ca: if-ltz v15, 02cc // +0102
+01cc: if-gez v33, 71cd // +7001
+01ce: if-gez v95, 01cc // -0002
+01d0: if-gez v128, ffff81d0 // -8000
+01d2: if-gez v15, 02d4 // +0102
+01d4: if-gtz v33, 71d5 // +7001
+01d6: if-gtz v95, 01d4 // -0002
+01d8: if-gtz v128, ffff81d8 // -8000
+01da: if-gtz v15, 02dc // +0102
+01dc: if-lez v33, 71dd // +7001
+01de: if-lez v95, 01dc // -0002
+01e0: if-lez v128, ffff81e0 // -8000
+01e2: if-lez v15, 02e4 // +0102
+01e4: aget v33, v1, v112
+01e6: aget v95, v254, v255
+01e8: aget v128, v0, v128
+01ea: aget v15, v2, v1
+01ec: aget-wide v33, v1, v112
+01ee: aget-wide v95, v254, v255
+01f0: aget-wide v128, v0, v128
+01f2: aget-wide v15, v2, v1
+01f4: aget-object v33, v1, v112
+01f6: aget-object v95, v254, v255
+01f8: aget-object v128, v0, v128
+01fa: aget-object v15, v2, v1
+01fc: aget-boolean v33, v1, v112
+01fe: aget-boolean v95, v254, v255
+0200: aget-boolean v128, v0, v128
+0202: aget-boolean v15, v2, v1
+0204: aget-byte v33, v1, v112
+0206: aget-byte v95, v254, v255
+0208: aget-byte v128, v0, v128
+020a: aget-byte v15, v2, v1
+020c: aget-char v33, v1, v112
+020e: aget-char v95, v254, v255
+0210: aget-char v128, v0, v128
+0212: aget-char v15, v2, v1
+0214: aget-short v33, v1, v112
+0216: aget-short v95, v254, v255
+0218: aget-short v128, v0, v128
+021a: aget-short v15, v2, v1
+021c: aput v33, v1, v112
+021e: aput v95, v254, v255
+0220: aput v128, v0, v128
+0222: aput v15, v2, v1
+0224: aput-wide v33, v1, v112
+0226: aput-wide v95, v254, v255
+0228: aput-wide v128, v0, v128
+022a: aput-wide v15, v2, v1
+022c: aput-object v33, v1, v112
+022e: aput-object v95, v254, v255
+0230: aput-object v128, v0, v128
+0232: aput-object v15, v2, v1
+0234: aput-boolean v33, v1, v112
+0236: aput-boolean v95, v254, v255
+0238: aput-boolean v128, v0, v128
+023a: aput-boolean v15, v2, v1
+023c: aput-byte v33, v1, v112
+023e: aput-byte v95, v254, v255
+0240: aput-byte v128, v0, v128
+0242: aput-byte v15, v2, v1
+0244: aput-char v33, v1, v112
+0246: aput-char v95, v254, v255
+0248: aput-char v128, v0, v128
+024a: aput-char v15, v2, v1
+024c: aput-short v33, v1, v112
+024e: aput-short v95, v254, v255
+0250: aput-short v128, v0, v128
+0252: aput-short v15, v2, v1
+0254: iget v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+0256: iget v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0258: iget v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+025a: iget v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+025c: iget-wide v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+025e: iget-wide v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0260: iget-wide v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+0262: iget-wide v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+0264: iget-object v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+0266: iget-object v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0268: iget-object v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+026a: iget-object v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+026c: iget-boolean v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+026e: iget-boolean v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0270: iget-boolean v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+0272: iget-boolean v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+0274: iget-byte v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+0276: iget-byte v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0278: iget-byte v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+027a: iget-byte v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+027c: iget-char v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+027e: iget-char v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0280: iget-char v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+0282: iget-char v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+0284: iget-short v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+0286: iget-short v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0288: iget-short v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+028a: iget-short v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+028c: iput v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+028e: iput v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0290: iput v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+0292: iput v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+0294: iput-wide v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+0296: iput-wide v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+0298: iput-wide v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+029a: iput-wide v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+029c: iput-object v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+029e: iput-object v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+02a0: iput-object v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+02a2: iput-object v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+02a4: iput-boolean v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+02a6: iput-boolean v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+02a8: iput-boolean v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+02aa: iput-boolean v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+02ac: iput-byte v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+02ae: iput-byte v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+02b0: iput-byte v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+02b2: iput-byte v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+02b4: iput-char v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+02b6: iput-char v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+02b8: iput-char v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+02ba: iput-char v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+02bc: iput-short v1, v2, Ldemo/Opcodes;.nilai:[J // field@0000
+02be: iput-short v15, v5, Ldemo/Opcodes;.nilai:[J // field@0000
+02c0: iput-short v0, v8, Ldemo/Opcodes;.nilai:[J // field@0000
+02c2: iput-short v15, v0, Ldemo/Opcodes;.nilai:[J // field@0000
+02c4: sget v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02c6: sget v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02c8: sget v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02ca: sget v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02cc: sget-wide v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02ce: sget-wide v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02d0: sget-wide v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02d2: sget-wide v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02d4: sget-object v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02d6: sget-object v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02d8: sget-object v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02da: sget-object v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02dc: sget-boolean v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02de: sget-boolean v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02e0: sget-boolean v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02e2: sget-boolean v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02e4: sget-byte v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02e6: sget-byte v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02e8: sget-byte v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02ea: sget-byte v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02ec: sget-char v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02ee: sget-char v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02f0: sget-char v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02f2: sget-char v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02f4: sget-short v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02f6: sget-short v95, Ldemo/Opcodes;.nilai:[J // field@0000
+02f8: sget-short v128, Ldemo/Opcodes;.nilai:[J // field@0000
+02fa: sget-short v15, Ldemo/Opcodes;.nilai:[J // field@0000
+02fc: sput v33, Ldemo/Opcodes;.nilai:[J // field@0000
+02fe: sput v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0300: sput v128, Ldemo/Opcodes;.nilai:[J // field@0000
+0302: sput v15, Ldemo/Opcodes;.nilai:[J // field@0000
+0304: sput-wide v33, Ldemo/Opcodes;.nilai:[J // field@0000
+0306: sput-wide v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0308: sput-wide v128, Ldemo/Opcodes;.nilai:[J // field@0000
+030a: sput-wide v15, Ldemo/Opcodes;.nilai:[J // field@0000
+030c: sput-object v33, Ldemo/Opcodes;.nilai:[J // field@0000
+030e: sput-object v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0310: sput-object v128, Ldemo/Opcodes;.nilai:[J // field@0000
+0312: sput-object v15, Ldemo/Opcodes;.nilai:[J // field@0000
+0314: sput-boolean v33, Ldemo/Opcodes;.nilai:[J // field@0000
+0316: sput-boolean v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0318: sput-boolean v128, Ldemo/Opcodes;.nilai:[J // field@0000
+031a: sput-boolean v15, Ldemo/Opcodes;.nilai:[J // field@0000
+031c: sput-byte v33, Ldemo/Opcodes;.nilai:[J // field@0000
+031e: sput-byte v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0320: sput-byte v128, Ldemo/Opcodes;.nilai:[J // field@0000
+0322: sput-byte v15, Ldemo/Opcodes;.nilai:[J // field@0000
+0324: sput-char v33, Ldemo/Opcodes;.nilai:[J // field@0000
+0326: sput-char v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0328: sput-char v128, Ldemo/Opcodes;.nilai:[J // field@0000
+032a: sput-char v15, Ldemo/Opcodes;.nilai:[J // field@0000
+032c: sput-short v33, Ldemo/Opcodes;.nilai:[J // field@0000
+032e: sput-short v95, Ldemo/Opcodes;.nilai:[J // field@0000
+0330: sput-short v128, Ldemo/Opcodes;.nilai:[J // field@0000
+0332: sput-short v15, Ldemo/Opcodes;.nilai:[J // field@0000
+0334: invoke-virtual {v1, v2}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0337: invoke-virtual {v8, v9, v10, v11, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+033a: invoke-virtual {v0, v0}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+033d: invoke-virtual {}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0340: invoke-super {v1, v2}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0343: invoke-super {v8, v9, v10, v11, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0346: invoke-super {v0, v0}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0349: invoke-super {}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+034c: invoke-direct {v1, v2}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+034f: invoke-direct {v8, v9, v10, v11, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0352: invoke-direct {v0, v0}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0355: invoke-direct {}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0358: invoke-static {v1, v2}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+035b: invoke-static {v8, v9, v10, v11, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+035e: invoke-static {v0, v0}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0361: invoke-static {}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0364: invoke-interface {v1, v2}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0367: invoke-interface {v8, v9, v10, v11, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+036a: invoke-interface {v0, v0}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+036d: invoke-interface {}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0370: invoke-virtual/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0373: invoke-virtual/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0376: invoke-virtual/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0379: invoke-virtual/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+037c: invoke-super/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+037f: invoke-super/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0382: invoke-super/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0385: invoke-super/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0388: invoke-direct/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+038b: invoke-direct/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+038e: invoke-direct/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0391: invoke-direct/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0394: invoke-static/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+0397: invoke-static/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+039a: invoke-static/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+039d: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+03a0: invoke-interface/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+03a3: invoke-interface/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+03a6: invoke-interface/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+03a9: invoke-interface/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D // method@0000
+03ac: neg-int v1, v2
+03ad: neg-int v15, v5
+03ae: neg-int v0, v8
+03af: neg-int v15, v0
+03b0: not-int v1, v2
+03b1: not-int v15, v5
+03b2: not-int v0, v8
+03b3: not-int v15, v0
+03b4: neg-long v1, v2
+03b5: neg-long v15, v5
+03b6: neg-long v0, v8
+03b7: neg-long v15, v0
+03b8: not-long v1, v2
+03b9: not-long v15, v5
+03ba: not-long v0, v8
+03bb: not-long v15, v0
+03bc: neg-float v1, v2
+03bd: neg-float v15, v5
+03be: neg-float v0, v8
+03bf: neg-float v15, v0
+03c0: neg-double v1, v2
+03c1: neg-double v15, v5
+03c2: neg-double v0, v8
+03c3: neg-double v15, v0
+03c4: int-to-long v1, v2
+03c5: int-to-long v15, v5
+03c6: int-to-long v0, v8
+03c7: int-to-long v15, v0
+03c8: int-to-float v1, v2
+03c9: int-to-float v15, v5
+03ca: int-to-float v0, v8
+03cb: int-to-float v15, v0
+03cc: int-to-double v1, v2
+03cd: int-to-double v15, v5
+03ce: int-to-double v0, v8
+03cf: int-to-double v15, v0
+03d0: long-to-int v1, v2
+03d1: long-to-int v15, v5
+03d2: long-to-int v0, v8
+03d3: long-to-int v15, v0
+03d4: long-to-float v1, v2
+03d5: long-to-float v15, v5
+03d6: long-to-float v0, v8
+03d7: long-to-float v15, v0
+03d8: long-to-double v1, v2
+03d9: long-to-double v15, v5
+03da: long-to-double v0, v8
+03db: long-to-double v15, v0
+03dc: float-to-int v1, v2
+03dd: float-to-int v15, v5
+03de: float-to-int v0, v8
+03df: float-to-int v15, v0
+03e0: float-to-long v1, v2
+03e1: float-to-long v15, v5
+03e2: float-to-long v0, v8
+03e3: float-to-long v15, v0
+03e4: float-to-double v1, v2
+03e5: float-to-double v15, v5
+03e6: float-to-double v0, v8
+03e7: float-to-double v15, v0
+03e8: double-to-int v1, v2
+03e9: double-to-int v15, v5
+03ea: double-to-int v0, v8
+03eb: double-to-int v15, v0
+03ec: double-to-long v1, v2
+03ed: double-to-long v15, v5
+03ee: double-to-long v0, v8
+03ef: double-to-long v15, v0
+03f0: double-to-float v1, v2
+03f1: double-to-float v15, v5
+03f2: double-to-float v0, v8
+03f3: double-to-float v15, v0
+03f4: int-to-byte v1, v2
+03f5: int-to-byte v15, v5
+03f6: int-to-byte v0, v8
+03f7: int-to-byte v15, v0
+03f8: int-to-char v1, v2
+03f9: int-to-char v15, v5
+03fa: int-to-char v0, v8
+03fb: int-to-char v15, v0
+03fc: int-to-short v1, v2
+03fd: int-to-short v15, v5
+03fe: int-to-short v0, v8
+03ff: int-to-short v15, v0
+0400: add-int v33, v1, v112
+0402: add-int v95, v254, v255
+0404: add-int v128, v0, v128
+0406: add-int v15, v2, v1
+0408: sub-int v33, v1, v112
+040a: sub-int v95, v254, v255
+040c: sub-int v128, v0, v128
+040e: sub-int v15, v2, v1
+0410: mul-int v33, v1, v112
+0412: mul-int v95, v254, v255
+0414: mul-int v128, v0, v128
+0416: mul-int v15, v2, v1
+0418: div-int v33, v1, v112
+041a: div-int v95, v254, v255
+041c: div-int v128, v0, v128
+041e: div-int v15, v2, v1
+0420: rem-int v33, v1, v112
+0422: rem-int v95, v254, v255
+0424: rem-int v128, v0, v128
+0426: rem-int v15, v2, v1
+0428: and-int v33, v1, v112
+042a: and-int v95, v254, v255
+042c: and-int v128, v0, v128
+042e: and-int v15, v2, v1
+0430: or-int v33, v1, v112
+0432: or-int v95, v254, v255
+0434: or-int v128, v0, v128
+0436: or-int v15, v2, v1
+0438: xor-int v33, v1, v112
+043a: xor-int v95, v254, v255
+043c: xor-int v128, v0, v128
+043e: xor-int v15, v2, v1
+0440: shl-int v33, v1, v112
+0442: shl-int v95, v254, v255
+0444: shl-int v128, v0, v128
+0446: shl-int v15, v2, v1
+0448: shr-int v33, v1, v112
+044a: shr-int v95, v254, v255
+044c: shr-int v128, v0, v128
+044e: shr-int v15, v2, v1
+0450: ushr-int v33, v1, v112
+0452: ushr-int v95, v254, v255
+0454: ushr-int v128, v0, v128
+0456: ushr-int v15, v2, v1
+0458: add-long v33, v1, v112
+045a: add-long v95, v254, v255
+045c: add-long v128, v0, v128
+045e: add-long v15, v2, v1
+0460: sub-long v33, v1, v112
+0462: sub-long v95, v254, v255
+0464: sub-long v128, v0, v128
+0466: sub-long v15, v2, v1
+0468: mul-long v33, v1, v112
+046a: mul-long v95, v254, v255
+046c: mul-long v128, v0, v128
+046e: mul-long v15, v2, v1
+0470: div-long v33, v1, v112
+0472: div-long v95, v254, v255
+0474: div-long v128, v0, v128
+0476: div-long v15, v2, v1
+0478: rem-long v33, v1, v112
+047a: rem-long v95, v254, v255
+047c: rem-long v128, v0, v128
+047e: rem-long v15, v2, v1
+0480: and-long v33, v1, v112
+0482: and-long v95, v254, v255
+0484: and-long v128, v0, v128
+0486: and-long v15, v2, v1
+0488: or-long v33, v1, v112
+048a: or-long v95, v254, v255
+048c: or-long v128, v0, v128
+048e: or-long v15, v2, v1
+0490: xor-long v33, v1, v112
+0492: xor-long v95, v254, v255
+0494: xor-long v128, v0, v128
+0496: xor-long v15, v2, v1
+0498: shl-long v33, v1, v112
+049a: shl-long v95, v254, v255
+049c: shl-long v128, v0, v128
+049e: shl-long v15, v2, v1
+04a0: shr-long v33, v1, v112
+04a2: shr-long v95, v254, v255
+04a4: shr-long v128, v0, v128
+04a6: shr-long v15, v2, v1
+04a8: ushr-long v33, v1, v112
+04aa: ushr-long v95, v254, v255
+04ac: ushr-long v128, v0, v128
+04ae: ushr-long v15, v2, v1
+04b0: add-float v33, v1, v112
+04b2: add-float v95, v254, v255
+04b4: add-float v128, v0, v128
+04b6: add-float v15, v2, v1
+04b8: sub-float v33, v1, v112
+04ba: sub-float v95, v254, v255
+04bc: sub-float v128, v0, v128
+04be: sub-float v15, v2, v1
+04c0: mul-float v33, v1, v112
+04c2: mul-float v95, v254, v255
+04c4: mul-float v128, v0, v128
+04c6: mul-float v15, v2, v1
+04c8: div-float v33, v1, v112
+04ca: div-float v95, v254, v255
+04cc: div-float v128, v0, v128
+04ce: div-float v15, v2, v1
+04d0: rem-float v33, v1, v112
+04d2: rem-float v95, v254, v255
+04d4: rem-float v128, v0, v128
+04d6: rem-float v15, v2, v1
+04d8: add-double v33, v1, v112
+04da: add-double v95, v254, v255
+04dc: add-double v128, v0, v128
+04de: add-double v15, v2, v1
+04e0: sub-double v33, v1, v112
+04e2: sub-double v95, v254, v255
+04e4: sub-double v128, v0, v128
+04e6: sub-double v15, v2, v1
+04e8: mul-double v33, v1, v112
+04ea: mul-double v95, v254, v255
+04ec: mul-double v128, v0, v128
+04ee: mul-double v15, v2, v1
+04f0: div-double v33, v1, v112
+04f2: div-double v95, v254, v255
+04f4: div-double v128, v0, v128
+04f6: div-double v15, v2, v1
+04f8: rem-double v33, v1, v112
+04fa: rem-double v95, v254, v255
+04fc: rem-double v128, v0, v128
+04fe: rem-double v15, v2, v1
+0500: add-int/2addr v1, v2
+0501: add-int/2addr v15, v5
+0502: add-int/2addr v0, v8
+0503: add-int/2addr v15, v0
+0504: sub-int/2addr v1, v2
+0505: sub-int/2addr v15, v5
+0506: sub-int/2addr v0, v8
+0507: sub-int/2addr v15, v0
+0508: mul-int/2addr v1, v2
+0509: mul-int/2addr v15, v5
+050a: mul-int/2addr v0, v8
+050b: mul-int/2addr v15, v0
+050c: div-int/2addr v1, v2
+050d: div-int/2addr v15, v5
+050e: div-int/2addr v0, v8
+050f: div-int/2addr v15, v0
+0510: rem-int/2addr v1, v2
+0511: rem-int/2addr v15, v5
+0512: rem-int/2addr v0, v8
+0513: rem-int/2addr v15, v0
+0514: and-int/2addr v1, v2
+0515: and-int/2addr v15, v5
+0516: and-int/2addr v0, v8
+0517: and-int/2addr v15, v0
+0518: or-int/2addr v1, v2
+0519: or-int/2addr v15, v5
+051a: or-int/2addr v0, v8
+051b: or-int/2addr v15, v0
+051c: xor-int/2addr v1, v2
+051d: xor-int/2addr v15, v5
+051e: xor-int/2addr v0, v8
+051f: xor-int/2addr v15, v0
+0520: shl-int/2addr v1, v2
+0521: shl-int/2addr v15, v5
+0522: shl-int/2addr v0, v8
+0523: shl-int/2addr v15, v0
+0524: shr-int/2addr v1, v2
+0525: shr-int/2addr v15, v5
+0526: shr-int/2addr v0, v8
+0527: shr-int/2addr v15, v0
+0528: ushr-int/2addr v1, v2
+0529: ushr-int/2addr v15, v5
+052a: ushr-int/2addr v0, v8
+052b: ushr-int/2addr v15, v0
+052c: add-long/2addr v1, v2
+052d: add-long/2addr v15, v5
+052e: add-long/2addr v0, v8
+052f: add-long/2addr v15, v0
+0530: sub-long/2addr v1, v2
+0531: sub-long/2addr v15, v5
+0532: sub-long/2addr v0, v8
+0533: sub-long/2addr v15, v0
+0534: mul-long/2addr v1, v2
+0535: mul-long/2addr v15, v5
+0536: mul-long/2addr v0, v8
+0537: mul-long/2addr v15, v0
+0538: div-long/2addr v1, v2
+0539: div-long/2addr v15, v5
+053a: div-long/2addr v0, v8
+053b: div-long/2addr v15, v0
+053c: rem-long/2addr v1, v2
+053d: rem-long/2addr v15, v5
+053e: rem-long/2addr v0, v8
+053f: rem-long/2addr v15, v0
+0540: and-long/2addr v1, v2
+0541: and-long/2addr v15, v5
+0542: and-long/2addr v0, v8
+0543: and-long/2addr v15, v0
+0544: or-long/2addr v1, v2
+0545: or-long/2addr v15, v5
+0546: or-long/2addr v0, v8
+0547: or-long/2addr v15, v0
+0548: xor-long/2addr v1, v2
+0549: xor-long/2addr v15, v5
+054a: xor-long/2addr v0, v8
+054b: xor-long/2addr v15, v0
+054c: shl-long/2addr v1, v2
+054d: shl-long/2addr v15, v5
+054e: shl-long/2addr v0, v8
+054f: shl-long/2addr v15, v0
+0550: shr-long/2addr v1, v2
+0551: shr-long/2addr v15, v5
+0552: shr-long/2addr v0, v8
+0553: shr-long/2addr v15, v0
+0554: ushr-long/2addr v1, v2
+0555: ushr-long/2addr v15, v5
+0556: ushr-long/2addr v0, v8
+0557: ushr-long/2addr v15, v0
+0558: add-float/2addr v1, v2
+0559: add-float/2addr v15, v5
+055a: add-float/2addr v0, v8
+055b: add-float/2addr v15, v0
+055c: sub-float/2addr v1, v2
+055d: sub-float/2addr v15, v5
+055e: sub-float/2addr v0, v8
+055f: sub-float/2addr v15, v0
+0560: mul-float/2addr v1, v2
+0561: mul-float/2addr v15, v5
+0562: mul-float/2addr v0, v8
+0563: mul-float/2addr v15, v0
+0564: div-float/2addr v1, v2
+0565: div-float/2addr v15, v5
+0566: div-float/2addr v0, v8
+0567: div-float/2addr v15, v0
+0568: rem-float/2addr v1, v2
+0569: rem-float/2addr v15, v5
+056a: rem-float/2addr v0, v8
+056b: rem-float/2addr v15, v0
+056c: add-double/2addr v1, v2
+056d: add-double/2addr v15, v5
+056e: add-double/2addr v0, v8
+056f: add-double/2addr v15, v0
+0570: sub-double/2addr v1, v2
+0571: sub-double/2addr v15, v5
+0572: sub-double/2addr v0, v8
+0573: sub-double/2addr v15, v0
+0574: mul-double/2addr v1, v2
+0575: mul-double/2addr v15, v5
+0576: mul-double/2addr v0, v8
+0577: mul-double/2addr v15, v0
+0578: div-double/2addr v1, v2
+0579: div-double/2addr v15, v5
+057a: div-double/2addr v0, v8
+057b: div-double/2addr v15, v0
+057c: rem-double/2addr v1, v2
+057d: rem-double/2addr v15, v5
+057e: rem-double/2addr v0, v8
+057f: rem-double/2addr v15, v0
+0580: add-int/lit16 v1, v2, #int 28673 // #7001
+0582: add-int/lit16 v15, v5, #int -2 // #fffe
+0584: add-int/lit16 v0, v8, #int -32768 // #8000
+0586: add-int/lit16 v15, v0, #int 258 // #0102
+0588: rsub-int v1, v2, #int 28673 // #7001
+058a: rsub-int v15, v5, #int -2 // #fffe
+058c: rsub-int v0, v8, #int -32768 // #8000
+058e: rsub-int v15, v0, #int 258 // #0102
+0590: mul-int/lit16 v1, v2, #int 28673 // #7001
+0592: mul-int/lit16 v15, v5, #int -2 // #fffe
+0594: mul-int/lit16 v0, v8, #int -32768 // #8000
+0596: mul-int/lit16 v15, v0, #int 258 // #0102
+0598: div-int/lit16 v1, v2, #int 28673 // #7001
+059a: div-int/lit16 v15, v5, #int -2 // #fffe
+059c: div-int/lit16 v0, v8, #int -32768 // #8000
+059e: div-int/lit16 v15, v0, #int 258 // #0102
+05a0: rem-int/lit16 v1, v2, #int 28673 // #7001
+05a2: rem-int/lit16 v15, v5, #int -2 // #fffe
+05a4: rem-int/lit16 v0, v8, #int -32768 // #8000
+05a6: rem-int/lit16 v15, v0, #int 258 // #0102
+05a8: and-int/lit16 v1, v2, #int 28673 // #7001
+05aa: and-int/lit16 v15, v5, #int -2 // #fffe
+05ac: and-int/lit16 v0, v8, #int -32768 // #8000
+05ae: and-int/lit16 v15, v0, #int 258 // #0102
+05b0: or-int/lit16 v1, v2, #int 28673 // #7001
+05b2: or-int/lit16 v15, v5, #int -2 // #fffe
+05b4: or-int/lit16 v0, v8, #int -32768 // #8000
+05b6: or-int/lit16 v15, v0, #int 258 // #0102
+05b8: xor-int/lit16 v1, v2, #int 28673 // #7001
+05ba: xor-int/lit16 v15, v5, #int -2 // #fffe
+05bc: xor-int/lit16 v0, v8, #int -32768 // #8000
+05be: xor-int/lit16 v15, v0, #int 258 // #0102
+05c0: add-int/lit8 v33, v1, #int 112 // #70
+05c2: add-int/lit8 v95, v254, #int -1 // #ff
+05c4: add-int/lit8 v128, v0, #int -128 // #80
+05c6: add-int/lit8 v15, v2, #int 1 // #01
+05c8: rsub-int/lit8 v33, v1, #int 112 // #70
+05ca: rsub-int/lit8 v95, v254, #int -1 // #ff
+05cc: rsub-int/lit8 v128, v0, #int -128 // #80
+05ce: rsub-int/lit8 v15, v2, #int 1 // #01
+05d0: mul-int/lit8 v33, v1, #int 112 // #70
+05d2: mul-int/lit8 v95, v254, #int -1 // #ff
+05d4: mul-int/lit8 v128, v0, #int -128 // #80
+05d6: mul-int/lit8 v15, v2, #int 1 // #01
+05d8: div-int/lit8 v33, v1, #int 112 // #70
+05da: div-int/lit8 v95, v254, #int -1 // #ff
+05dc: div-int/lit8 v128, v0, #int -128 // #80
+05de: div-int/lit8 v15, v2, #int 1 // #01
+05e0: rem-int/lit8 v33, v1, #int 112 // #70
+05e2: rem-int/lit8 v95, v254, #int -1 // #ff
+05e4: rem-int/lit8 v128, v0, #int -128 // #80
+05e6: rem-int/lit8 v15, v2, #int 1 // #01
+05e8: and-int/lit8 v33, v1, #int 112 // #70
+05ea: and-int/lit8 v95, v254, #int -1 // #ff
+05ec: and-int/lit8 v128, v0, #int -128 // #80
+05ee: and-int/lit8 v15, v2, #int 1 // #01
+05f0: or-int/lit8 v33, v1, #int 112 // #70
+05f2: or-int/lit8 v95, v254, #int -1 // #ff
+05f4: or-int/lit8 v128, v0, #int -128 // #80
+05f6: or-int/lit8 v15, v2, #int 1 // #01
+05f8: xor-int/lit8 v33, v1, #int 112 // #70
+05fa: xor-int/lit8 v95, v254, #int -1 // #ff
+05fc: xor-int/lit8 v128, v0, #int -128 // #80
+05fe: xor-int/lit8 v15, v2, #int 1 // #01
+0600: shl-int/lit8 v33, v1, #int 112 // #70
+0602: shl-int/lit8 v95, v254, #int -1 // #ff
+0604: shl-int/lit8 v128, v0, #int -128 // #80
+0606: shl-int/lit8 v15, v2, #int 1 // #01
+0608: shr-int/lit8 v33, v1, #int 112 // #70
+060a: shr-int/lit8 v95, v254, #int -1 // #ff
+060c: shr-int/lit8 v128, v0, #int -128 // #80
+060e: shr-int/lit8 v15, v2, #int 1 // #01
+0610: ushr-int/lit8 v33, v1, #int 112 // #70
+0612: ushr-int/lit8 v95, v254, #int -1 // #ff
+0614: ushr-int/lit8 v128, v0, #int -128 // #80
+0616: ushr-int/lit8 v15, v2, #int 1 // #01
+0618: invoke-polymorphic {v1, v2}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+061c: invoke-polymorphic {v8, v9, v10, v11, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+0620: invoke-polymorphic {v0, v0}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+0624: invoke-polymorphic {}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+0628: invoke-polymorphic/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+062c: invoke-polymorphic/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+0630: invoke-polymorphic/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+0634: invoke-polymorphic/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, Ldemo/Opcodes;.panggil:(I[JLjava/lang/String;)D, (JF)V // method@0000, proto@0002
+0638: invoke-custom {v1, v2}, call_site@0000
+063b: invoke-custom {v8, v9, v10, v11, v15}, call_site@0000
+063e: invoke-custom {v0, v0}, call_site@0000
+0641: invoke-custom {}, call_site@0000
+0644: invoke-custom/range {v17185, v17186, v17187, v17188, v17189, v17190, v17191, v17192, v17193, v17194, v17195, v17196, v17197, v17198, v17199, v17200, v17201, v17202, v17203, v17204, v17205, v17206, v17207, v17208, v17209, v17210, v17211, v17212, v17213, v17214, v17215, v17216, v17217}, call_site@0000
+0647: invoke-custom/range {v47768, v47769, v47770, v47771, v47772, v47773, v47774, v47775, v47776, v47777, v47778, v47779, v47780, v47781, v47782, v47783, v47784, v47785, v47786, v47787, v47788, v47789, v47790, v47791, v47792, v47793, v47794, v47795, v47796, v47797, v47798, v47799, v47800, v47801, v47802, v47803, v47804, v47805, v47806, v47807, v47808, v47809, v47810, v47811, v47812, v47813, v47814, v47815, v47816, v47817, v47818, v47819, v47820, v47821, v47822, v47823, v47824, v47825, v47826, v47827, v47828, v47829, v47830, v47831, v47832, v47833, v47834, v47835, v47836, v47837, v47838, v47839, v47840, v47841, v47842, v47843, v47844, v47845, v47846, v47847, v47848, v47849, v47850, v47851, v47852, v47853, v47854, v47855, v47856, v47857, v47858, v47859, v47860, v47861, v47862}, call_site@0000
+064a: invoke-custom/range {v32768, v32769, v32770, v32771, v32772, v32773, v32774, v32775, v32776, v32777, v32778, v32779, v32780, v32781, v32782, v32783, v32784, v32785, v32786, v32787, v32788, v32789, v32790, v32791, v32792, v32793, v32794, v32795, v32796, v32797, v32798, v32799, v32800, v32801, v32802, v32803, v32804, v32805, v32806, v32807, v32808, v32809, v32810, v32811, v32812, v32813, v32814, v32815, v32816, v32817, v32818, v32819, v32820, v32821, v32822, v32823, v32824, v32825, v32826, v32827, v32828, v32829, v32830, v32831, v32832, v32833, v32834, v32835, v32836, v32837, v32838, v32839, v32840, v32841, v32842, v32843, v32844, v32845, v32846, v32847, v32848, v32849, v32850, v32851, v32852, v32853, v32854, v32855, v32856, v32857, v32858, v32859, v32860, v32861, v32862, v32863, v32864, v32865, v32866, v32867, v32868, v32869, v32870, v32871, v32872, v32873, v32874, v32875, v32876, v32877, v32878, v32879, v32880, v32881, v32882, v32883, v32884, v32885, v32886, v32887, v32888, v32889, v32890, v32891, v32892, v32893, v32894, v32895}, call_site@0000
+064d: invoke-custom/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15}, call_site@0000
+0650: const-method-handle v33, method_handle@0000
+0652: const-method-handle v95, method_handle@0000
+0654: const-method-handle v128, method_handle@0000
+0656: const-method-handle v15, method_handle@0000
+0658: const-method-type v33, (JF)V // proto@0002
+065a: const-method-type v95, (JF)V // proto@0002
+065c: const-method-type v128, (JF)V // proto@0002
+065e: const-method-type v15, (JF)V // proto@0002
+0660: packed-switch-data (8 units)
+0668: sparse-switch-data (6 units)
+066e: array-data (6 units)
+0674: return-void

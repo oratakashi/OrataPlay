@@ -1,0 +1,824 @@
+0000: invoke-super {v1}, Lfixture/Shape;.getName:()Ljava/lang/String; // method@0051
+0003: move-result-object v0
+0004: return-object v0
+0000: const-string v0, "bentuk" // string@00e3
+0002: return-object v0
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: iput-wide v1, v0, Lfixture/Circle;.radius:D // field@0000
+0005: return-void
+0000: and-int/lit8 v3, v3, #int 1 // #01
+0002: if-eqz v3, 0006 // +0004
+0004: iget-wide v1, v0, Lfixture/Circle;.radius:D // field@0000
+0006: invoke-virtual {v0, v1, v2}, Lfixture/Circle;.copy:(D)Lfixture/Circle; // method@0005
+0009: move-result-object v0
+000a: return-object v0
+0000: iget-wide v0, v2, Lfixture/Circle;.radius:D // field@0000
+0002: return-wide v0
+0000: new-instance v0, Lfixture/Circle; // type@000e
+0002: invoke-direct {v0, v2, v3}, Lfixture/Circle;.<init>:(D)V // method@0003
+0005: return-object v0
+0000: const/4 v0, #int 1 // #1
+0001: if-ne v7, v8, 0004 // +0003
+0003: return v0
+0004: instance-of v1, v8, Lfixture/Circle; // type@000e
+0006: const/4 v2, #int 0 // #0
+0007: if-nez v1, 000a // +0003
+0009: return v2
+000a: move-object v1, v8
+000b: check-cast v1, Lfixture/Circle; // type@000e
+000d: iget-wide v3, v7, Lfixture/Circle;.radius:D // field@0000
+000f: iget-wide v5, v1, Lfixture/Circle;.radius:D // field@0000
+0011: invoke-static {v3, v4, v5, v6}, Ljava/lang/Double;.compare:(DD)I // method@0053
+0014: move-result v1
+0015: if-eqz v1, 0018 // +0003
+0017: return v2
+0018: return v0
+0000: invoke-super {v1}, Lfixture/Shape;.getName:()Ljava/lang/String; // method@0051
+0003: move-result-object v0
+0004: return-object v0
+0000: iget-wide v0, v2, Lfixture/Circle;.radius:D // field@0000
+0002: return-wide v0
+0000: iget-wide v0, v2, Lfixture/Circle;.radius:D // field@0000
+0002: invoke-static {v0, v1}, Ljava/lang/Double;.hashCode:(D)I // method@0054
+0005: move-result v0
+0006: return v0
+0000: iget-wide v0, v4, Lfixture/Circle;.radius:D // field@0000
+0002: new-instance v2, Ljava/lang/StringBuilder; // type@0035
+0004: invoke-direct {v2}, Ljava/lang/StringBuilder;.<init>:()V // method@0065
+0007: const-string v3, "Circle(radius=" // string@003c
+0009: invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+000c: move-result-object v2
+000d: invoke-virtual {v2, v0, v1}, Ljava/lang/StringBuilder;.append:(D)Ljava/lang/StringBuilder; // method@0066
+0010: move-result-object v0
+0011: const-string v1, ")" // string@002d
+0013: invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+0016: move-result-object v0
+0017: invoke-virtual {v0}, Ljava/lang/StringBuilder;.toString:()Ljava/lang/String; // method@006b
+001a: move-result-object v0
+001b: return-object v0
+0000: new-instance v0, Lfixture/Counter; // type@000f
+0002: invoke-direct {v0}, Lfixture/Counter;.<init>:()V // method@000d
+0005: sput-object v0, Lfixture/Counter;.INSTANCE:Lfixture/Counter; // field@0001
+0007: const v0, #float 4.2039e-40 // #000493e0
+000a: const/high16 v1, #int -2147483648 // #8000
+000c: const/4 v2, #int 1 // #1
+000d: const/4 v3, #int -2 // #fe
+000e: filled-new-array {v2, v3, v0, v1}, [I // type@0057
+0011: move-result-object v0
+0012: sput-object v0, Lfixture/Counter;.table:[I // field@0003
+0014: return-void
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: return-void
+0000: sget-object v0, Lfixture/Counter;.table:[I // field@0003
+0002: return-object v0
+0000: if-ltz v3, 0005 // +0005
+0002: if-ge v3, v4, 0005 // +0003
+0004: return v3
+0005: new-instance v0, Ljava/lang/IndexOutOfBoundsException; // type@002c
+0007: new-instance v1, Ljava/lang/StringBuilder; // type@0035
+0009: invoke-direct {v1}, Ljava/lang/StringBuilder;.<init>:()V // method@0065
+000c: const-string v2, "Index " // string@0052
+000e: invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+0011: move-result-object v1
+0012: invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;.append:(I)Ljava/lang/StringBuilder; // method@0068
+0015: move-result-object v3
+0016: const-string v1, " out of bounds for length " // string@0008
+0018: invoke-virtual {v3, v1}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+001b: move-result-object v3
+001c: invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;.append:(I)Ljava/lang/StringBuilder; // method@0068
+001f: move-result-object v3
+0020: invoke-virtual {v3}, Ljava/lang/StringBuilder;.toString:()Ljava/lang/String; // method@006b
+0023: move-result-object v3
+0024: invoke-direct {v0, v3}, Ljava/lang/IndexOutOfBoundsException;.<init>:(Ljava/lang/String;)V // method@005c
+0027: throw v0
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: iput-object v1, v0, Lfixture/Features$1;.f$0:Lfixture/Features; // field@0004
+0005: return-void
+0000: iget-object v0, v1, Lfixture/Features$1;.f$0:Lfixture/Features; // field@0004
+0002: check-cast v2, Ljava/lang/String; // type@0034
+0004: invoke-static {v0, v2}, Lfixture/Features;.$r8$lambda$PsKgPsR2M2mggdxNnfgs9oGjrxk:(Lfixture/Features;Ljava/lang/String;)Ljava/lang/String; // method@001c
+0007: move-result-object v2
+0008: return-object v2
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: return-void
+0000: check-cast v1, Ljava/lang/String; // type@0034
+0002: invoke-static {v1}, Lfixture/Features;.$r8$lambda$jHbP4Hzh9XJlWt41HS5UtJxBplU:(Ljava/lang/String;)Z // method@001e
+0005: move-result v1
+0006: invoke-static {v1}, Ljava/lang/Boolean;.valueOf:(Z)Ljava/lang/Boolean; // method@0052
+0009: move-result-object v1
+000a: return-object v1
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: return-void
+0000: check-cast v1, Ljava/lang/String; // type@0034
+0002: invoke-static {v1}, Lfixture/Features;.$r8$lambda$bBIEcD5ZpBcvWq_mR0DO9PUJRZw:(Ljava/lang/String;)Ljava/lang/CharSequence; // method@001d
+0005: move-result-object v1
+0006: return-object v1
+0000: const/4 v0, #int 3 // #3
+0001: invoke-static {v2, v0}, Lfixture/Features$0;.m:(II)I // method@000f
+0004: if-nez v1, 0008 // +0004
+0006: const/4 v1, #int -1 // #ff
+0007: return v1
+0008: packed-switch v2, 0000001a // +00000012
+000b: goto 0018 // +000d
+000c: instance-of v2, v1, Lfixture/Circle; // type@000e
+000e: if-eqz v2, 0012 // +0004
+0010: const/4 v1, #int 0 // #0
+0011: return v1
+0012: instance-of v1, v1, Lfixture/Rect; // type@001e
+0014: if-eqz v1, 0018 // +0004
+0016: const/4 v1, #int 1 // #1
+0017: return v1
+0018: const/4 v1, #int -2 // #fe
+0019: return v1
+001a: packed-switch-data (8 units)
+0000: invoke-static {}, Lfixture/Level;.values:()[Lfixture/Level; // method@0043
+0003: move-result-object v0
+0004: array-length v0, v0
+0005: new-array v0, v0, [I // type@0057
+0007: sget-object v1, Lfixture/Level;.LOW:Lfixture/Level; // field@0012
+0009: invoke-virtual {v1}, Lfixture/Level;.ordinal:()I // method@0041
+000c: move-result v1
+000d: const/4 v2, #int 1 // #1
+000e: aput v2, v0, v1
+0010: goto 0012 // +0002
+0011: move-exception v1
+0012: sget-object v1, Lfixture/Level;.MID:Lfixture/Level; // field@0013
+0014: invoke-virtual {v1}, Lfixture/Level;.ordinal:()I // method@0041
+0017: move-result v1
+0018: const/4 v2, #int 2 // #2
+0019: aput v2, v0, v1
+001b: goto 001d // +0002
+001c: move-exception v1
+001d: sget-object v1, Lfixture/Level;.HIGH:Lfixture/Level; // field@0011
+001f: invoke-virtual {v1}, Lfixture/Level;.ordinal:()I // method@0041
+0022: move-result v1
+0023: const/4 v2, #int 3 // #3
+0024: aput v2, v0, v1
+0026: goto 0028 // +0002
+0027: move-exception v1
+0028: sput-object v0, Lfixture/Features$WhenMappings;.$EnumSwitchMapping$0:[I // field@0005
+002a: return-void
+0000: new-instance v0, Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1; // type@0016
+0002: invoke-direct {v0}, Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1;.<init>:()V // method@0019
+0005: sput-object v0, Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1;.INSTANCE:Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1; // field@0006
+0007: return-void
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: return-void
+0000: instance-of v0, v2, Ljava/lang/String; // type@0034
+0002: invoke-static {v0}, Ljava/lang/Boolean;.valueOf:(Z)Ljava/lang/Boolean; // method@0052
+0005: move-result-object v0
+0006: return-object v0
+0000: invoke-virtual {v1, v2}, Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1;.invoke:(Ljava/lang/Object;)Ljava/lang/Boolean; // method@001a
+0003: move-result-object v0
+0004: return-object v0
+0000: invoke-static {v0, v1}, Lfixture/Features;.flow$lambda$0$0:(Lfixture/Features;Ljava/lang/String;)Ljava/lang/String; // method@0023
+0003: move-result-object v0
+0004: return-object v0
+0000: invoke-static {v0}, Lfixture/Features;.flow$lambda$0$2:(Ljava/lang/String;)Ljava/lang/CharSequence; // method@0025
+0003: move-result-object v0
+0004: return-object v0
+0000: invoke-static {v0}, Lfixture/Features;.flow$lambda$0$1:(Ljava/lang/String;)Z // method@0024
+0003: move-result v0
+0004: return v0
+0000: invoke-direct {v1}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: iput-wide v2, v1, Lfixture/Features;.seed:J // field@0009
+0005: new-instance v0, Ljava/lang/Object; // type@0031
+0007: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+000a: iput-object v0, v1, Lfixture/Features;.lock:Ljava/lang/Object; // field@0008
+000c: return-void
+0000: const-string v0, "it" // string@011c
+0002: invoke-static {v4, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: iget-wide v0, v3, Lfixture/Features;.seed:J // field@0009
+0007: new-instance v2, Ljava/lang/StringBuilder; // type@0035
+0009: invoke-direct {v2}, Ljava/lang/StringBuilder;.<init>:()V // method@0065
+000c: invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+000f: move-result-object v2
+0010: invoke-virtual {v2, v0, v1}, Ljava/lang/StringBuilder;.append:(J)Ljava/lang/StringBuilder; // method@0069
+0013: move-result-object v0
+0014: invoke-virtual {v0}, Ljava/lang/StringBuilder;.toString:()Ljava/lang/String; // method@006b
+0017: move-result-object v0
+0018: return-object v0
+0000: const-string v0, "it" // string@011c
+0002: invoke-static {v2, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: invoke-virtual {v2}, Ljava/lang/String;.length:()I // method@0063
+0008: move-result v0
+0009: const/4 v1, #int 2 // #2
+000a: if-le v0, v1, 000e // +0004
+000c: const/4 v0, #int 1 // #1
+000d: goto 000f // +0002
+000e: const/4 v0, #int 0 // #0
+000f: return v0
+0000: const-string v0, "it" // string@011c
+0002: invoke-static {v2, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: sget-object v0, Ljava/util/Locale;.ROOT:Ljava/util/Locale; // field@001b
+0007: invoke-virtual {v2, v0}, Ljava/lang/String;.toUpperCase:(Ljava/util/Locale;)Ljava/lang/String; // method@0064
+000a: move-result-object v0
+000b: const-string v1, "toUpperCase(...)" // string@0150
+000d: invoke-static {v0, v1}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V // method@007a
+0010: check-cast v0, Ljava/lang/CharSequence; // type@0022
+0012: return-object v0
+0000: const-string v0, "shape" // string@013f
+0002: invoke-static {v5, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: const/4 v0, #int 0 // #0
+0006: invoke-static {v5, v0}, Lfixture/Features$4;.switchDispatch:(Ljava/lang/Object;I)I // method@0016
+0009: move-result v0
+000a: packed-switch v0, 0000003e // +00000034
+000d: invoke-static {v5}, Lkotlin/internal/ThrowNoWhenBranchMatchedExceptionKt;.throwNoWhenBranchMatchedException:(Ljava/lang/Object;)Ljava/lang/Void; // method@0076
+0010: new-instance v0, Lkotlin/KotlinNothingValueException; // type@0045
+0012: invoke-direct {v0}, Lkotlin/KotlinNothingValueException;.<init>:()V // method@0072
+0015: throw v0
+0016: move-object v0, v5
+0017: check-cast v0, Lfixture/Rect; // type@001e
+0019: invoke-virtual {v0}, Lfixture/Rect;.getWidth:()F // method@004c
+001c: move-result v0
+001d: move-object v1, v5
+001e: check-cast v1, Lfixture/Rect; // type@001e
+0020: invoke-virtual {v1}, Lfixture/Rect;.getHeight:()F // method@004a
+0023: move-result v1
+0024: mul-float/2addr v0, v1
+0025: float-to-double v0, v0
+0026: goto 003c // +0016
+0027: move-object v0, v5
+0028: check-cast v0, Lfixture/Circle; // type@000e
+002a: invoke-virtual {v0}, Lfixture/Circle;.getRadius:()D // method@0009
+002d: move-result-wide v0
+002e: const-wide v2, #double 3.14159 // #400921fb54442d18
+0033: mul-double/2addr v0, v2
+0034: move-object v2, v5
+0035: check-cast v2, Lfixture/Circle; // type@000e
+0037: invoke-virtual {v2}, Lfixture/Circle;.getRadius:()D // method@0009
+003a: move-result-wide v2
+003b: mul-double/2addr v0, v2
+003c: return-wide v0
+003d: nop // spacer
+003e: packed-switch-data (8 units)
+0000: move/from16 v0, v19
+0002: new-array v1, v0, [Z // type@005e
+0004: new-array v2, v0, [B // type@0054
+0006: new-array v3, v0, [C // type@0055
+0008: new-array v4, v0, [S // type@005d
+000a: const/4 v5, #int 3 // #3
+000b: new-array v5, v5, [J // type@0058
+000d: fill-array-data v5, 0000007c // +0000006f
+0010: const/4 v6, #int 2 // #2
+0011: new-array v7, v6, [D // type@0056
+0013: fill-array-data v7, 0000008c // +00000079
+0016: const/4 v8, #int 0 // #0
+0017: invoke-virtual/range {v18}, Lfixture/Features;.getText:()Ljava/lang/String; // method@0026
+001a: move-result-object v9
+001b: const-string v10, "x" // string@0157
+001d: filled-new-array {v10, v8, v9}, [Ljava/lang/String; // type@005c
+0020: move-result-object v8
+0021: const/4 v9, #int 0 // #0
+0022: const/4 v10, #int 0 // #0
+0023: const/4 v11, #int 1 // #1
+0024: if-ge v9, v0, 003c // +0018
+0026: rem-int/lit8 v12, v9, #int 2 // #02
+0028: if-nez v12, 002b // +0003
+002a: move v10, v11
+002b: aput-boolean v10, v1, v9
+002d: int-to-byte v10, v9
+002e: aput-byte v10, v2, v9
+0030: const/16 v10, #int 113 // #71
+0032: aput-char v10, v3, v9
+0034: aget-byte v10, v2, v9
+0036: int-to-short v10, v10
+0037: aput-short v10, v4, v9
+0039: add-int/lit8 v9, v9, #int 1 // #01
+003b: goto 0022 // -0019
+003c: aget-object v9, v8, v10
+003e: aput-object v9, v8, v11
+0040: aget-wide v12, v5, v10
+0042: aget-wide v14, v5, v11
+0044: add-long/2addr v12, v14
+0045: aput-wide v12, v5, v10
+0047: aget-wide v11, v7, v11
+0049: aput-wide v11, v7, v10
+004b: move-object v9, v1
+004c: const/4 v11, #int 0 // #0
+004d: const/4 v12, #int 0 // #0
+004e: array-length v13, v9
+004f: move v14, v10
+0050: if-ge v14, v13, 0060 // +0010
+0052: aget-boolean v15, v9, v14
+0054: move/from16 v16, v15
+0056: const/16 v17, #int 0 // #0
+0058: nop // spacer
+0059: if-eqz v16, 005d // +0004
+005b: add-int/lit8 v12, v12, #int 1 // #01
+005d: add-int/lit8 v14, v14, #int 1 // #01
+005f: goto 0050 // -000f
+0060: nop // spacer
+0061: invoke-static {v2}, Lkotlin/collections/ArraysKt;.sum:([B)I // method@0073
+0064: move-result v9
+0065: add-int/2addr v12, v9
+0066: array-length v9, v3
+0067: add-int/2addr v12, v9
+0068: aget-short v9, v4, v10
+006a: add-int/2addr v12, v9
+006b: array-length v9, v5
+006c: add-int/2addr v12, v9
+006d: array-length v9, v7
+006e: add-int/2addr v12, v9
+006f: array-length v9, v8
+0070: add-int/2addr v12, v9
+0071: sget-object v9, Lfixture/Counter;.INSTANCE:Lfixture/Counter; // field@0001
+0073: invoke-virtual {v9}, Lfixture/Counter;.getTable:()[I // method@000e
+0076: move-result-object v9
+0077: aget v6, v9, v6
+0079: add-int/2addr v12, v6
+007a: return v12
+007b: nop // spacer
+007c: array-data (16 units)
+008c: array-data (12 units)
+0000: move-object/from16 v1, v18
+0002: const-string v0, "items" // string@011d
+0004: invoke-static {v1, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0007: const/4 v2, #int 0 // #0
+0008: const/4 v0, #int 0 // #0
+0009: const-wide/16 v3, #int 1 // #1
+000b: move-object v5, v1
+000c: check-cast v5, Ljava/lang/Iterable; // type@002e
+000e: invoke-static {v5}, Lkotlin/collections/CollectionsKt;.asSequence:(Ljava/lang/Iterable;)Lkotlin/sequences/Sequence; // method@0074
+0011: move-result-object v5
+0012: const/4 v6, #int 0 // #0
+0013: sget-object v7, Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1;.INSTANCE:Lfixture/Features$flow$lambda$0$$inlined$filterIsInstance$1; // field@0006
+0015: check-cast v7, Lkotlin/jvm/functions/Function1; // type@004d
+0017: invoke-static {v5, v7}, Lkotlin/sequences/SequencesKt;.filter:(Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence; // method@007d
+001a: move-result-object v7
+001b: const-string v8, "null cannot be cast to non-null type kotlin.sequences.Sequence<R of kotlin.sequences.SequencesKt___SequencesKt.filterIsInstance>" // string@0130
+001d: invoke-static {v7, v8}, Lkotlin/jvm/internal/Intrinsics;.checkNotNull:(Ljava/lang/Object;Ljava/lang/String;)V // method@0079
+0020: new-instance v5, Lfixture/Features$1; // type@0011
+0022: move-object/from16 v6, v17
+0024: invoke-direct {v5, v6}, Lfixture/Features$1;.<init>:(Lfixture/Features;)V // method@0010
+0027: invoke-static {v7, v5}, Lkotlin/sequences/SequencesKt;.map:(Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence; // method@007f
+002a: move-result-object v5
+002b: new-instance v7, Lfixture/Features$2; // type@0012
+002d: invoke-direct {v7}, Lfixture/Features$2;.<init>:()V // method@0012
+0030: invoke-static {v5, v7}, Lkotlin/sequences/SequencesKt;.filter:(Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence; // method@007d
+0033: move-result-object v8
+0034: new-instance v14, Lfixture/Features$3; // type@0013
+0036: invoke-direct {v14}, Lfixture/Features$3;.<init>:()V // method@0014
+0039: const/16 v15, #int 31 // #1f
+003b: const/16 v16, #int 0 // #0
+003d: const/4 v9, #int 0 // #0
+003e: const/4 v10, #int 0 // #0
+003f: const/4 v11, #int 0 // #0
+0040: const/4 v12, #int 0 // #0
+0041: const/4 v13, #int 0 // #0
+0042: invoke-static/range {v8, v9, v10, v11, v12, v13, v14, v15, v16}, Lkotlin/sequences/SequencesKt;.joinToString$default:(Lkotlin/sequences/Sequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;ILjava/lang/CharSequence;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String; // method@007e
+0045: move-result-object v5
+0046: sget-wide v7, Lfixture/Counter;.calls:J // field@0002
+0048: sget-object v0, Lfixture/Counter;.INSTANCE:Lfixture/Counter; // field@0001
+004a: add-long/2addr v7, v3
+004b: sput-wide v7, Lfixture/Counter;.calls:J // field@0002
+004d: return-object v5
+004e: move-exception v0
+004f: goto 0053 // +0004
+0050: move-exception v0
+0051: move-object/from16 v6, v17
+0053: sget-wide v7, Lfixture/Counter;.calls:J // field@0002
+0055: sget-object v5, Lfixture/Counter;.INSTANCE:Lfixture/Counter; // field@0001
+0057: add-long/2addr v7, v3
+0058: sput-wide v7, Lfixture/Counter;.calls:J // field@0002
+005a: throw v0
+0000: iget-object v0, v1, Lfixture/Features;.text:Ljava/lang/String; // field@000a
+0002: if-eqz v0, 0005 // +0003
+0004: return-object v0
+0005: const-string v0, "text" // string@0149
+0007: invoke-static {v0}, Lkotlin/jvm/internal/Intrinsics;.throwUninitializedPropertyAccessException:(Ljava/lang/String;)V // method@007c
+000a: const/4 v0, #int 0 // #0
+000b: return-object v0
+0000: const-string v0, "action" // string@00dc
+0002: invoke-static {v8, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: iget-object v0, v7, Lfixture/Features;.lock:Ljava/lang/Object; // field@0008
+0007: monitor-enter v0
+0008: const/4 v1, #int 0 // #0
+0009: const/4 v2, #int 1 // #1
+000a: const/4 v3, #int 0 // #0
+000b: iput-boolean v2, v7, Lfixture/Features;.flag:Z // field@0007
+000d: invoke-static {v2}, Ljava/lang/Integer;.valueOf:(I)Ljava/lang/Integer; // method@005d
+0010: move-result-object v2
+0011: invoke-interface {v8, v2}, Lkotlin/jvm/functions/Function1;.invoke:(Ljava/lang/Object;)Ljava/lang/Object; // method@0078
+0014: move-result-object v2
+0015: check-cast v2, Ljava/lang/String; // type@0034
+0017: iput-boolean v3, v7, Lfixture/Features;.flag:Z // field@0007
+0019: goto 0034 // +001b
+001a: move-exception v2
+001b: goto 0037 // +001c
+001c: move-exception v2
+001d: new-instance v4, Ljava/lang/IllegalArgumentException; // type@002a
+001f: const-string v5, "gagal" // string@0109
+0021: move-object v6, v2
+0022: check-cast v6, Ljava/lang/Throwable; // type@0036
+0024: invoke-direct {v4, v5, v6}, Ljava/lang/IllegalArgumentException;.<init>:(Ljava/lang/String;Ljava/lang/Throwable;)V // method@005a
+0027: throw v4
+0028: move-exception v2
+0029: invoke-virtual {v2}, Ljava/lang/IllegalStateException;.getMessage:()Ljava/lang/String; // method@005b
+002c: move-result-object v4
+002d: if-nez v4, 0031 // +0004
+002f: const-string v4, "kosong" // string@0120
+0031: iput-boolean v3, v7, Lfixture/Features;.flag:Z // field@0007
+0033: move-object v2, v4
+0034: nop // spacer
+0035: monitor-exit v0
+0036: return-object v2
+0037: iput-boolean v3, v7, Lfixture/Features;.flag:Z // field@0007
+0039: throw v2
+003a: move-exception v1
+003b: monitor-exit v0
+003c: throw v1
+0000: move-object/from16 v0, v20
+0002: move/from16 v1, v21
+0004: const-string v2, "d" // string@00f3
+0006: invoke-static {v0, v2}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0009: const-wide/high16 v2, #long 4611686018427387904 // #4000
+000b: mul-double v9, v18, v2
+000d: new-instance v2, Ljava/lang/StringBuilder; // type@0035
+000f: invoke-direct {v2}, Ljava/lang/StringBuilder;.<init>:()V // method@0065
+0012: invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+0015: move-result-object v2
+0016: invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;.append:(I)Ljava/lang/StringBuilder; // method@0068
+0019: move-result-object v2
+001a: invoke-virtual {v2}, Ljava/lang/StringBuilder;.toString:()Ljava/lang/String; // method@006b
+001d: move-result-object v11
+001e: add-int/lit8 v12, v1, #int -1 // #ff
+0020: move-object v4, v13
+0021: move-wide v7, v14
+0022: move-wide/from16 v5, v16
+0024: invoke-virtual/range {v4, v5, v6, v7, v8, v9, v10, v11, v12}, Lfixture/Features;.many:(JJDLjava/lang/String;I)J // method@0028
+0027: move-result-wide v2
+0028: move-object v4, v0
+0029: check-cast v4, Ljava/lang/Object; // type@0031
+002b: invoke-virtual {v4}, Ljava/lang/Object;.hashCode:()I // method@0060
+002e: move-result v4
+002f: int-to-long v4, v4
+0030: add-long/2addr v2, v4
+0031: return-wide v2
+0000: move-wide/from16 v0, v18
+0002: move/from16 v2, v20
+0004: move-wide/from16 v3, v21
+0006: mul-int/lit8 v5, v17, #int 31 // #1f
+0008: div-int/lit8 v6, v23, #int 7 // #07
+000a: add-int/2addr v5, v6
+000b: and-int/lit8 v6, v24, #int 15 // #0f
+000d: sub-int/2addr v5, v6
+000e: ushr-int/lit8 v6, v17, #int 3 // #03
+0010: xor-int/2addr v5, v6
+0011: shl-int/lit8 v6, v17, #int 2 // #02
+0013: or-int/2addr v5, v6
+0014: not-int v6, v5
+0015: rem-int/lit8 v6, v6, #int 100 // #64
+0017: neg-int v7, v5
+0018: sub-int/2addr v6, v7
+0019: int-to-long v7, v6
+001a: add-long/2addr v7, v0
+001b: move-object/from16 v5, v16
+001d: iget-wide v9, v5, Lfixture/Features;.seed:J // field@0009
+001f: mul-long/2addr v7, v9
+0020: const-wide/16 v9, #int 3 // #3
+0022: div-long/2addr v7, v9
+0023: const-wide/32 v9, #float 0.00472379 // #3b9aca07
+0026: rem-long/2addr v7, v9
+0027: const/4 v9, #int 5 // #5
+0028: shl-long/2addr v7, v9
+0029: not-long v9, v0
+002a: xor-long/2addr v7, v9
+002b: neg-long v9, v0
+002c: and-long/2addr v7, v9
+002d: ushr-long v7, v7, v17
+002f: const/4 v9, #int 1 // #1
+0030: shr-long/2addr v7, v9
+0031: const/high16 v9, #int 1069547520 // #3fc0
+0033: mul-float/2addr v9, v2
+0034: int-to-float v10, v6
+0035: div-float/2addr v10, v2
+0036: const/high16 v11, #int 1077936128 // #4040
+0038: rem-float/2addr v10, v11
+0039: sub-float/2addr v9, v10
+003a: long-to-float v10, v7
+003b: add-float/2addr v9, v10
+003c: neg-float v10, v2
+003d: sub-float/2addr v9, v10
+003e: const-wide/high16 v10, #long 4611686018427387904 // #4000
+0040: div-double v10, v3, v10
+0042: float-to-double v12, v9
+0043: add-double/2addr v10, v12
+0044: long-to-double v12, v7
+0045: rem-double/2addr v12, v3
+0046: const-wide v14, #double 1e+300 // #7e37e43c8800759c
+004b: mul-double/2addr v12, v14
+004c: sub-double/2addr v10, v12
+004d: neg-double v12, v3
+004e: sub-double/2addr v10, v12
+004f: cmpl-float v12, v9, v2
+0051: if-gtz v12, 006b // +001a
+0053: cmpg-double v12, v10, v3
+0055: if-gtz v12, 005c // +0007
+0057: cmp-long v12, v7, v0
+0059: if-eqz v12, 005c // +0003
+005b: goto 006b // +0010
+005c: int-to-byte v12, v6
+005d: int-to-double v12, v12
+005e: int-to-char v14, v6
+005f: int-to-double v14, v14
+0060: add-double/2addr v12, v14
+0061: int-to-short v14, v6
+0062: int-to-double v14, v14
+0063: add-double/2addr v12, v14
+0064: long-to-int v14, v7
+0065: int-to-double v14, v14
+0066: add-double/2addr v12, v14
+0067: double-to-float v14, v10
+0068: float-to-double v14, v14
+0069: add-double/2addr v12, v14
+006a: return-wide v12
+006b: float-to-long v12, v9
+006c: long-to-double v12, v12
+006d: sub-double v12, v10, v12
+006f: double-to-int v14, v10
+0070: int-to-double v14, v14
+0071: add-double/2addr v12, v14
+0072: double-to-long v14, v10
+0073: long-to-double v14, v14
+0074: add-double/2addr v12, v14
+0075: float-to-int v14, v9
+0076: int-to-double v14, v14
+0077: add-double/2addr v12, v14
+0078: return-wide v12
+0000: const-string v0, "level" // string@0124
+0002: invoke-static {v3, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: sget-object v0, Lfixture/Features$WhenMappings;.$EnumSwitchMapping$0:[I // field@0005
+0007: invoke-virtual {v3}, Lfixture/Level;.ordinal:()I // method@0041
+000a: move-result v1
+000b: aget v0, v0, v1
+000d: packed-switch v0, 00000022 // +00000015
+0010: invoke-static {v3}, Lkotlin/internal/ThrowNoWhenBranchMatchedExceptionKt;.throwNoWhenBranchMatchedException:(Ljava/lang/Object;)Ljava/lang/Void; // method@0076
+0013: new-instance v0, Lkotlin/KotlinNothingValueException; // type@0045
+0015: invoke-direct {v0}, Lkotlin/KotlinNothingValueException;.<init>:()V // method@0072
+0018: throw v0
+0019: const/16 v0, #int 30 // #1e
+001b: goto 0021 // +0006
+001c: const/16 v0, #int 20 // #14
+001e: goto 0021 // +0003
+001f: const/16 v0, #int 10 // #a
+0021: return v0
+0022: packed-switch-data (10 units)
+0000: const-string v0, "<set-?>" // string@0035
+0002: invoke-static {v2, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: iput-object v2, v1, Lfixture/Features;.text:Ljava/lang/String; // field@000a
+0007: return-void
+0000: sparse-switch v2, 00000012 // +00000012
+0003: const/16 v0, #int 122 // #7a
+0005: goto 0011 // +000c
+0006: const/16 v0, #int 100 // #64
+0008: goto 0011 // +0009
+0009: const/16 v0, #int 99 // #63
+000b: goto 0011 // +0006
+000c: const/16 v0, #int 98 // #62
+000e: goto 0011 // +0003
+000f: const/16 v0, #int 97 // #61
+0011: return v0
+0012: sparse-switch-data (18 units)
+0000: const-string v0, "value" // string@0151
+0002: invoke-static {v2, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: invoke-virtual {v2}, Ljava/lang/String;.hashCode:()I // method@0062
+0008: move-result v0
+0009: sparse-switch v0, 00000030 // +00000027
+000c: goto 002e // +0022
+000d: const-string v0, "halo \"é\" ����\n" // string@0114
+000f: invoke-virtual {v2, v0}, Ljava/lang/String;.equals:(Ljava/lang/Object;)Z // method@0061
+0012: move-result v0
+0013: if-nez v0, 0016 // +0003
+0015: goto 000c // -0009
+0016: const/4 v0, #int 3 // #3
+0017: goto 002f // +0018
+0018: const-string v0, "satu" // string@013c
+001a: invoke-virtual {v2, v0}, Ljava/lang/String;.equals:(Ljava/lang/Object;)Z // method@0061
+001d: move-result v0
+001e: if-nez v0, 0021 // +0003
+0020: goto 000c // -0014
+0021: const/4 v0, #int 1 // #1
+0022: goto 002f // +000d
+0023: const-string v0, "dua" // string@00f6
+0025: invoke-virtual {v2, v0}, Ljava/lang/String;.equals:(Ljava/lang/Object;)Z // method@0061
+0028: move-result v0
+0029: if-nez v0, 002c // +0003
+002b: goto 000c // -001f
+002c: const/4 v0, #int 2 // #2
+002d: goto 002f // +0002
+002e: const/4 v0, #int -1 // #ff
+002f: return v0
+0030: sparse-switch-data (14 units)
+0000: const-string v0, "block" // string@00e4
+0002: invoke-static {v7, v0}, Lkotlin/jvm/internal/Intrinsics;.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V // method@007b
+0005: const/4 v0, #int 0 // #0
+0006: const-wide/16 v1, #int 1 // #1
+0008: invoke-interface {v7}, Lkotlin/jvm/functions/Function0;.invoke:()Ljava/lang/Object; // method@0077
+000b: move-result-object v3
+000c: sget-wide v4, Lfixture/Counter;.calls:J // field@0002
+000e: sget-object v6, Lfixture/Counter;.INSTANCE:Lfixture/Counter; // field@0001
+0010: add-long/2addr v4, v1
+0011: sput-wide v4, Lfixture/Counter;.calls:J // field@0002
+0013: return-object v3
+0014: move-exception v3
+0015: sget-wide v4, Lfixture/Counter;.calls:J // field@0002
+0017: sget-object v6, Lfixture/Counter;.INSTANCE:Lfixture/Counter; // field@0001
+0019: add-long/2addr v4, v1
+001a: sput-wide v4, Lfixture/Counter;.calls:J // field@0002
+001c: throw v3
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: iput-object v1, v0, Lfixture/Handles$0;.f$0:Lfixture/Handles; // field@000b
+0005: iput v2, v0, Lfixture/Handles$0;.f$1:I // field@000c
+0007: return-void
+0000: iget-object v0, v2, Lfixture/Handles$0;.f$0:Lfixture/Handles; // field@000b
+0002: iget v1, v2, Lfixture/Handles$0;.f$1:I // field@000c
+0004: invoke-static {v0, v1}, Lfixture/Handles;.$r8$lambda$NZ3KSpqzOL6-xTDXNUJuYKS-WgQ:(Lfixture/Handles;I)I // method@0034
+0007: move-result v0
+0008: return v0
+0000: new-instance v0, Lfixture/Handles$Named$1; // type@001a
+0002: invoke-direct {v0}, Lfixture/Handles$Named$1;.<init>:()V // method@0031
+0005: return-object v0
+0000: const-string v0, "bawaan" // string@00e2
+0002: return-object v0
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: return-void
+0000: invoke-direct {v0, v1}, Lfixture/Handles;.lambda$supplier$0:(I)I // method@0039
+0003: move-result v0
+0004: return v0
+0000: invoke-static {}, Ljava/lang/invoke/MethodHandles;.lookup:()Ljava/lang/invoke/MethodHandles$Lookup; // method@006f
+0003: move-result-object v0
+0004: const-class v1, Lfixture/Handles; // type@001c
+0006: const-string v2, "value" // string@0151
+0008: sget-object v3, Ljava/lang/Integer;.TYPE:Ljava/lang/Class; // field@0017
+000a: invoke-virtual {v0, v1, v2, v3}, Ljava/lang/invoke/MethodHandles$Lookup;.findVarHandle:(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/invoke/VarHandle; // method@006d
+000d: move-result-object v0
+000e: sput-object v0, Lfixture/Handles;.VALUE:Ljava/lang/invoke/VarHandle; // field@000d
+0010: nop // spacer
+0011: return-void
+0012: move-exception v0
+0013: new-instance v1, Ljava/lang/ExceptionInInitializerError; // type@0028
+0015: invoke-direct {v1, v0}, Ljava/lang/ExceptionInInitializerError;.<init>:(Ljava/lang/Throwable;)V // method@0057
+0018: throw v1
+0000: invoke-direct {v0}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: return-void
+0000: iget v0, v1, Lfixture/Handles;.value:I // field@000e
+0002: add-int/2addr v0, v2
+0003: return v0
+0000: nop // spacer
+0001: const/4 v0, #int 0 // #0
+0002: if-ne v0, v2, 0005 // +0003
+0004: return v2
+0005: const/16 v1, #int 9 // #9
+0007: if-le v0, v1, 000a // +0003
+0009: goto 0001 // -0008
+000a: add-int/lit8 v0, v0, #int 1 // #01
+000c: goto 0002 // -000a
+0000: const-string v0, "teks" // string@0148
+0002: invoke-polymorphic {v2, v1, v3, v4, v0}, Ljava/lang/invoke/MethodHandle;.invokeExact:([Ljava/lang/Object;)Ljava/lang/Object;, (Lfixture/Handles;JLjava/lang/String;)I // method@006c, proto@000d
+0006: move-result v0
+0007: return v0
+0000: invoke-static {}, Ljava/lang/invoke/MethodHandles;.lookup:()Ljava/lang/invoke/MethodHandles$Lookup; // method@006f
+0003: move-result-object v0
+0004: sget-object v1, Ljava/lang/Integer;.TYPE:Ljava/lang/Class; // field@0017
+0006: sget-object v2, Ljava/lang/Long;.TYPE:Ljava/lang/Class; // field@0018
+0008: invoke-static {v1, v2}, Ljava/lang/invoke/MethodType;.methodType:(Ljava/lang/Class;Ljava/lang/Class;)Ljava/lang/invoke/MethodType; // method@0070
+000b: move-result-object v1
+000c: const-class v2, Lfixture/Handles; // type@001c
+000e: const-string v3, "call" // string@00e6
+0010: invoke-virtual {v0, v2, v3, v1}, Ljava/lang/invoke/MethodHandles$Lookup;.findVirtual:(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle; // method@006e
+0013: move-result-object v0
+0014: return-object v0
+0000: new-instance v0, Lfixture/Handles$0; // type@0019
+0002: invoke-direct {v0, v1, v2}, Lfixture/Handles$0;.<init>:(Lfixture/Handles;I)V // method@002f
+0005: return-object v0
+0000: sget-object v0, Lfixture/Handles;.VALUE:Ljava/lang/invoke/VarHandle; // field@000d
+0002: invoke-polymorphic {v0, v1, v2, v3}, Ljava/lang/invoke/VarHandle;.compareAndSet:([Ljava/lang/Object;)Z, (Lfixture/Handles;II)Z // method@0071, proto@0046
+0006: move-result v0
+0007: return v0
+0000: sget-object v0, Lfixture/Level;.LOW:Lfixture/Level; // field@0012
+0002: sget-object v1, Lfixture/Level;.MID:Lfixture/Level; // field@0013
+0004: sget-object v2, Lfixture/Level;.HIGH:Lfixture/Level; // field@0011
+0006: filled-new-array {v0, v1, v2}, [Lfixture/Level; // type@0059
+0009: move-result-object v0
+000a: return-object v0
+0000: new-instance v0, Lfixture/Level; // type@001d
+0002: const-string v1, "LOW" // string@0061
+0004: const/4 v2, #int 0 // #0
+0005: invoke-direct {v0, v1, v2}, Lfixture/Level;.<init>:(Ljava/lang/String;I)V // method@003f
+0008: sput-object v0, Lfixture/Level;.LOW:Lfixture/Level; // field@0012
+000a: new-instance v0, Lfixture/Level; // type@001d
+000c: const-string v1, "MID" // string@00b6
+000e: const/4 v2, #int 1 // #1
+000f: invoke-direct {v0, v1, v2}, Lfixture/Level;.<init>:(Ljava/lang/String;I)V // method@003f
+0012: sput-object v0, Lfixture/Level;.MID:Lfixture/Level; // field@0013
+0014: new-instance v0, Lfixture/Level; // type@001d
+0016: const-string v1, "HIGH" // string@0044
+0018: const/4 v2, #int 2 // #2
+0019: invoke-direct {v0, v1, v2}, Lfixture/Level;.<init>:(Ljava/lang/String;I)V // method@003f
+001c: sput-object v0, Lfixture/Level;.HIGH:Lfixture/Level; // field@0011
+001e: invoke-static {}, Lfixture/Level;.$values:()[Lfixture/Level; // method@003d
+0021: move-result-object v0
+0022: sput-object v0, Lfixture/Level;.$VALUES:[Lfixture/Level; // field@0010
+0024: sget-object v0, Lfixture/Level;.$VALUES:[Lfixture/Level; // field@0010
+0026: check-cast v0, [Ljava/lang/Enum; // type@005a
+0028: invoke-static {v0}, Lkotlin/enums/EnumEntriesKt;.enumEntries:([Ljava/lang/Enum;)Lkotlin/enums/EnumEntries; // method@0075
+002b: move-result-object v0
+002c: sput-object v0, Lfixture/Level;.$ENTRIES:Lkotlin/enums/EnumEntries; // field@000f
+002e: return-void
+0000: invoke-direct {v0, v1, v2}, Ljava/lang/Enum;.<init>:(Ljava/lang/String;I)V // method@0055
+0003: return-void
+0000: sget-object v0, Lfixture/Level;.$ENTRIES:Lkotlin/enums/EnumEntries; // field@000f
+0002: return-object v0
+0000: const-class v0, Lfixture/Level; // type@001d
+0002: invoke-static {v0, v1}, Ljava/lang/Enum;.valueOf:(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; // method@0056
+0005: move-result-object v0
+0006: check-cast v0, Lfixture/Level; // type@001d
+0008: return-object v0
+0000: sget-object v0, Lfixture/Level;.$VALUES:[Lfixture/Level; // field@0010
+0002: invoke-virtual {v0}, Ljava/lang/Object;.clone:()Ljava/lang/Object; // method@005f
+0005: move-result-object v0
+0006: check-cast v0, [Lfixture/Level; // type@0059
+0008: return-object v0
+0000: invoke-direct {v1}, Ljava/lang/Object;.<init>:()V // method@005e
+0003: iput v2, v1, Lfixture/Rect;.width:F // field@0016
+0005: iput v3, v1, Lfixture/Rect;.height:F // field@0014
+0007: const-string v0, "persegi" // string@0138
+0009: iput-object v0, v1, Lfixture/Rect;.name:Ljava/lang/String; // field@0015
+000b: return-void
+0000: and-int/lit8 v4, v3, #int 1 // #01
+0002: if-eqz v4, 0006 // +0004
+0004: iget v1, v0, Lfixture/Rect;.width:F // field@0016
+0006: and-int/lit8 v3, v3, #int 2 // #02
+0008: if-eqz v3, 000c // +0004
+000a: iget v2, v0, Lfixture/Rect;.height:F // field@0014
+000c: invoke-virtual {v0, v1, v2}, Lfixture/Rect;.copy:(FF)Lfixture/Rect; // method@0047
+000f: move-result-object v0
+0010: return-object v0
+0000: iget v0, v1, Lfixture/Rect;.width:F // field@0016
+0002: return v0
+0000: iget v0, v1, Lfixture/Rect;.height:F // field@0014
+0002: return v0
+0000: new-instance v0, Lfixture/Rect; // type@001e
+0002: invoke-direct {v0, v2, v3}, Lfixture/Rect;.<init>:(FF)V // method@0044
+0005: return-object v0
+0000: const/4 v0, #int 1 // #1
+0001: if-ne v5, v6, 0004 // +0003
+0003: return v0
+0004: instance-of v1, v6, Lfixture/Rect; // type@001e
+0006: const/4 v2, #int 0 // #0
+0007: if-nez v1, 000a // +0003
+0009: return v2
+000a: move-object v1, v6
+000b: check-cast v1, Lfixture/Rect; // type@001e
+000d: iget v3, v5, Lfixture/Rect;.width:F // field@0016
+000f: iget v4, v1, Lfixture/Rect;.width:F // field@0016
+0011: invoke-static {v3, v4}, Ljava/lang/Float;.compare:(FF)I // method@0058
+0014: move-result v3
+0015: if-eqz v3, 0018 // +0003
+0017: return v2
+0018: iget v3, v5, Lfixture/Rect;.height:F // field@0014
+001a: iget v1, v1, Lfixture/Rect;.height:F // field@0014
+001c: invoke-static {v3, v1}, Ljava/lang/Float;.compare:(FF)I // method@0058
+001f: move-result v1
+0020: if-eqz v1, 0023 // +0003
+0022: return v2
+0023: return v0
+0000: iget v0, v1, Lfixture/Rect;.height:F // field@0014
+0002: return v0
+0000: iget-object v0, v1, Lfixture/Rect;.name:Ljava/lang/String; // field@0015
+0002: return-object v0
+0000: iget v0, v1, Lfixture/Rect;.width:F // field@0016
+0002: return v0
+0000: iget v0, v3, Lfixture/Rect;.width:F // field@0016
+0002: invoke-static {v0}, Ljava/lang/Float;.hashCode:(F)I // method@0059
+0005: move-result v0
+0006: mul-int/lit8 v1, v0, #int 31 // #1f
+0008: iget v2, v3, Lfixture/Rect;.height:F // field@0014
+000a: invoke-static {v2}, Ljava/lang/Float;.hashCode:(F)I // method@0059
+000d: move-result v2
+000e: add-int/2addr v1, v2
+000f: return v1
+0000: iget v0, v4, Lfixture/Rect;.width:F // field@0016
+0002: iget v1, v4, Lfixture/Rect;.height:F // field@0014
+0004: new-instance v2, Ljava/lang/StringBuilder; // type@0035
+0006: invoke-direct {v2}, Ljava/lang/StringBuilder;.<init>:()V // method@0065
+0009: const-string v3, "Rect(width=" // string@00ba
+000b: invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+000e: move-result-object v2
+000f: invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;.append:(F)Ljava/lang/StringBuilder; // method@0067
+0012: move-result-object v0
+0013: const-string v2, ", height=" // string@0030
+0015: invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+0018: move-result-object v0
+0019: invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;.append:(F)Ljava/lang/StringBuilder; // method@0067
+001c: move-result-object v0
+001d: const-string v1, ")" // string@002d
+001f: invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;.append:(Ljava/lang/String;)Ljava/lang/StringBuilder; // method@006a
+0022: move-result-object v0
+0023: invoke-virtual {v0}, Ljava/lang/StringBuilder;.toString:()Ljava/lang/String; // method@006b
+0026: move-result-object v0
+0027: return-object v0
+0000: invoke-static {v1}, Lfixture/Shape;.access$getName$jd:(Lfixture/Shape;)Ljava/lang/String; // method@0050
+0003: move-result-object v0
+0004: return-object v0
