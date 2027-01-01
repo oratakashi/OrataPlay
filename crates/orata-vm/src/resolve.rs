@@ -60,7 +60,8 @@ impl Linker<'_> {
 
     fn dex_of(&self, from: ClassId) -> Result<u32> {
         self.class(from)
-            .dex
+            .definition
+            .map(|(dex, _)| dex)
             .ok_or_else(|| error(ErrorKind::Linkage, "kelas tanpa kode"))
     }
 

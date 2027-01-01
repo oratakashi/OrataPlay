@@ -20,7 +20,7 @@ cargo +nightly run --manifest-path fuzz/Cargo.toml --bin seed_corpus
 cargo +nightly fuzz run dex_parse -- -fork=6 -max_total_time=1800 -timeout=10
 ```
 
-Target kedua, `dex_link`, memuat semua kelas dari DEX yang lolos parser lalu memilih setiap method di vtable:
+Target kedua, `dex_link`, memuat semua kelas dari DEX yang lolos parser, memilih setiap method di vtable, lalu membuat objek `Class` di heap:
 
 ```powershell
 cargo +nightly fuzz run dex_link -- -fork=6 -max_total_time=1800 -timeout=10

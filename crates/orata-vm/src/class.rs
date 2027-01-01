@@ -45,8 +45,9 @@ pub struct Class {
     /// Tipe elemen, hanya untuk array.
     pub component: Option<ClassId>,
     pub is_primitive: bool,
-    /// Nomor DEX yang mendefinisikan kelas ini. `None` untuk array dan primitif.
-    pub(crate) dex: Option<u32>,
+    /// Nomor DEX dan `class_def` yang mendefinisikan kelas ini. `None` untuk array dan
+    /// primitif.
+    pub(crate) definition: Option<(u32, u32)>,
     pub fields: Vec<FieldRef>,
     pub methods: Vec<MethodRef>,
     pub(crate) declared_fields: HashMap<SigId, FieldRef>,

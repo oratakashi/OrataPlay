@@ -6,7 +6,7 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[Crate orata-dex]]
 
-Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, registry native method, dan `disasm`. Belum ada yang bisa dijalankan.
+Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, registry native method, dan `disasm`. Belum ada yang bisa dijalankan.
 
 ## Class linker
 
@@ -27,6 +27,27 @@ let main = linker.load_class(app, "Ldemo/Main;")?;
 | `native` | Registry native method. Yang belum ada dicatat dengan nama lengkap |
 
 Kegagalan dikembalikan sebagai `LinkError` berisi jenis exception Java. Linker tidak memakai rekursi untuk hierarki kelas.
+
+## Heap dan GC
+
+```rust
+let mut vm = Vm::new(linker, HeapConfig::default())?;
+vm.scope(|vm| {
+    let node = vm.new_object(class)?;
+    vm.set_field(node, field, Value::Int(1))
+})?;
+```
+
+Kode di luar crate memegang `Handle`, yang menjadi root selama `scope`-nya hidup. Referensi yang harus bertahan lebih lama disimpan dengan `vm.global`.
+
+| Modul | Isi |
+| --- | --- |
+| `region` | Reservasi dan commit memori OS. Satu-satunya `unsafe` |
+| `heap` | Halaman 32 KiB per kelas ukuran, objek besar, sweep |
+| `gc` | Mark, reference, finalizer, menurut [[0002-gc|ADR 0002]] |
+| `vm` | Objek, array, string, field, objek `Class`, handle |
+
+`HeapConfig { stress: true, .. }` menjalankan GC di setiap alokasi dan mengisi memori bekas dengan pola. Pakai mode ini untuk tes yang menyentuh objek.
 
 ## Kelas bootstrap
 
