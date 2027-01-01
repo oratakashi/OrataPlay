@@ -24,6 +24,7 @@ enum Thrown {
 type Action<'a> = Box<dyn Fn(&Host<'_>, &str) -> Result<(), Thrown> + Send + Sync + 'a>;
 
 struct Host<'a> {
+    linker: &'a Linker<'a>,
     names: std::collections::HashMap<MethodRef, String>,
     states: Mutex<InitStates>,
     changed: Condvar,
@@ -32,7 +33,7 @@ struct Host<'a> {
 }
 
 impl<'a> Host<'a> {
-    fn new(linker: &Linker<'_>, classes: &[ClassId], action: Action<'a>) -> Self {
+    fn new(linker: &'a Linker<'a>, classes: &[ClassId], action: Action<'a>) -> Self {
         let names = classes
             .iter()
             .filter_map(|&class| {
@@ -41,6 +42,7 @@ impl<'a> Host<'a> {
             })
             .collect();
         Self {
+            linker,
             names,
             states: Mutex::default(),
             changed: Condvar::new(),
@@ -58,10 +60,14 @@ impl<'a> Host<'a> {
     }
 }
 
-impl InitHost for Host<'_> {
+impl InitHost for &Host<'_> {
     type Throwable = Thrown;
 
-    fn with_states<R>(&self, mut step: impl FnMut(&mut InitStates) -> Poll<R>) -> R {
+    fn linker(&self) -> &Linker<'_> {
+        self.linker
+    }
+
+    fn with_states<R>(&mut self, mut step: impl FnMut(&mut InitStates) -> Poll<R>) -> R {
         let mut states = self.states.lock().unwrap();
         loop {
             if let Poll::Ready(result) = step(&mut states) {
@@ -72,17 +78,17 @@ impl InitHost for Host<'_> {
         }
     }
 
-    fn run_clinit(&self, method: MethodRef) -> Result<(), Thrown> {
+    fn run_clinit(&mut self, method: MethodRef) -> Result<(), Thrown> {
         let name = &self.names[&method];
         self.ran.lock().unwrap().push(name.clone());
         (self.action)(self, name)
     }
 
-    fn erroneous(&self, class: ClassId) -> Thrown {
+    fn erroneous(&mut self, class: ClassId) -> Thrown {
         Thrown::Erroneous(class)
     }
 
-    fn wrap(&self, thrown: Thrown) -> Thrown {
+    fn wrap(&mut self, thrown: Thrown) -> Thrown {
         Thrown::Wrapped(Box::new(thrown))
     }
 }
@@ -122,12 +128,12 @@ fn superclass_and_default_interfaces_run_first_and_once() {
     let (mut linker, app) = linker(&data);
     let classes = load_all(&mut linker, app);
     let host = Host::new(&linker, &classes, Box::new(|_, _| Ok(())));
-    initialize(&linker, &host, MAIN, classes[0]).unwrap();
-    initialize(&linker, &host, MAIN, classes[0]).unwrap();
+    initialize(&mut &host, MAIN, classes[0]).unwrap();
+    initialize(&mut &host, MAIN, classes[0]).unwrap();
     assert_eq!(host.ran(), ["La/Parent;", "La/Defaults;", "La/Child;"]);
     // Interface tanpa default method baru diinisialisasi saat dipakai sendiri.
     assert_eq!(host.state(classes[3]), InitState::NotStarted);
-    initialize(&linker, &host, MAIN, classes[3]).unwrap();
+    initialize(&mut &host, MAIN, classes[3]).unwrap();
     assert_eq!(host.ran().last().unwrap(), "La/Plain;");
 }
 
@@ -142,12 +148,12 @@ fn failure_is_wrapped_once_and_remembered() {
         _ => Ok(()),
     });
     let host = Host::new(&linker, &classes, action);
-    let first = initialize(&linker, &host, MAIN, child);
+    let first = initialize(&mut &host, MAIN, child);
     assert_eq!(first, Err(Thrown::Wrapped(Box::new(Thrown::Boom))));
     assert_eq!(host.state(parent), InitState::Failed);
     assert_eq!(host.state(child), InitState::Failed);
     for class in [child, parent] {
-        let again = initialize(&linker, &host, MAIN, class);
+        let again = initialize(&mut &host, MAIN, class);
         assert_eq!(again, Err(Thrown::Erroneous(class)));
     }
     assert_eq!(host.ran(), ["La/Parent;"]);
@@ -159,9 +165,9 @@ fn recursive_requests_from_the_same_thread_return() {
     let (mut linker, app) = linker(&data);
     let classes = load_all(&mut linker, app);
     let linker = &linker;
-    let action: Action<'_> = Box::new(|host, _| initialize(linker, host, MAIN, classes[0]));
+    let action: Action<'_> = Box::new(|host, _| initialize(&mut &*host, MAIN, classes[0]));
     let host = Host::new(linker, &classes, action);
-    initialize(linker, &host, MAIN, classes[0]).unwrap();
+    initialize(&mut &host, MAIN, classes[0]).unwrap();
     assert_eq!(host.ran().len(), 3);
 }
 
@@ -186,9 +192,9 @@ fn race(fail: bool) {
     let host = Host::new(&linker, &classes, action);
     let [child, parent, ..] = classes;
     std::thread::scope(|scope| {
-        let first = scope.spawn(|| initialize(&linker, &host, MAIN, child));
+        let first = scope.spawn(|| initialize(&mut &host, MAIN, child));
         started.wait();
-        let second = initialize(&linker, &host, ThreadId(2), parent);
+        let second = initialize(&mut &host, ThreadId(2), parent);
         assert_eq!(finished.load(Ordering::SeqCst), 1, "tidak menunggu");
         let first = first.join().unwrap();
         if fail {
@@ -228,7 +234,7 @@ fn very_deep_hierarchies_initialize() {
         .map(|index| load(&mut linker, app, &name(index)))
         .collect();
     let host = Host::new(&linker, &all, Box::new(|_, _| Ok(())));
-    initialize(&linker, &host, MAIN, leaf).unwrap();
+    initialize(&mut &host, MAIN, leaf).unwrap();
     assert_eq!(host.ran().len(), 5_000);
     assert_eq!(host.ran()[0], name(0));
 }

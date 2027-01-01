@@ -1,7 +1,7 @@
 //! Class linker, heap, GC, dan interpreter.
 //!
 //! Rancangannya ada di `docs/adr/0001` sampai `0005`. Yang sudah ada: class linker,
-//! urutan inisialisasi kelas, heap dan GC, dan registry native method.
+//! urutan inisialisasi kelas, heap dan GC, interpreter, dan thread.
 
 // `unsafe` hanya ada di `region`, satu-satunya modul yang meminta memori ke OS.
 #![deny(unsafe_code)]
@@ -11,6 +11,7 @@ mod error;
 mod gc;
 mod heap;
 mod init;
+mod interp;
 mod layout;
 mod linker;
 mod modifiers;
@@ -24,6 +25,7 @@ mod vtable;
 pub use class::{Class, ClassId, Field, FieldRef, LoaderId, Method, MethodRef, Slot, Target};
 pub use error::{ErrorKind, LinkError, Result};
 pub use init::{InitHost, InitState, InitStates, ThreadId, initialize};
+pub use interp::RunError;
 pub use linker::Linker;
 pub use native::NativeRegistry;
 pub use resolve::InvokeKind;

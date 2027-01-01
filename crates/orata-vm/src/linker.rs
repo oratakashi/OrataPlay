@@ -180,6 +180,43 @@ impl<'a> Linker<'a> {
         )
     }
 
+    /// Nama method tanpa kelas dan prototipe, misalnya `hashCode`.
+    pub(crate) fn simple_name(&self, method: MethodRef) -> String {
+        let (name, _) = &self.signature_names[self.method(method).sig.0 as usize];
+        text(name)
+    }
+
+    /// Descriptor prototipe method, misalnya `()I`.
+    pub(crate) fn proto(&self, method: MethodRef) -> &[u8] {
+        &self.signature_names[self.method(method).sig.0 as usize].1
+    }
+
+    pub(crate) fn is_constructor(&self, method: MethodRef) -> bool {
+        let (name, _) = &self.signature_names[self.method(method).sig.0 as usize];
+        &**name == b"<init>"
+    }
+
+    /// `true` kalau objek kelas `from` boleh dipakai sebagai `to`.
+    pub(crate) fn is_assignable(&self, mut from: ClassId, mut to: ClassId) -> bool {
+        loop {
+            if from == to {
+                return true;
+            }
+            let (source, target) = (self.class(from), self.class(to));
+            if target.is_interface() {
+                return source.all_interfaces.contains(&to);
+            }
+            if let (Some(a), Some(b)) = (source.component, target.component) {
+                (from, to) = (a, b);
+                continue;
+            }
+            match source.superclass {
+                Some(superclass) => from = superclass,
+                None => return false,
+            }
+        }
+    }
+
     /// Nama field tanpa kelas, misalnya `count`.
     pub fn field_name(&self, field: FieldRef) -> String {
         let (name, _) = &self.signature_names[self.field(field).sig.0 as usize];

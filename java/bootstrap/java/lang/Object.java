@@ -9,6 +9,18 @@ public class Object {
 
     public native int hashCode();
 
+    public final native Class<?> getClass();
+
+    public final native void notify();
+
+    public final native void notifyAll();
+
+    public final void wait() throws InterruptedException {
+        wait(0L);
+    }
+
+    public final native void wait(long millis) throws InterruptedException;
+
     /** Kelas yang menimpanya diantrekan GC sebelum dibebaskan. */
     protected void finalize() throws Throwable {}
 

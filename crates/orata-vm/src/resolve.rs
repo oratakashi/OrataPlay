@@ -7,7 +7,7 @@ use crate::error::{ErrorKind, LinkError, Result};
 use crate::linker::Linker;
 
 /// Keluarga instruksi `invoke`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InvokeKind {
     Virtual,
     Super,

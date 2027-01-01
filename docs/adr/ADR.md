@@ -16,3 +16,4 @@ Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulan
 | [[0003-model-thread\|0003 Model thread dan monitor]] | Satu thread OS per thread Java, satu lock VM | Diterima |
 | [[0004-frame-interpreter\|0004 Frame interpreter]] | Dua larik per frame: nilai dan referensi | Diterima |
 | [[0005-dex-tidak-valid\|0005 Penanganan DEX tidak valid]] | Tiga lapis pemeriksaan, dengan batas biaya | Diterima |
+| [[0006-bangun-thread\|0006 Satu sinyal bangun]] | Antrean masuk monitor diganti satu condvar bersama | Diterima |
