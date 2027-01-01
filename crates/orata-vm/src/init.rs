@@ -39,19 +39,21 @@ impl InitStates {
 pub trait InitHost {
     type Throwable;
 
+    fn linker(&self) -> &Linker<'_>;
+
     /// Menjalankan `step` sambil memegang lock status. Selama hasilnya `Pending`, thread
     /// ini menunggu perubahan lalu mencoba lagi. Setelah `Ready`, semua penunggu
     /// dibangunkan.
-    fn with_states<R>(&self, step: impl FnMut(&mut InitStates) -> Poll<R>) -> R;
+    fn with_states<R>(&mut self, step: impl FnMut(&mut InitStates) -> Poll<R>) -> R;
 
-    fn run_clinit(&self, method: MethodRef) -> Result<(), Self::Throwable>;
+    fn run_clinit(&mut self, method: MethodRef) -> Result<(), Self::Throwable>;
 
     /// `NoClassDefFoundError` untuk kelas yang inisialisasinya pernah gagal.
-    fn erroneous(&self, class: ClassId) -> Self::Throwable;
+    fn erroneous(&mut self, class: ClassId) -> Self::Throwable;
 
     /// Membungkus exception dari `<clinit>` yang bukan turunan `Error` menjadi
     /// `ExceptionInInitializerError`.
-    fn wrap(&self, thrown: Self::Throwable) -> Self::Throwable;
+    fn wrap(&mut self, thrown: Self::Throwable) -> Self::Throwable;
 }
 
 enum Entry {
@@ -63,18 +65,17 @@ enum Entry {
 /// Menginisialisasi `class` beserta superclass dan interface yang punya default method.
 /// Memakai stack sendiri, karena rantai pewarisan bisa sangat panjang.
 pub fn initialize<H: InitHost>(
-    linker: &Linker<'_>,
-    host: &H,
+    host: &mut H,
     thread: ThreadId,
     class: ClassId,
 ) -> Result<(), H::Throwable> {
-    let settle = |class: ClassId, state: InitState| {
+    let settle = |host: &mut H, class: ClassId, state: InitState| {
         host.with_states(|states| {
             states.set(class, state);
             Poll::Ready(())
         });
     };
-    let enter = |class: ClassId| {
+    let enter = |host: &mut H, class: ClassId| {
         host.with_states(|states| match states.get(class) {
             InitState::Done => Poll::Ready(Entry::Skip),
             // Permintaan rekursif dari thread yang sama langsung kembali.
@@ -94,9 +95,9 @@ pub fn initialize<H: InitHost>(
     let mut next = Some(class);
     let failure = loop {
         if let Some(class) = next.take() {
-            match enter(class) {
+            match enter(host, class) {
                 Entry::Skip => {}
-                Entry::Run => stack.push((class, linker.prerequisites(class))),
+                Entry::Run => stack.push((class, host.linker().prerequisites(class))),
                 Entry::Failed => break host.erroneous(class),
             }
         }
@@ -108,16 +109,17 @@ pub fn initialize<H: InitHost>(
             next = Some(prerequisite);
             continue;
         }
-        if let Some(method) = linker.class_initializer(current)
+        let initializer = host.linker().class_initializer(current);
+        if let Some(method) = initializer
             && let Err(thrown) = host.run_clinit(method)
         {
             break host.wrap(thrown);
         }
-        settle(current, InitState::Done);
+        settle(host, current, InitState::Done);
         stack.pop();
     };
     for (class, _) in stack {
-        settle(class, InitState::Failed);
+        settle(host, class, InitState::Failed);
     }
     Err(failure)
 }

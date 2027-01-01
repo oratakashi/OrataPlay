@@ -12,6 +12,7 @@ use crate::class::{ClassId, FieldRef};
 use crate::error::{ErrorKind, LinkError};
 use crate::gc::{self, ARRAY_LENGTH, ReferenceKind, Shape, Statics, Types, array_data};
 use crate::heap::{Heap, ObjRef};
+use crate::interp::Machine;
 use crate::layout::FieldType;
 use crate::linker::Linker;
 
@@ -128,8 +129,15 @@ pub enum Value {
 }
 
 /// Kelas yang dikenal VM, dan offset field yang dicari berdasarkan nama saat boot.
-struct Known {
-    object: ClassId,
+pub(crate) struct Known {
+    pub object: ClassId,
+    pub throwable: ClassId,
+    pub thread: ClassId,
+    pub detail_message: FieldRef,
+    pub cause: FieldRef,
+    pub backtrace: FieldRef,
+    pub thread_id: u32,
+    pub thread_daemon: u32,
     class: ClassId,
     string: ClassId,
     soft: ClassId,
@@ -143,10 +151,11 @@ struct Known {
 }
 
 pub struct Vm<'a> {
-    linker: Linker<'a>,
-    heap: Heap,
-    types: Types,
-    known: Known,
+    pub(crate) linker: Linker<'a>,
+    pub(crate) heap: Heap,
+    pub(crate) types: Types,
+    pub(crate) known: Known,
+    pub(crate) machine: Machine<'a>,
     stress: bool,
     limit: usize,
 
@@ -165,7 +174,7 @@ pub struct Vm<'a> {
     pending_finalize: Vec<ObjRef>,
     /// Daftar melingkar lewat `pendingNext`.
     cleared: ObjRef,
-    oom: ObjRef,
+    pub(crate) oom: ObjRef,
 
     /// Byte hidup sesudah GC terakhir.
     live: usize,
@@ -191,6 +200,15 @@ impl<'a> Vm<'a> {
         let weak = load("Ljava/lang/ref/WeakReference;")?;
         let phantom = load("Ljava/lang/ref/PhantomReference;")?;
         let oom_class = load("Ljava/lang/OutOfMemoryError;")?;
+        let throwable = load("Ljava/lang/Throwable;")?;
+        let thread = load("Ljava/lang/Thread;")?;
+
+        let field = |class, name, ty| -> Result<FieldRef> {
+            Ok(linker.find_field(class, class, name, ty, false)?)
+        };
+        let detail_message = field(throwable, "detailMessage", "Ljava/lang/String;")?;
+        let cause = field(throwable, "cause", "Ljava/lang/Throwable;")?;
+        let backtrace = field(throwable, "backtrace", "Ljava/lang/Object;")?;
 
         let offset = |class, name, ty| -> Result<u32> {
             let field = linker.find_field(class, class, name, ty, false)?;
@@ -198,6 +216,13 @@ impl<'a> Vm<'a> {
         };
         let known = Known {
             object,
+            throwable,
+            thread,
+            detail_message,
+            cause,
+            backtrace,
+            thread_id: offset(thread, "vmId", "I")?,
+            thread_daemon: offset(thread, "daemon", "Z")?,
             class,
             string,
             soft,
@@ -221,6 +246,7 @@ impl<'a> Vm<'a> {
             heap,
             types,
             known,
+            machine: Machine::new(),
             stress: config.stress,
             limit: config.limit,
             class_objects: Vec::new(),
@@ -267,7 +293,7 @@ impl<'a> Vm<'a> {
         self.serial
     }
 
-    fn local(&mut self, object: ObjRef) -> Handle {
+    pub(crate) fn local(&mut self, object: ObjRef) -> Handle {
         if object.is_null() {
             return Handle::NULL;
         }
@@ -281,7 +307,7 @@ impl<'a> Vm<'a> {
     /// # Panics
     ///
     /// Kalau handle dipakai sesudah scope-nya berakhir. Itu bug di kode native.
-    fn deref(&self, handle: Handle) -> ObjRef {
+    pub(crate) fn deref(&self, handle: Handle) -> ObjRef {
         if handle.index == u32::MAX {
             return ObjRef::NULL;
         }
@@ -384,7 +410,8 @@ impl<'a> Vm<'a> {
             .chain(self.globals.iter().flatten().map(|(object, _)| *object))
             .chain(self.class_objects.iter().copied())
             .chain(self.pending_finalize.iter().copied())
-            .chain([self.cleared, self.oom]);
+            .chain([self.cleared, self.oom])
+            .chain(self.machine.roots());
         let marked = gc::mark(
             &mut self.heap,
             &self.types,
@@ -395,6 +422,7 @@ impl<'a> Vm<'a> {
         self.pending_finalize.extend(marked.finalize);
         let heap = &self.heap;
         self.interned.retain(|_, object| heap.is_marked(*object));
+        self.machine.monitors.sweep(heap);
         self.heap.sweep(self.stress);
 
         let next = self.known.pending_next;
@@ -619,7 +647,7 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    fn prepare(&mut self, class: ClassId) -> Result<ObjRef> {
+    pub(crate) fn prepare(&mut self, class: ClassId) -> Result<ObjRef> {
         let object = self.ensure_class_object(class)?;
         self.settle_values();
         match self.failed_values.get(&class) {
@@ -684,9 +712,8 @@ impl<'a> Vm<'a> {
         Ok(self.local(object))
     }
 
-    /// Ukuran elemen dan descriptor tipenya.
-    fn array(&self, handle: Handle) -> Result<(ObjRef, u32, u8, i32)> {
-        let object = self.non_null(handle)?;
+    /// Ukuran elemen, huruf pertama tipenya, dan panjangnya.
+    fn array(&self, object: ObjRef) -> Result<(u32, u8, i32)> {
         let class = self.types.class_of(&self.heap, object);
         let Some((Shape::Array { element, .. }, _)) = self.types.shape(class) else {
             return Err(VmError::Invalid("bukan array"));
@@ -697,31 +724,40 @@ impl<'a> Vm<'a> {
             .component
             .ok_or(VmError::Invalid("bukan array"))?;
         let ty = self.linker.class(component).name.first().copied();
-        let length = self.heap.read_u32(object, ARRAY_LENGTH) as i32;
-        Ok((object, *element, ty.unwrap_or_default(), length))
+        let length = self.array_length_of(object) as i32;
+        Ok((*element, ty.unwrap_or_default(), length))
+    }
+
+    /// `object` harus sudah dipastikan array.
+    pub(crate) fn array_length_of(&self, object: ObjRef) -> u32 {
+        self.heap.read_u32(object, ARRAY_LENGTH)
     }
 
     pub fn array_length(&self, handle: Handle) -> Result<i32> {
-        self.array(handle).map(|(.., length)| length)
+        let object = self.non_null(handle)?;
+        self.array(object).map(|(.., length)| length)
     }
 
-    fn element(&self, handle: Handle, index: i32) -> Result<(ObjRef, u32, u8)> {
-        let (object, element, ty, length) = self.array(handle)?;
+    /// Offset dan tipe elemen ke-`index`.
+    pub(crate) fn element(&self, object: ObjRef, index: i32) -> Result<(u32, u8)> {
+        let (element, ty, length) = self.array(object)?;
         if index < 0 || index >= length {
             return Err(VmError::ArrayIndexOutOfBounds { index, length });
         }
-        Ok((object, array_data(element) + index as u32 * element, ty))
+        Ok((array_data(element) + index as u32 * element, ty))
     }
 
     pub fn array_get(&mut self, handle: Handle, index: i32) -> Result<Value> {
-        let (object, offset, ty) = self.element(handle, index)?;
+        let object = self.non_null(handle)?;
+        let (offset, ty) = self.element(object, index)?;
         Ok(self.load(object, offset, ty))
     }
 
     /// Tipe referensinya tidak diperiksa terhadap tipe elemen; itu tugas pemanggil
     /// (`ArrayStoreException`).
     pub fn array_set(&mut self, handle: Handle, index: i32, value: Value) -> Result<()> {
-        let (object, offset, ty) = self.element(handle, index)?;
+        let object = self.non_null(handle)?;
+        let (offset, ty) = self.element(object, index)?;
         self.store(object, offset, ty, value)
     }
 
@@ -764,8 +800,8 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    fn instance_field(&self, handle: Handle, field: FieldRef) -> Result<(ObjRef, u32, u8)> {
-        let object = self.non_null(handle)?;
+    /// Offset dan tipe field instance, kalau `object` memang memilikinya.
+    pub(crate) fn field_address(&self, object: ObjRef, field: FieldRef) -> Result<(u32, u8)> {
         let declared = self.linker.field(field);
         let mut class = Some(ClassId(self.types.class_of(&self.heap, object) as u32));
         while class.is_some_and(|id| id != declared.class) {
@@ -775,16 +811,43 @@ impl<'a> Vm<'a> {
             return Err(VmError::Invalid("objek tidak punya field ini"));
         }
         let ty = self.linker.field_type(field).first().copied();
-        Ok((object, declared.offset, ty.unwrap_or_default()))
+        Ok((declared.offset, ty.unwrap_or_default()))
+    }
+
+    /// Isi slot sebagai bit register: yang sempit diperluas seperti `iget`.
+    pub(crate) fn read_raw(&self, object: ObjRef, offset: u32, ty: u8) -> u64 {
+        let heap = &self.heap;
+        match ty {
+            b'Z' => heap.read::<1>(object, offset)[0].into(),
+            b'B' => u64::from(i32::from(i8::from_le_bytes(heap.read(object, offset))) as u32),
+            b'C' => u16::from_le_bytes(heap.read(object, offset)).into(),
+            b'S' => u64::from(i32::from(i16::from_le_bytes(heap.read(object, offset))) as u32),
+            b'J' | b'D' => u64::from_le_bytes(heap.read(object, offset)),
+            _ => u32::from_le_bytes(heap.read(object, offset)).into(),
+        }
+    }
+
+    /// Untuk slot referensi, `bits` harus referensi yang sah atau 0.
+    pub(crate) fn write_raw(&mut self, object: ObjRef, offset: u32, ty: u8, bits: u64) {
+        let bytes = bits.to_le_bytes();
+        let heap = &mut self.heap;
+        match ty {
+            b'Z' | b'B' => heap.write(object, offset, [bytes[0]]),
+            b'C' | b'S' => heap.write(object, offset, [bytes[0], bytes[1]]),
+            b'J' | b'D' => heap.write(object, offset, bytes),
+            _ => heap.write(object, offset, [bytes[0], bytes[1], bytes[2], bytes[3]]),
+        }
     }
 
     pub fn get_field(&mut self, handle: Handle, field: FieldRef) -> Result<Value> {
-        let (object, offset, ty) = self.instance_field(handle, field)?;
+        let object = self.non_null(handle)?;
+        let (offset, ty) = self.field_address(object, field)?;
         Ok(self.load(object, offset, ty))
     }
 
     pub fn set_field(&mut self, handle: Handle, field: FieldRef, value: Value) -> Result<()> {
-        let (object, offset, ty) = self.instance_field(handle, field)?;
+        let object = self.non_null(handle)?;
+        let (offset, ty) = self.field_address(object, field)?;
         self.store(object, offset, ty, value)
     }
 
@@ -796,7 +859,7 @@ impl<'a> Vm<'a> {
         }
     }
 
-    fn static_field(&mut self, field: FieldRef) -> Result<(ObjRef, u32, u8)> {
+    pub(crate) fn static_field(&mut self, field: FieldRef) -> Result<(ObjRef, u32, u8)> {
         let object = self.prepare(self.linker.field(field).class)?;
         let offset = self.static_offset(field)?;
         let ty = self.linker.field_type(field).first().copied();

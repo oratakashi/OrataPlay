@@ -6,7 +6,7 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[Crate orata-dex]]
 
-Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, registry native method, dan `disasm`. Belum ada yang bisa dijalankan.
+Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, interpreter, exception, monitor, thread, dan `disasm`. Program dijalankan lewat `Vm::run`; perintah `orata-vm run` menyusul di P0-08.
 
 ## Class linker
 
@@ -49,9 +49,34 @@ Kode di luar crate memegang `Handle`, yang menjadi root selama `scope`-nya hidup
 
 `HeapConfig { stress: true, .. }` menjalankan GC di setiap alokasi dan mengisi memori bekas dengan pola. Pakai mode ini untuk tes yang menyentuh objek.
 
+## Interpreter
+
+```rust
+let main = vm.linker_mut().load_class(app, "Ldemo/Main;")?;
+let result = vm.run(main, "answer", "()J", &[])?;
+```
+
+`run` menjalankan method static di thread Java utama, menunggu semua thread non-daemon, lalu mengembalikan hasilnya. Exception yang tidak tertangkap menjadi `RunError::Uncaught` berisi stack trace. Exception di thread lain ditulis ke stderr.
+
+| Modul `interp` | Isi |
+| --- | --- |
+| `mod` | Loop `match` atas opcode, frame menurut [[0004-frame-interpreter|ADR 0004]], invoke, field, array, handler exception |
+| `arith` | Aritmetika, konversi, dan `cmp` |
+| `throw` | Membuat exception, stack trace, `ExceptionInInitializerError` |
+| `monitor` | Thin lock, monitor penuh, identity hash |
+| `thread` | Lock VM, safepoint, `wait`/`notify`, `sleep`, `join`, interupsi ([[0003-model-thread|ADR 0003]], [[0006-bangun-thread|ADR 0006]]) |
+
+Method `native` yang didukung terdaftar di `natives()`. Yang belum ada dicatat dengan nama lengkap lalu melempar `UnsatisfiedLinkError`. Batas pemanggilan: 16 ribu frame per thread, dan 64 tingkat `<clinit>` bersarang.
+
+Program pembanding JVM ada di `crates/orata-vm/tests/fixtures/interp`. Setelah mengubah sumbernya:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File crates/orata-vm/tests/fixtures/interp/make.ps1
+```
+
 ## Kelas bootstrap
 
-`java/bootstrap` berisi kelas `java.lang` minimal yang ditulis sendiri. P0-08 melengkapinya. Setelah mengubahnya:
+`java/bootstrap` berisi kelas `java.lang` minimal yang ditulis sendiri, termasuk exception, `Runnable`, dan `Thread`. P0-08 melengkapinya. Setelah mengubahnya:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File java/bootstrap/build.ps1
@@ -69,6 +94,6 @@ cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
 
 ## Rancangan
 
-[[0001-layout-objek|layout objek]], [[0002-gc|GC]], [[0003-model-thread|thread]], [[0004-frame-interpreter|frame]], dan [[0005-dex-tidak-valid|DEX tidak valid]].
+[[0001-layout-objek|layout objek]], [[0002-gc|GC]], [[0003-model-thread|thread]], [[0004-frame-interpreter|frame]], [[0005-dex-tidak-valid|DEX tidak valid]], dan [[0006-bangun-thread|bangun thread]].
 
 Tes `workspace_policy` di crate ini menegakkan aturan repo: larangan `unsafe`, lint bersama, dan tautan dokumen. Lihat [[Alur Kerja]].

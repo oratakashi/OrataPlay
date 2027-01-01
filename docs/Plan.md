@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 sampai P0-05 selesai, berikutnya P0-06. Root GC dari frame, monitor, dan thread menyusul di sana.
+**Status:** Fase 0 berjalan. P0-01 sampai P0-06 selesai, berikutnya P0-07.
 
 ## Daftar isi
 
@@ -193,17 +193,17 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 **P0-05 Heap dan GC (L)**
 - [x] Allocator dengan kelas ukuran dan jalur objek besar. Batas heap bisa diatur.
 - [x] Mark-sweep dengan stack penanda eksplisit, bukan rekursi, supaya linked list panjang tidak menghabiskan stack.
-- [ ] Root: frame, handle native, static field, string intern, monitor, dan thread. Handle dan static field sudah ada, intern bersifat weak; frame, monitor, dan thread disambung di P0-06.
+- [x] Root: frame, handle native, static field, string intern, monitor, dan thread. Intern bersifat weak; frame, monitor, dan thread disambung di P0-06.
 - [x] Weak, soft, phantom reference, `ReferenceQueue`, dan finalizer. Intern bersifat weak.
 - [x] Mode stres: GC di setiap alokasi, dengan pengisian memori bekas pakai.
 - [x] `OutOfMemoryError` dilempar tanpa butuh alokasi baru.
 
 **P0-06 Interpreter (XL)**
 - [ ] Pecah menjadi commit: (a) move, const, aritmetika; (b) array dan field; (c) invoke dan return; (d) branch dan `switch`; (e) exception; (f) monitor dan thread.
-- [ ] Semantik tepi: overflow, `MIN_VALUE / -1`, shift, konversi float ke int, NaN di `cmpl`/`cmpg`.
-- [ ] Exception: pencarian handler, `move-exception`, stack trace dengan nomor baris.
-- [ ] `StackOverflowError` dari batas kedalaman, bukan crash stack host.
-- [ ] `Thread`, `synchronized`, `wait`/`notify`, `join`, interupsi, dan `volatile`.
+- [x] Semantik tepi: overflow, `MIN_VALUE / -1`, shift, konversi float ke int, NaN di `cmpl`/`cmpg`.
+- [x] Exception: pencarian handler, `move-exception`, stack trace dengan nomor baris.
+- [x] `StackOverflowError` dari batas kedalaman, bukan crash stack host.
+- [x] `Thread`, `synchronized`, `wait`/`notify`, `join`, interupsi, dan `volatile`.
 - **Bukti:** tes per opcode memakai pembuat DEX, lalu seluruhnya diulang dalam mode stres GC.
 
 **P0-07 `invoke-polymorphic` dan `invoke-custom` (M)**
@@ -705,5 +705,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P0-06.
+1. Kerjakan P0-07.
 2. Siapkan mesin build LineageOS selama Fase 1.
