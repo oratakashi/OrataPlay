@@ -10,8 +10,10 @@ use std::io::{self, Read};
 
 use serde::{Serialize, de::DeserializeOwned};
 
+mod app;
 mod peer;
 
+pub use app::{AppRequest, BrokerEvent};
 pub use peer::{Call, Message, Peer, Request};
 
 /// Versi protokol. Naikkan setiap kali arti frame atau isinya berubah.
@@ -121,7 +123,8 @@ fn fill(input: &mut impl Read, buffer: &mut [u8]) -> Result<(), IpcError> {
         })
 }
 
-fn encode_frame(kind: Kind, id: u32, body: &[u8]) -> Result<Vec<u8>, IpcError> {
+/// Satu frame utuh, untuk sambungan yang tidak memakai [`Peer`].
+pub fn encode_frame(kind: Kind, id: u32, body: &[u8]) -> Result<Vec<u8>, IpcError> {
     let length = HEADER + body.len();
     if length > MAX_FRAME {
         return Err(IpcError::TooLarge(length));

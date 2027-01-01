@@ -14,6 +14,8 @@ Protokol antara broker dan proses lain: framing, handshake versi, permintaan dan
 - `Peer::request` menunggu balasan, `Peer::call` mengembalikan `Call` yang bisa dibatalkan, `Peer::event` satu arah.
 - `Request` dijawab dengan `reply` atau `reject`. Dibuang tanpa dijawab berarti ditolak.
 - `Message::Closed` membawa alasan sambungan berakhir, untuk log.
+- Skema pesan aplikasi ada di `AppRequest` dan `BrokerEvent`. Pengirim diisi broker, bukan aplikasi.
+- `encode_frame` dan `read_frame` bisa dipakai tanpa `Peer`, seperti pada pipe instance tunggal di [[Crate orata-broker]].
 
 ## Yang perlu diingat
 

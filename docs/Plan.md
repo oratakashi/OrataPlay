@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 dan P1-02 selesai, berikutnya P1-03.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-03 selesai, berikutnya P1-04.
 
 ## Daftar isi
 
@@ -278,10 +278,11 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 ### Milestone 1B: Broker
 
 **P1-03 `orata-broker` (M)**
-- [ ] Satu instance per user. Pemanggilan kedua meneruskan argumen ke instance pertama.
-- [ ] Tabel proses, mesin status, deteksi crash, dan batas start ulang.
-- [ ] Keluar sendiri saat tidak ada pekerjaan, dasar untuk PERF-06.
-- [ ] Log terstruktur di `logs\` dengan rotasi.
+- [x] Satu instance per user. Pemanggilan kedua meneruskan argumen ke instance pertama.
+- [x] Tabel proses, mesin status, deteksi crash, dan batas start ulang.
+- [x] Keluar sendiri saat tidak ada pekerjaan, dasar untuk PERF-06.
+- [x] Log terstruktur di `logs\` dengan rotasi.
+- [x] Pesan antar aplikasi diteruskan broker, untuk AC 2. Lihat [[0010-broker|ADR 0010]].
 
 **P1-04 Akses file (M)**
 - [ ] Permintaan memakai path Android virtual. Broker memetakannya ke root aplikasi.
@@ -834,5 +835,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P1-03.
+1. Kerjakan P1-04.
 2. Siapkan mesin build LineageOS selama Fase 1.

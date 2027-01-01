@@ -1,0 +1,19 @@
+[package]
+name = "orata-broker"
+description = "Proses tepercaya: satu instance per user dan siklus hidup proses aplikasi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+orata-ipc = { path = "../orata-ipc" }
+orata-sandbox = { path = "../orata-sandbox" }
+
+# Program tes berperan sebagai broker dan sebagai aplikasi, jadi butuh `main` sendiri.
+[[test]]
+name = "broker"
+harness = false
+
+[lints]
+workspace = true
