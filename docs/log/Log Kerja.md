@@ -11,6 +11,8 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-01 | [[Gate Fase 0]] | Menunggu persetujuan |
+| 2027-01-01 | [[P0-08 Bootstrap dan CLI]] | Selesai |
 | 2027-01-01 | [[P0-07 VarHandle]] | Selesai |
 | 2027-01-01 | [[App bawaan dan storage bersama]] | Selesai |
 | 2027-01-01 | [[P0-06 Interpreter]] | Selesai |

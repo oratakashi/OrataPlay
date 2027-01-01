@@ -1,0 +1,13 @@
+String teks
+Integer 1
+Number 2
+lain c
+Number 2.5
+int[] 3
+lain null
+lain true
+cast gagal
+store gagal
+1 9
+11234
+java.lang.String int Casts

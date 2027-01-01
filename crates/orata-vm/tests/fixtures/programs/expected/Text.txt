@@ -1,0 +1,15 @@
+[Satu, dua, tiga, dua]
+6 17 -1 8
+Sotu, 2, tigo, 2
+SATU, DUA, TIGA, DUA satu, dua, tiga, dua
+true true true true
+<Satu>
+< dua>
+< tiga>
+< dua>
+4 -1 true
+x-y-z
+kodexodesalin
+dari builder
+ababab
+127 Qtrue

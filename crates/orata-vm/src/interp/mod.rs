@@ -5,6 +5,7 @@
 
 mod arith;
 mod handles;
+mod lang;
 mod monitor;
 mod thread;
 mod throw;
@@ -101,6 +102,7 @@ enum Native {
     Lookup,
     FindVarHandle,
     FindStaticVarHandle,
+    Lang(lang::Lang),
 }
 
 fn natives() -> NativeRegistry<Native> {
@@ -144,6 +146,9 @@ fn natives() -> NativeRegistry<Native> {
         ("findStaticVarHandle", Native::FindStaticVarHandle),
     ] {
         registry.register(format!("{lookup}$Lookup;.{name}:{find}{returns}"), native);
+    }
+    for (name, native) in lang::NATIVES {
+        registry.register(*name, Native::Lang(*native));
     }
     registry
 }
@@ -495,6 +500,14 @@ impl<'a> Cx<'_, '_, '_, 'a> {
 
     /// Method native langsung selesai; yang lain mendapat frame baru.
     fn invoke(&mut self, method: MethodRef, arguments: &[(u32, ObjRef)], entry: bool) -> Exec {
+        if self.vm().trace {
+            let name = self.vm().linker.method_name(method);
+            eprintln!(
+                "{:width$}{name}",
+                "",
+                width = self.stack().frames.len().min(40)
+            );
+        }
         if self.vm().linker.method(method).is_native() {
             self.native(method, arguments)?;
             if !entry {
@@ -632,11 +645,51 @@ impl<'a> Cx<'_, '_, '_, 'a> {
         };
         let result = self.vm().linker.select_method(receiver, resolved, kind);
         let target = self.check(result)?;
+        if kind == InvokeKind::Direct && self.is_string_constructor(target) {
+            return self.construct_string(target, &values);
+        }
         if kind == InvokeKind::Static {
             let class = self.vm().linker.method(target).class;
             self.ensure_initialized(class)?;
         }
         self.invoke(target, &values, false)?;
+        self.safepoint()
+    }
+
+    fn is_string_constructor(&mut self, method: MethodRef) -> bool {
+        let vm = self.vm();
+        vm.linker.method(method).class == vm.known.string
+            && vm.linker.method_name(method).contains(".<init>")
+    }
+
+    /// `String.<init>` dijalankan sebagai `String.create` berparameter sama, lalu semua
+    /// register yang memegang placeholder diganti hasilnya.
+    fn construct_string(&mut self, init: MethodRef, values: &[(u32, ObjRef)]) -> Exec {
+        let vm = self.vm();
+        let proto = String::from_utf8_lossy(vm.linker.proto(init)).into_owned();
+        let create = proto.replace(")V", ")Ljava/lang/String;");
+        let string = vm.known.string;
+        let found = vm
+            .linker
+            .lookup_signature("create", &create)
+            .and_then(|sig| vm.linker.class(string).declared_methods.get(&sig).copied());
+        let Some(create) = found else {
+            let name = vm.linker.method_name(init);
+            let error = LinkError::new(ErrorKind::NoSuchMethod, name);
+            return Err(self.raise(error.into()));
+        };
+        let placeholder = values.first().map_or(ObjRef::NULL, |&(_, object)| object);
+        self.call(create, values.get(1..).unwrap_or_default())?;
+        let created = self.stack().result.1;
+        let base = self.base();
+        let stack = self.stack();
+        for index in base..stack.refs.len() {
+            if stack.refs[index] == placeholder {
+                stack.refs[index] = created;
+                stack.values[index] = created.0;
+            }
+        }
+        self.advance(3);
         self.safepoint()
     }
 
@@ -906,8 +959,15 @@ impl<'a> Cx<'_, '_, '_, 'a> {
             NewInstance => {
                 let class = self.resolve_type(f.index)?;
                 self.ensure_initialized(class)?;
+                let string = class == self.vm().known.string;
                 let result = self.vm().scope(|vm| {
-                    let object = vm.new_object(class)?;
+                    // `String` belum punya isi: tempatnya dipegang string kosong yang
+                    // diganti saat `<init>` (seperti StringFactory di ART).
+                    let object = if string {
+                        vm.new_string(&[])?
+                    } else {
+                        vm.new_object(class)?
+                    };
                     Ok::<_, VmError>(vm.deref(object))
                 });
                 let object = self.check(result)?;

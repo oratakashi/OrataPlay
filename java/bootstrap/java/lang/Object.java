@@ -27,4 +27,10 @@ public class Object {
     public boolean equals(Object other) {
         return this == other;
     }
+
+    public String toString() {
+        return getClass().getName() + "@" + Integer.toHexString(hashCode());
+    }
+
+    protected native Object clone() throws CloneNotSupportedException;
 }

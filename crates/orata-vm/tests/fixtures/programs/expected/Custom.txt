@@ -1,0 +1,6 @@
+tidak ada: berkas true
+gagal memuat 1 karena NullPointerException
+gagal memuat 2 karena ArrayIndexOutOfBoundsException
+java.lang.IllegalStateException: x
+java.lang.RuntimeException
+java.lang.Error: akar

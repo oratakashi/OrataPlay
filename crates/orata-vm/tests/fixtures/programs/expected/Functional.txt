@@ -1,0 +1,7 @@
+7
+1307674368000
+SATU
+DUA
+cadangan
+n=42
+hei!!

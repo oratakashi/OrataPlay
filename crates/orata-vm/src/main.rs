@@ -1,11 +1,14 @@
-//! CLI pengembangan untuk VM. Perintah `run` menyusul di P0-08.
+//! CLI pengembangan untuk VM.
 
 mod disasm;
+mod run;
 
 use std::ffi::OsString;
 use std::process::ExitCode;
 
 const USAGE: &str = "pemakaian:
+  orata-vm run [--heap-mb N] [--gc-stress] [--trace] <file.dex> <Class>
+                               jalankan main; --gc-stress: GC di setiap alokasi
   orata-vm disasm <file.dex>   tampilkan bytecode semua method
   orata-vm --version";
 
@@ -25,13 +28,53 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        (Some(command), _) if !matches!(command, "--version" | "disasm") => {
+        (Some("run"), rest) => match run_command(rest) {
+            // Bukan `ExitCode`, yang hanya menampung satu byte.
+            Some(Ok(status)) => std::process::exit(status),
+            Some(Err(error)) => {
+                eprintln!("orata-vm: {error}");
+                ExitCode::FAILURE
+            }
+            None => {
+                eprintln!("{USAGE}");
+                ExitCode::from(2)
+            }
+        },
+        (Some(command), _) if !matches!(command, "--version" | "disasm" | "run") => {
             eprintln!("orata-vm: perintah tidak dikenal: {command}\n{USAGE}");
             ExitCode::from(2)
         }
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
+        }
+    }
+}
+
+/// `None` berarti argumennya salah.
+fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
+    let mut options = run::Options {
+        heap: orata_vm::HeapConfig::default().limit,
+        trace: false,
+        gc_stress: false,
+    };
+    loop {
+        match arguments {
+            [flag, rest @ ..] if flag == "--trace" => {
+                options.trace = true;
+                arguments = rest;
+            }
+            [flag, rest @ ..] if flag == "--gc-stress" => {
+                options.gc_stress = true;
+                arguments = rest;
+            }
+            [flag, value, rest @ ..] if flag == "--heap-mb" => {
+                let megabytes: usize = value.to_str()?.parse().ok()?;
+                options.heap = megabytes.checked_mul(1 << 20)?;
+                arguments = rest;
+            }
+            [path, class] => return Some(run::run(path.as_ref(), class.to_str()?, &options)),
+            _ => return None,
         }
     }
 }

@@ -1,0 +1,7 @@
+14
+Add(left=Number(value=2), right=Mul(left=Number(value=3), right=Number(value=4)))
+0 Zero
+sebelum
+Registry dibuat
+3
+[1, 2]

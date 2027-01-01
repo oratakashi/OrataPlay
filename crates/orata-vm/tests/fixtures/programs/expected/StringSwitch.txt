@@ -1,0 +1,9 @@
+[Aa] 1 2112
+[BB] 2 2112
+[hello] 3 99162322
+[] 4 0
+[Ab] -1 2113
+MON berat
+TUE biasa
+WED biasa
+THU hampir

@@ -6,7 +6,7 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[Crate orata-dex]]
 
-Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, interpreter, exception, monitor, thread, `VarHandle`, dan `disasm`. Program dijalankan lewat `Vm::run`; perintah `orata-vm run` menyusul di P0-08.
+Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, interpreter, exception, monitor, thread, `VarHandle`, serta perintah `run` dan `disasm`.
 
 ## Class linker
 
@@ -64,6 +64,7 @@ let result = vm.run(main, "answer", "()J", &[])?;
 | `arith` | Aritmetika, konversi, dan `cmp` |
 | `throw` | Membuat exception, stack trace, `ExceptionInInitializerError` |
 | `monitor` | Thin lock, monitor penuh, identity hash |
+| `lang` | Native milik [[#Kelas bootstrap|core library mini]]: string, angka, stdout, array, `System.exit` |
 | `handles` | `invoke-polymorphic` ke `VarHandle` dan pembuatannya ([[0007-method-handle-ditunda|ADR 0007]]) |
 | `thread` | Lock VM, safepoint, `wait`/`notify`, `sleep`, `join`, interupsi ([[0003-model-thread|ADR 0003]], [[0006-bangun-thread|ADR 0006]]) |
 
@@ -77,7 +78,13 @@ powershell -ExecutionPolicy Bypass -File crates/orata-vm/tests/fixtures/interp/m
 
 ## Kelas bootstrap
 
-`java/bootstrap` berisi kelas `java.lang` minimal yang ditulis sendiri, termasuk exception, `Runnable`, `Thread`, dan `java.lang.invoke` untuk `VarHandle`. P0-08 melengkapinya. Setelah mengubahnya:
+`java/bootstrap` berisi core library mini yang ditulis sendiri: sebagian `java.lang`, `java.io`, dan `java.util`. Hanya untuk tes, dan diganti `core-oj` di P2-03. Batasnya:
+
+- Yang dirujuk program uji tetapi belum ada diawali `!` di `crates/orata-vm/tests/fixtures/programs/jdk-refs.txt`. Memanggilnya melempar `NoSuchMethodError`.
+- `String.split` hanya untuk pemisah satu karakter, `printStackTrace` tanpa baris frame, dan `getSimpleName` meleset untuk kelas anonim dan lokal.
+- `new String(...)` dijalankan interpreter sebagai `String.create` berparameter sama.
+
+Setelah mengubahnya:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File java/bootstrap/build.ps1
@@ -85,7 +92,23 @@ powershell -ExecutionPolicy Bypass -File java/bootstrap/build.ps1
 
 Jawaban JVM untuk tes pemilihan method dibuat ulang dengan `crates/orata-vm/tests/fixtures/dispatch/make.ps1`.
 
+## Program pembanding JVM
+
+`fixtures/programs` berisi 50 program Java dan Kotlin beserta stdout dan exit code dari JVM. Tes `programs` menjalankannya dengan heap biasa, heap 4 MB, dan mode stres GC. Setelah mengubah program atau `kotlin-stdlib`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File crates/orata-vm/tests/fixtures/programs/make.ps1
+```
+
+Kalau daftar rujukan JDK berubah, jalankan tes sekali dengan `$env:ORATA_BLESS = '1'` lalu periksa bedanya. Benchmark ada di `fixtures/programs/bench`, hasilnya di [[Gate Fase 0]].
+
 ## CLI
+
+```powershell
+cargo run --release -p orata-vm -- run crates/orata-vm/tests/fixtures/programs/java.dex Lambdas
+```
+
+`run` menerima `--heap-mb N`, `--trace` (setiap pemanggilan ditulis ke stderr), dan `--gc-stress`. Exit code-nya milik program; exception yang tidak tertangkap menjadi 1.
 
 ```powershell
 cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex

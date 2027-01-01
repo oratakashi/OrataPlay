@@ -139,7 +139,7 @@ pub(crate) struct Known {
     pub thread_id: u32,
     pub thread_daemon: u32,
     class: ClassId,
-    string: ClassId,
+    pub(crate) string: ClassId,
     soft: ClassId,
     weak: ClassId,
     phantom: ClassId,
@@ -157,6 +157,8 @@ pub struct Vm<'a> {
     pub(crate) known: Known,
     pub(crate) machine: Machine<'a>,
     stress: bool,
+    /// Tulis setiap method yang dipanggil ke stderr.
+    pub(crate) trace: bool,
     limit: usize,
 
     /// Objek `Class` per nomor kelas; null kalau belum dibuat.
@@ -248,6 +250,7 @@ impl<'a> Vm<'a> {
             known,
             machine: Machine::new(),
             stress: config.stress,
+            trace: false,
             limit: config.limit,
             class_objects: Vec::new(),
             pending_values: Vec::new(),
@@ -647,6 +650,11 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
+    /// Menulis setiap method yang dipanggil ke stderr.
+    pub fn set_trace(&mut self, trace: bool) {
+        self.trace = trace;
+    }
+
     /// Kelas yang diwakili sebuah objek `Class`.
     pub(crate) fn class_id_of(&self, object: ObjRef) -> Option<ClassId> {
         // shortcut: pencarian linear, hanya dipakai saat membuat dan memakai VarHandle.
@@ -922,18 +930,26 @@ impl<'a> Vm<'a> {
     /// Isi string sebagai UTF-16.
     pub fn string(&self, handle: Handle) -> Result<Vec<u16>> {
         let object = self.non_null(handle)?;
+        let length = self.string_length(object)?;
+        Ok((0..length)
+            .map(|index| self.string_unit(object, index))
+            .collect())
+    }
+
+    pub(crate) fn string_length(&self, object: ObjRef) -> Result<u32> {
         if self.types.class_of(&self.heap, object) != self.known.string.index() {
             return Err(VmError::Invalid("bukan String"));
         }
-        let count = self.heap.read_u32(object, STRING_COUNT);
-        let units = (0..count >> 1).map(|index| {
-            if count & 1 == 0 {
-                self.heap.read::<1>(object, STRING_CHARS + index)[0].into()
-            } else {
-                u16::from_le_bytes(self.heap.read(object, STRING_CHARS + index * 2))
-            }
-        });
-        Ok(units.collect())
+        Ok(self.heap.read_u32(object, STRING_COUNT) >> 1)
+    }
+
+    /// `object` harus `String` dan `index` di bawah panjangnya.
+    pub(crate) fn string_unit(&self, object: ObjRef, index: u32) -> u16 {
+        if self.heap.read_u32(object, STRING_COUNT) & 1 == 0 {
+            self.heap.read::<1>(object, STRING_CHARS + index)[0].into()
+        } else {
+            u16::from_le_bytes(self.heap.read(object, STRING_CHARS + index * 2))
+        }
     }
 
     fn intern_ref(&mut self, units: &[u16]) -> Result<ObjRef> {

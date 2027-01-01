@@ -1,0 +1,9 @@
+10 7 4 1 
+0 4 8 
+[a, b, c, d, e]
+26
+[negatif, nol, satuan, puluhan, besar]
+[10, 8, 6, 4, 2]
+5
+(9, 1.5)
+11 21 22 31 32 33 

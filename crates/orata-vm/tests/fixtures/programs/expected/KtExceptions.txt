@@ -1,0 +1,13 @@
+parse 12
+parse x
+11
+argumen satu tidak lebih besar
+keadaan belum siap
+keadaan berhenti
+Gagal sengaja
+NPE
+indeks
+true
+true
+-7
+ok
