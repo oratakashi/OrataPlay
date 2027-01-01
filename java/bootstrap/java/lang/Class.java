@@ -10,4 +10,8 @@ public final class Class<T> {
     private transient Class<? super T> superClass;
 
     private Class() {}
+
+    public Class<?> getComponentType() {
+        return componentType;
+    }
 }

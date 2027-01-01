@@ -6,7 +6,7 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[Crate orata-dex]]
 
-Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, interpreter, exception, monitor, thread, dan `disasm`. Program dijalankan lewat `Vm::run`; perintah `orata-vm run` menyusul di P0-08.
+Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, interpreter, exception, monitor, thread, `VarHandle`, dan `disasm`. Program dijalankan lewat `Vm::run`; perintah `orata-vm run` menyusul di P0-08.
 
 ## Class linker
 
@@ -64,11 +64,12 @@ let result = vm.run(main, "answer", "()J", &[])?;
 | `arith` | Aritmetika, konversi, dan `cmp` |
 | `throw` | Membuat exception, stack trace, `ExceptionInInitializerError` |
 | `monitor` | Thin lock, monitor penuh, identity hash |
+| `handles` | `invoke-polymorphic` ke `VarHandle` dan pembuatannya ([[0007-method-handle-ditunda|ADR 0007]]) |
 | `thread` | Lock VM, safepoint, `wait`/`notify`, `sleep`, `join`, interupsi ([[0003-model-thread|ADR 0003]], [[0006-bangun-thread|ADR 0006]]) |
 
 Method `native` yang didukung terdaftar di `natives()`. Yang belum ada dicatat dengan nama lengkap lalu melempar `UnsatisfiedLinkError`. Batas pemanggilan: 16 ribu frame per thread, dan 64 tingkat `<clinit>` bersarang.
 
-Program pembanding JVM ada di `crates/orata-vm/tests/fixtures/interp`. Setelah mengubah sumbernya:
+Program pembanding JVM ada di `crates/orata-vm/tests/fixtures/interp`, dan yang khusus `VarHandle` di `fixtures/varhandle`. Setelah mengubah sumbernya:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File crates/orata-vm/tests/fixtures/interp/make.ps1
@@ -76,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File crates/orata-vm/tests/fixtures/interp/m
 
 ## Kelas bootstrap
 
-`java/bootstrap` berisi kelas `java.lang` minimal yang ditulis sendiri, termasuk exception, `Runnable`, dan `Thread`. P0-08 melengkapinya. Setelah mengubahnya:
+`java/bootstrap` berisi kelas `java.lang` minimal yang ditulis sendiri, termasuk exception, `Runnable`, `Thread`, dan `java.lang.invoke` untuk `VarHandle`. P0-08 melengkapinya. Setelah mengubahnya:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File java/bootstrap/build.ps1
@@ -94,6 +95,6 @@ cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
 
 ## Rancangan
 
-[[0001-layout-objek|layout objek]], [[0002-gc|GC]], [[0003-model-thread|thread]], [[0004-frame-interpreter|frame]], [[0005-dex-tidak-valid|DEX tidak valid]], dan [[0006-bangun-thread|bangun thread]].
+[[0001-layout-objek|layout objek]], [[0002-gc|GC]], [[0003-model-thread|thread]], [[0004-frame-interpreter|frame]], [[0005-dex-tidak-valid|DEX tidak valid]], [[0006-bangun-thread|bangun thread]], dan [[0007-method-handle-ditunda|VarHandle]].
 
 Tes `workspace_policy` di crate ini menegakkan aturan repo: larangan `unsafe`, lint bersama, dan tautan dokumen. Lihat [[Alur Kerja]].

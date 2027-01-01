@@ -843,7 +843,7 @@ fn every_opcode_runs() {
     classes.push(ops_class(cases.methods));
     let data = build_dex(classes);
 
-    // Opcode milik P0-07.
+    // `invoke-polymorphic` dites di `varhandle.rs`; sisanya ditunda (ADR 0007).
     let later = [
         Opcode::InvokePolymorphic,
         Opcode::InvokePolymorphicRange,

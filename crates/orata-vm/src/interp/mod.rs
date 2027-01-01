@@ -4,6 +4,7 @@
 //! melewati alokasi kecuali sudah ada di register atau di handle.
 
 mod arith;
+mod handles;
 mod monitor;
 mod thread;
 mod throw;
@@ -97,6 +98,9 @@ enum Native {
     CurrentThread,
     Sleep,
     Yield,
+    Lookup,
+    FindVarHandle,
+    FindStaticVarHandle,
 }
 
 fn natives() -> NativeRegistry<Native> {
@@ -127,6 +131,19 @@ fn natives() -> NativeRegistry<Native> {
         ("Thread", "yield:()V", Native::Yield),
     ] {
         registry.register(format!("Ljava/lang/{class};.{name}"), native);
+    }
+    let lookup = "Ljava/lang/invoke/MethodHandles";
+    let returns = "Ljava/lang/invoke/VarHandle;";
+    let find = "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)";
+    registry.register(
+        format!("{lookup};.lookup:(){lookup}$Lookup;"),
+        Native::Lookup,
+    );
+    for (name, native) in [
+        ("findVarHandle", Native::FindVarHandle),
+        ("findStaticVarHandle", Native::FindStaticVarHandle),
+    ] {
+        registry.register(format!("{lookup}$Lookup;.{name}:{find}{returns}"), native);
     }
     registry
 }
@@ -1009,13 +1026,9 @@ impl<'a> Cx<'_, '_, '_, 'a> {
                 let value = self.read(f.b, wide.b);
                 self.write(f.a, wide.a, arith::unary(byte, value));
             }
-            InvokePolymorphic
-            | InvokePolymorphicRange
-            | InvokeCustom
-            | InvokeCustomRange
-            | ConstMethodHandle
-            | ConstMethodType => {
-                let message = format!("{} belum didukung (P0-07)", opcode.info().mnemonic);
+            InvokePolymorphic | InvokePolymorphicRange => self.invoke_polymorphic(instruction)?,
+            InvokeCustom | InvokeCustomRange | ConstMethodHandle | ConstMethodType => {
+                let message = format!("{} belum didukung (ADR 0007)", opcode.info().mnemonic);
                 eprintln!("orata-vm: {message}");
                 return self.verify_error(&message);
             }

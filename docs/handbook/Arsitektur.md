@@ -26,7 +26,7 @@ flowchart TD
 | --- | --- | --- |
 | [[Crate orata-dex]] | Parser, decoder, dan pemeriksaan method | Tanpa `unsafe`, tanpa akses OS |
 | [[Crate orata-dex-testkit]] | Lengkap untuk kebutuhan sekarang | Hanya untuk tes |
-| [[Crate orata-vm]] | Class linker, heap, GC, interpreter, thread, dan CLI `disasm` | Perintah `run` belum ada |
+| [[Crate orata-vm]] | Class linker, heap, GC, interpreter, thread, `VarHandle`, dan CLI `disasm` | Perintah `run` belum ada |
 
 Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 

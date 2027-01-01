@@ -647,6 +647,16 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
+    /// Kelas yang diwakili sebuah objek `Class`.
+    pub(crate) fn class_id_of(&self, object: ObjRef) -> Option<ClassId> {
+        // shortcut: pencarian linear, hanya dipakai saat membuat dan memakai VarHandle.
+        // Simpan nomornya di objek `Class` kalau pengukuran P5-01 menunjukkan ini mahal.
+        let found = self.class_objects.iter().position(|&known| known == object);
+        found
+            .filter(|_| !object.is_null())
+            .map(|index| ClassId(index as u32))
+    }
+
     pub(crate) fn prepare(&mut self, class: ClassId) -> Result<ObjRef> {
         let object = self.ensure_class_object(class)?;
         self.settle_values();
