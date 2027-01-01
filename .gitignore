@@ -1,0 +1,6 @@
+/target/
+/fuzz/target/
+*.pdb
+.idea/
+.vscode/
+.claude/settings.local.json
