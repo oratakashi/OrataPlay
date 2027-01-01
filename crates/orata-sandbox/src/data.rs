@@ -2,24 +2,17 @@
 
 use std::fs;
 use std::io;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 
-use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, LocalFree, MAX_PATH};
-use windows_sys::Win32::Security::Authorization::{
-    ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
-};
-use windows_sys::Win32::Security::{
-    GetTokenInformation, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
-};
+use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, MAX_PATH};
 use windows_sys::Win32::Storage::FileSystem::{
     CreateDirectoryW, GetVolumeInformationW, GetVolumePathNameW,
 };
 use windows_sys::Win32::System::SystemServices::FILE_PERSISTENT_ACLS;
-use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
-use crate::profile::{Profile, sid_text};
+use crate::profile::Profile;
+use crate::security::{Descriptor, user_sid};
 use crate::{check, invalid, wide};
 
 /// Akar data, biasanya `%LOCALAPPDATA%\OrataPlay`.
@@ -83,27 +76,11 @@ impl DataRoot {
     /// Folder lahir dengan ACL-nya, tanpa warisan. Yang sudah ada tidak diubah,
     /// supaya isi buatan aplikasi tidak pernah ditelusuri saat menulis ACL.
     fn make(&self, path: &Path, extra: &str) -> io::Result<()> {
-        let sddl = wide(format!("D:P{}{extra}", self.owner))?;
+        let descriptor = Descriptor::new(&format!("D:P{}{extra}", self.owner))?;
+        let attributes = descriptor.attributes();
         let name = wide(path)?;
-        let mut descriptor = null_mut();
-        // SAFETY: `sddl` diakhiri nol, dan `descriptor` tempat hasil yang sah.
-        check(unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                sddl.as_ptr(),
-                SDDL_REVISION_1,
-                &mut descriptor,
-                null_mut(),
-            )
-        })?;
-        let attributes = SECURITY_ATTRIBUTES {
-            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: descriptor,
-            bInheritHandle: 0,
-        };
         // SAFETY: nama diakhiri nol, dan `attributes` hidup selama panggilan.
         let made = check(unsafe { CreateDirectoryW(name.as_ptr(), &attributes) });
-        // SAFETY: dialokasikan fungsi konversi dan tidak dipakai lagi.
-        unsafe { LocalFree(descriptor) };
         match made {
             Err(error) if error.raw_os_error() == Some(ERROR_ALREADY_EXISTS as i32) => {
                 // Windows tidak membedakan huruf besar, Android membedakannya. Tanpa
@@ -176,30 +153,4 @@ fn require_acls(root: &Path) -> io::Result<()> {
         ));
     }
     Ok(())
-}
-
-fn user_sid() -> io::Result<String> {
-    let mut token = null_mut();
-    // SAFETY: tidak ada argumen.
-    let process = unsafe { GetCurrentProcess() };
-    // SAFETY: handle proses sendiri selalu sah, dan `token` tempat hasil yang sah.
-    check(unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) })?;
-    // SAFETY: handle baru milik kita, ditutup oleh `OwnedHandle`.
-    let token = unsafe { OwnedHandle::from_raw_handle(token) };
-    // `TOKEN_USER` beserta SID-nya paling besar beberapa puluh byte.
-    let mut buffer = [0u64; 32];
-    let mut length = 0;
-    // SAFETY: `buffer` selaras dan panjangnya diberikan dengan benar.
-    check(unsafe {
-        GetTokenInformation(
-            token.as_raw_handle(),
-            TokenUser,
-            buffer.as_mut_ptr().cast(),
-            size_of_val(&buffer) as u32,
-            &mut length,
-        )
-    })?;
-    // SAFETY: panggilan berhasil, jadi awal `buffer` berisi `TOKEN_USER`.
-    let user = unsafe { &*buffer.as_ptr().cast::<TOKEN_USER>() };
-    sid_text(user.User.Sid)
 }

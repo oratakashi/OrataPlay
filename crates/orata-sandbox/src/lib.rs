@@ -6,8 +6,10 @@
 #![cfg(windows)]
 
 mod data;
+mod pipe;
 mod process;
 mod profile;
+mod security;
 
 use std::ffi::OsStr;
 use std::io;
@@ -16,8 +18,10 @@ use std::os::windows::ffi::OsStrExt;
 use windows_sys::core::BOOL;
 
 pub use data::{AppDirs, DataRoot, check_package_name};
+pub use pipe::{PipeServer, connect_pipe};
 pub use process::{Child, from_arg, spawn};
 pub use profile::Profile;
+pub use security::user_sid;
 
 /// UTF-16 diakhiri nol. Nol di tengah ditolak, karena akan memotong teks diam-diam.
 fn wide(text: impl AsRef<OsStr>) -> io::Result<Vec<u16>> {

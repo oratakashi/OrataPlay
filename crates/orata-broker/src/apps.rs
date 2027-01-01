@@ -1,0 +1,292 @@
+//! Tabel proses aplikasi dan mesin statusnya. Semuanya milik satu thread: thread
+//! lain hanya mengirim [`Event`] ke sana.
+//!
+//! `Starting` → `Running` setelah handshake → hilang dari tabel saat proses mati.
+//! `Stopping` menandai proses yang kita matikan, supaya tidak dihitung crash.
+
+use std::collections::HashMap;
+use std::io;
+use std::os::windows::io::AsRawHandle;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use orata_ipc::{AppRequest, BrokerEvent, IpcError, Message, Peer, Request};
+use orata_sandbox::{Child, DataRoot, Profile, spawn};
+
+use crate::log::Log;
+
+const HANDSHAKE: Duration = Duration::from_secs(10);
+/// Waktu untuk keluar sendiri setelah sambungannya tertutup.
+const EXIT_GRACE: Duration = Duration::from_secs(5);
+const CRASH_LIMIT: usize = 3;
+const CRASH_WINDOW: Duration = Duration::from_secs(60);
+
+/// Yang terjadi pada satu proses, dikirim thread pengawasnya.
+pub(crate) enum AppEvent {
+    Connected(Peer),
+    Message(Message),
+    /// Kode keluar, atau `None` kalau tidak bisa dibaca.
+    Exited(Option<u32>),
+}
+
+pub(crate) enum Event {
+    Command {
+        args: Vec<String>,
+        reply: SyncSender<Result<(), String>>,
+    },
+    App {
+        package: String,
+        generation: u64,
+        event: AppEvent,
+    },
+}
+
+enum State {
+    Starting,
+    Running(Peer),
+    Stopping,
+}
+
+struct App {
+    /// Kejadian dari proses lama dengan package sama diabaikan.
+    generation: u64,
+    child: Arc<Child>,
+    state: State,
+}
+
+/// Semua proses aplikasi yang sedang ada.
+pub struct Apps {
+    root: DataRoot,
+    log: Log,
+    events: SyncSender<Event>,
+    table: HashMap<String, App>,
+    crashes: Crashes,
+    generation: u64,
+}
+
+impl Apps {
+    pub(crate) fn new(root: DataRoot, log: Log, events: SyncSender<Event>) -> Self {
+        Self {
+            root,
+            log,
+            events,
+            table: HashMap::new(),
+            crashes: Crashes::default(),
+            generation: 0,
+        }
+    }
+
+    pub(crate) fn log(&self) -> &Log {
+        &self.log
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.table.is_empty()
+    }
+
+    /// Menjalankan `exe` di sandbox milik `package`. Tidak berbuat apa-apa kalau
+    /// sudah jalan. `exe` harus terbaca aplikasinya, jadi ada di `code` atau `image`.
+    pub fn start(&mut self, package: &str, exe: &Path) -> Result<(), String> {
+        match self.table.get(package).map(|app| &app.state) {
+            Some(State::Stopping) => return Err("aplikasi sedang berhenti".into()),
+            Some(_) => return Ok(()),
+            None => {}
+        }
+        if self.crashes.blocked(package, Instant::now()) {
+            return Err("terlalu sering crash, coba lagi nanti".into());
+        }
+        self.generation += 1;
+        let child = self
+            .launch(package, exe)
+            .map_err(|error| error.to_string())?;
+        self.log.write(
+            "app_start",
+            &[("package", package), ("pid", &child.id().to_string())],
+        );
+        self.table.insert(
+            package.to_owned(),
+            App {
+                generation: self.generation,
+                child,
+                state: State::Starting,
+            },
+        );
+        Ok(())
+    }
+
+    fn launch(&self, package: &str, exe: &Path) -> io::Result<Arc<Child>> {
+        let profile = Profile::create(package)?;
+        self.root.app(&profile)?;
+        let (from_app, app_output) = io::pipe()?;
+        let (app_input, to_app) = io::pipe()?;
+        let input = (app_input.as_raw_handle() as usize).to_string();
+        let output = (app_output.as_raw_handle() as usize).to_string();
+        let handles = vec![app_input.into(), app_output.into()];
+        let child = Arc::new(spawn(&profile, exe, &["--ipc", &input, &output], handles)?);
+
+        let (events, watched, package) = (self.events.clone(), child.clone(), package.to_owned());
+        let generation = self.generation;
+        thread::spawn(move || {
+            let send = |event| {
+                let package = package.clone();
+                let _ = events.send(Event::App {
+                    package,
+                    generation,
+                    event,
+                });
+            };
+            match Peer::accept(from_app, to_app, HANDSHAKE) {
+                Ok((peer, messages)) => {
+                    send(AppEvent::Connected(peer));
+                    for message in messages {
+                        let closed = matches!(message, Message::Closed(_));
+                        send(AppEvent::Message(message));
+                        if closed {
+                            break;
+                        }
+                    }
+                }
+                Err(_) => {
+                    let _ = watched.kill();
+                }
+            }
+            let mut code = watched.wait(EXIT_GRACE);
+            if matches!(code, Ok(None)) {
+                let _ = watched.kill();
+                code = watched.wait(EXIT_GRACE);
+            }
+            send(AppEvent::Exited(code.ok().flatten()));
+        });
+        Ok(child)
+    }
+
+    /// Mematikan proses. Hilang dari tabel setelah benar-benar mati.
+    pub fn stop(&mut self, package: &str) -> Result<(), String> {
+        let app = self.table.get_mut(package).ok_or("aplikasi tidak jalan")?;
+        app.state = State::Stopping;
+        app.child.kill().map_err(|error| error.to_string())
+    }
+
+    /// Mengirim pesan ke aplikasi. `from` harus dari broker, bukan dari pesan.
+    pub fn send(&mut self, from: &str, to: &str, data: Vec<u8>) -> Result<(), String> {
+        let Some(App {
+            state: State::Running(peer),
+            ..
+        }) = self.table.get(to)
+        else {
+            return Err("aplikasi tujuan tidak siap".into());
+        };
+        let event = BrokerEvent::Message {
+            from: from.to_owned(),
+            data,
+        };
+        match peer.event(&event) {
+            Ok(()) => Ok(()),
+            // Penerima tidak dimatikan: pengirim lain bisa membanjirinya.
+            Err(IpcError::Busy) => Err("aplikasi tujuan sibuk".into()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    pub(crate) fn handle(&mut self, package: &str, generation: u64, event: AppEvent) {
+        let Some(app) = self
+            .table
+            .get_mut(package)
+            .filter(|app| app.generation == generation)
+        else {
+            return;
+        };
+        match event {
+            AppEvent::Connected(peer) => {
+                if matches!(app.state, State::Starting) {
+                    app.state = State::Running(peer);
+                }
+            }
+            AppEvent::Message(Message::Request(request)) => self.request(package, request),
+            AppEvent::Message(Message::Event(_)) => {
+                self.log.write("app_event_unknown", &[("package", package)]);
+            }
+            AppEvent::Message(Message::Closed(reason)) => {
+                self.log.write(
+                    "app_disconnect",
+                    &[("package", package), ("reason", &reason.to_string())],
+                );
+            }
+            AppEvent::Exited(code) => {
+                let stopped = matches!(app.state, State::Stopping);
+                self.table.remove(package);
+                let code_text = code.map_or("?".to_owned(), |code| code.to_string());
+                let event = if stopped || code == Some(0) {
+                    "app_exit"
+                } else {
+                    self.crashes.record(package, Instant::now());
+                    "app_crash"
+                };
+                self.log
+                    .write(event, &[("package", package), ("code", &code_text)]);
+            }
+        }
+    }
+
+    fn request(&mut self, from: &str, request: Request) {
+        let result = match request.body::<AppRequest>() {
+            Ok(AppRequest::Send { to, data }) => {
+                let result = self.send(from, &to, data);
+                match result {
+                    Ok(()) => request.reply(&()),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
+            Err(_) => {
+                self.log.write("app_request_unknown", &[("package", from)]);
+                request.reject("permintaan tidak dikenal")
+            }
+        };
+        // Aplikasi yang tidak membaca balasannya diputus.
+        if matches!(result, Err(IpcError::Busy)) {
+            let _ = self.stop(from);
+        }
+    }
+}
+
+/// Waktu crash terakhir tiap package, untuk membatasi start ulang.
+#[derive(Default)]
+struct Crashes(HashMap<String, Vec<Instant>>);
+
+impl Crashes {
+    fn record(&mut self, package: &str, now: Instant) {
+        let times = self.0.entry(package.to_owned()).or_default();
+        times.retain(|&time| now.duration_since(time) < CRASH_WINDOW);
+        times.push(now);
+    }
+
+    fn blocked(&self, package: &str, now: Instant) -> bool {
+        self.0.get(package).is_some_and(|times| {
+            let recent = times
+                .iter()
+                .filter(|&&time| now.duration_since(time) < CRASH_WINDOW);
+            recent.count() >= CRASH_LIMIT
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crash_limit_expires() {
+        let mut crashes = Crashes::default();
+        let start = Instant::now();
+        for second in 0..CRASH_LIMIT as u64 {
+            assert!(!crashes.blocked("a.b", start));
+            crashes.record("a.b", start + Duration::from_secs(second));
+        }
+        assert!(crashes.blocked("a.b", start + Duration::from_secs(3)));
+        assert!(!crashes.blocked("c.d", start + Duration::from_secs(3)));
+        assert!(!crashes.blocked("a.b", start + CRASH_WINDOW));
+    }
+}

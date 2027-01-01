@@ -28,8 +28,9 @@ flowchart TD
 | [[Crate orata-dex]] | Parser, decoder, dan pemeriksaan method | Tanpa `unsafe`, tanpa akses OS |
 | [[Crate orata-dex-testkit]] | Lengkap untuk kebutuhan sekarang | Hanya untuk tes |
 | [[Crate orata-vm]] | Class linker, heap, GC, interpreter, thread, `VarHandle`, dan CLI `run` serta `disasm` | Core library masih `java/bootstrap` |
-| [[Crate orata-ipc]] | Framing, handshake, permintaan, event, batas, dan pembatalan | Transportnya dua pipe anonim, skema service belum ada |
-| [[Crate orata-sandbox]] | AppContainer, ACL folder, job object, dan pewarisan handle | Belum ada broker yang memakainya |
+| [[Crate orata-ipc]] | Framing, handshake, permintaan, event, batas, dan pembatalan | Transportnya dua pipe anonim. Skema baru untuk pesan antar aplikasi |
+| [[Crate orata-sandbox]] | AppContainer, ACL folder, job object, dan pewarisan handle | Dipakai broker |
+| [[Crate orata-broker]] | Instance tunggal, siklus hidup proses, pesan antar aplikasi, dan log | Binary-nya belum punya perintah, dan `orata-runtime` belum ada |
 
 Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 
