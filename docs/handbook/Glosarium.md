@@ -15,9 +15,12 @@ tags: [handbook]
 | `core-oj` | Core library Java dari LineageOS, menggantikan library mini di Fase 2 |
 | `d8` | Compiler Android yang mengubah `.class` menjadi DEX |
 | DEX | Format bytecode Android, lihat [[Format DEX]] |
+| DocumentsUI | File manager dari AOSP dan LineageOS, menjadi aplikasi bawaan di Fase 4 |
 | Gate | Titik berhenti di akhir fase untuk meninjau hasil, lihat [[Plan]] |
 | Lock word | Field di setiap objek untuk monitor dan identity hash |
+| MediaStore | Indeks gambar, audio, dan video di Android yang bisa dicari aplikasi |
 | MUTF-8 | Varian UTF-8 yang dipakai string DEX |
 | Payload | Data `switch` atau array yang disimpan di antara instruksi |
 | Safepoint | Titik aman untuk berganti thread atau menjalankan GC, lihat [[0003-model-thread\|ADR 0003]] |
+| Storage bersama | Folder seperti `Documents` dan `Download` yang dipakai banyak aplikasi, di `/storage/emulated/0`. Di Windows isinya ada di folder bernama `OrataPlay`, lihat [[PRD#Lokasi data]] |
 | Testkit | Pembuat DEX untuk tes, lihat [[Crate orata-dex-testkit]] |
