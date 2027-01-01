@@ -1,0 +1,28 @@
+---
+tags: [handbook, crate]
+---
+
+# Crate orata-sandbox
+
+> [[Home]] · [[Arsitektur]] · [[0009-sandbox|ADR 0009]]
+
+Semua urusan Windows untuk mengurung proses aplikasi: profil AppContainer, ACL folder data, job object, dan pewarisan handle.
+
+## Pemakaian
+
+- `DataRoot::create` menyiapkan `image`, `apps`, `state`, dan `logs`.
+- `Profile::create` membuat atau membuka profil sebuah package name, dan `Profile::delete` menghapusnya.
+- `DataRoot::app` membuat `code` dan `data` milik profil itu.
+- `spawn` menjalankan exe di AppContainer. Anak hanya mewarisi handle yang diberikan, dan membukanya dengan `from_arg`.
+- `Child` yang dibuang mematikan prosesnya.
+
+Untuk IPC, buat dua `std::io::pipe`, berikan satu ujung masing-masing ke `spawn`, lalu pakai ujung sisanya di `Peer::accept` dari [[Crate orata-ipc]].
+
+## Yang perlu diingat
+
+- Exe dan semua yang dibacanya harus ada di folder yang memberi akses ke SID aplikasi, biasanya `code`.
+- Memakai handle yang tidak sah mematikan proses anak, karena mitigasi handle ketat.
+- Anak tidak punya console, jadi `println!` di sana hilang.
+- Tesnya (`tests/sandbox.rs`) berjalan tanpa hak admin, memakai `%TEMP%`, dan membuat profil `dev.orata.sandboxtest.*` yang dihapus setelahnya. Satu program itu berperan sebagai broker dan sebagai aplikasi.
+
+Rincian ACL dan mitigasi ada di [[0009-sandbox|ADR 0009]].

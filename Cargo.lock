@@ -49,6 +49,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "orata-sandbox"
+version = "0.0.0"
+dependencies = [
+ "orata-ipc",
+ "windows-sys",
+]
+
+[[package]]
 name = "orata-vm"
 version = "0.0.0"
 dependencies = [

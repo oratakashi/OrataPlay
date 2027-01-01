@@ -19,3 +19,4 @@ Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulan
 | [[0006-bangun-thread\|0006 Satu sinyal bangun]] | Antrean masuk monitor diganti satu condvar bersama | Diterima |
 | [[0007-method-handle-ditunda\|0007 VarHandle dan penundaan MethodHandle]] | `VarHandle` diimplementasikan, `MethodHandle` dan `invoke-custom` ditunda | Diterima |
 | [[0008-protokol-ipc\|0008 Protokol IPC]] | Header tetap, isi `postcard`, kirim tanpa memblokir, batas per sambungan | Diterima |
+| [[0009-sandbox\|0009 Sandbox]] | AppContainer tanpa kapabilitas, ACL dipasang saat folder dibuat, dua pipe anonim | Diterima |
