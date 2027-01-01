@@ -5,4 +5,6 @@ File di sini diekstrak dari base64 di `libdexfile/dex/dex_file_loader_test.cc` d
 - `valid/`: diterima oleh ART.
 - `invalid/`: ditolak oleh ART.
 
+- `opcodes.txt`: ringkasan `libdexfile/dex/dex_instruction_list.h` dari cabang yang sama. Satu baris per opcode: nilai, nama, format, index, alur, dan pemeriksaan register.
+
 Nama file mengikuti nama konstanta di source ART. `raw_container_dex.dex` adalah isi ZIP di konstanta itu.

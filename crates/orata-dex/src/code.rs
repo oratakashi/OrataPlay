@@ -9,7 +9,7 @@ pub struct Instructions<'a> {
     bytes: &'a [u8],
 }
 
-impl Instructions<'_> {
+impl<'a> Instructions<'a> {
     /// Jumlah code unit.
     pub fn len(&self) -> usize {
         self.bytes.len() / 2
@@ -27,6 +27,18 @@ impl Instructions<'_> {
 
     pub fn iter(&self) -> impl Iterator<Item = u16> + '_ {
         (0..self.len()).filter_map(|index| self.get(index))
+    }
+
+    pub(crate) fn bytes(&self) -> &'a [u8] {
+        self.bytes
+    }
+
+    /// `count` code unit mulai dari `start`.
+    pub(crate) fn slice(&self, start: u32, count: u32) -> Option<Self> {
+        let start = to_usize(start).checked_mul(2)?;
+        let end = to_usize(count).checked_mul(2)?.checked_add(start)?;
+        let bytes = self.bytes.get(start..end)?;
+        Some(Self { bytes })
     }
 }
 
@@ -163,5 +175,12 @@ impl<'a> CodeItem<'a> {
             handlers,
             end: reader.pos(),
         })
+    }
+
+    /// Posisi handler yang menjaga `pc` di [`Self::handlers`].
+    pub fn handler_index(&self, pc: u32) -> Option<usize> {
+        let after = self.tries.partition_point(|item| item.start <= pc);
+        let item = self.tries.get(after.checked_sub(1)?)?;
+        (pc < item.end).then_some(item.handler)
     }
 }

@@ -1,3 +1,7 @@
+---
+tags: [adr, template]
+---
+
 # ADR NNNN: Judul
 
 - **Status:** Diusulkan | Diterima | Diganti oleh ADR NNNN
@@ -19,3 +23,7 @@ Pilihan lain dan alasan tidak dipakai.
 ## Konsekuensi
 
 Yang menjadi lebih mudah, lebih sulit, dan yang harus diperiksa lagi nanti.
+
+## Terkait
+
+[[ADR]]

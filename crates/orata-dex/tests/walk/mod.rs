@@ -41,6 +41,14 @@ pub fn read_everything(container: &DexContainer<'_>) {
                 let instructions = code.instructions;
                 assert_eq!(instructions.iter().count(), instructions.len());
                 assert_eq!(instructions.get(instructions.len()), None);
+                // Kode yang lolos pemeriksaan harus bisa dibaca sampai akhir.
+                let verified = dex.verify_code(&code).is_ok();
+                for (pc, item) in instructions.items() {
+                    match item {
+                        Ok(item) => assert!(!dex.disassemble(pc, item).to_string().is_empty()),
+                        Err(_) => assert!(!verified),
+                    }
+                }
                 for item in &code.tries {
                     assert!(item.handler < code.handlers.len());
                 }

@@ -1,3 +1,8 @@
+---
+tags: [adr]
+aliases: [ADR 0003]
+---
+
 # ADR 0003: Model thread dan monitor
 
 - **Status:** Diterima
@@ -34,3 +39,7 @@ PRD menetapkan satu thread OS per thread Java dengan satu lock VM yang dilepas s
 - Dua thread yang sama-sama sibuk tidak memakai dua core.
 - Race pada program Java yang keliru lebih jarang muncul dibanding Android asli.
 - Native method yang lupa melepas lock akan membekukan seluruh VM. Mode debug mencatat lock yang dipegang terlalu lama.
+
+## Terkait
+
+[[ADR]], [[0001-layout-objek|ADR 0001]], [[0002-gc|ADR 0002]], [[Crate orata-vm]]

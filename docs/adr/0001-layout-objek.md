@@ -1,3 +1,8 @@
+---
+tags: [adr]
+aliases: [ADR 0001]
+---
+
 # ADR 0001: Layout objek
 
 - **Status:** Diterima
@@ -59,3 +64,7 @@ Di dalam satu kelas, field referensi diletakkan lebih dulu, lalu primitif dari y
 - Heap per proses tidak bisa mencapai 4 GiB. Ini cukup untuk target produk.
 - Objek `Class` berukuran tidak tetap, jadi GC harus mengenalinya secara khusus.
 - Tabel kebutuhan di atas berasal dari pencarian teks pada `Object`, `Class`, `String`, dan `Reference`. Periksa lagi kelas lain, terutama reflection dan `Thread`, di P2-03.
+
+## Terkait
+
+[[ADR]], [[0002-gc|ADR 0002]], [[0004-frame-interpreter|ADR 0004]], [[Crate orata-vm]]

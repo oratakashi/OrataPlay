@@ -1,0 +1,41 @@
+---
+tags: [handbook]
+---
+
+# Arsitektur
+
+> [[Home]] · Sumber: [[PRD#3. Arsitektur]] · Keputusan: [[ADR]]
+
+## Gagasan utama
+
+Broker adalah satu-satunya proses tepercaya. Semua yang menyentuh data dari APK berjalan di AppContainer, termasuk parser DEX.
+
+```mermaid
+flowchart TD
+  shell[Start Menu, .apk, toast] --> broker[orata-broker]
+  broker --> ui[orata-ui]
+  broker --> installd[orata-installd]
+  broker --> adbd[orata-adbd]
+  broker --> a[orata-runtime: app A]
+  broker --> b[orata-runtime: app B]
+```
+
+## Yang sudah ada
+
+| Crate | Status | Catatan |
+| --- | --- | --- |
+| [[Crate orata-dex]] | Parser, decoder, dan pemeriksaan method | Tanpa `unsafe`, tanpa akses OS |
+| [[Crate orata-dex-testkit]] | Lengkap untuk kebutuhan sekarang | Hanya untuk tes |
+| [[Crate orata-vm]] | CLI `disasm` | VM mulai di P0-04 |
+
+Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
+
+## Perjalanan sebuah file DEX
+
+1. `orata-dex` memeriksa struktur file dan menolak yang rusak. Aturannya di [[0005-dex-tidak-valid|ADR 0005]].
+2. `orata-dex` memeriksa instruksi setiap method sekali, sebelum eksekusi pertamanya.
+3. Class linker di `orata-vm` membuat kelas dengan layout dari [[0001-layout-objek|ADR 0001]].
+4. Interpreter menjalankan method di frame dari [[0004-frame-interpreter|ADR 0004]], di thread dari [[0003-model-thread|ADR 0003]].
+5. GC dari [[0002-gc|ADR 0002]] membersihkan objek yang tidak terpakai.
+
+Pemanggilan langkah 2 dan seluruh langkah 3 sampai 5 masih rancangan.

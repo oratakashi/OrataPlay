@@ -23,10 +23,29 @@ impl Random {
 
 #[test]
 fn corrupted_files_never_panic() {
+    mutate(samples::all(), ROUNDS);
+}
+
+/// File ini berisi semua opcode, jadi mutasinya sering mengenai instruksi.
+#[test]
+fn corrupted_instructions_never_panic() {
+    mutate(vec![samples::all_opcodes()], ROUNDS);
+}
+
+#[test]
+fn corrupted_compiler_output_never_panics() {
+    let original = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/d8/d8-039.dex"
+    ));
+    mutate(vec![original.unwrap()], ROUNDS / 2);
+}
+
+fn mutate(originals: Vec<Vec<u8>>, rounds: u32) {
     let mut random = Random(0x0123_4567_89ab_cdef);
     let (mut accepted, mut rejected) = (0, 0);
-    for original in samples::all() {
-        for _ in 0..ROUNDS {
+    for original in originals {
+        for _ in 0..rounds {
             let mut data = original.clone();
             for _ in 0..=random.below(3) {
                 let at = random.below(data.len());
@@ -49,7 +68,7 @@ fn corrupted_files_never_panic() {
     }
     // Keduanya harus sering terjadi, kalau tidak tes ini tidak menguji apa-apa.
     assert!(
-        accepted > 1_000 && rejected > 1_000,
+        accepted > rounds / 10 && rejected > rounds / 10,
         "{accepted} {rejected}"
     );
 }

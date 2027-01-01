@@ -7,3 +7,7 @@
 /fuzz/corpus/
 /fuzz/artifacts/
 /fuzz/coverage/
+# Keadaan Obsidian per komputer. Pengaturan bersama tetap di-commit.
+/docs/.obsidian/workspace*.json
+/docs/.obsidian/graph.json
+/docs/.trash/

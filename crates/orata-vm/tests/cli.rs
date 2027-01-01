@@ -20,3 +20,41 @@ fn unknown_command_fails_with_its_name() {
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("belum-ada"));
 }
+
+fn fixture(name: &str) -> String {
+    format!(
+        "{}/../orata-dex/tests/fixtures/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
+}
+
+#[test]
+fn disasm_prints_every_method() {
+    let output = orata_vm(&["disasm", &fixture("d8/d8-041.dex")]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.starts_with("# DEX 0, versi 041"));
+    assert!(text.contains("Lfixture/Features;.packed:(Lfixture/Level;)I"));
+    assert!(text.contains("invoke-polymorphic {"));
+    assert!(text.contains("-> ")); // Handler dari blok try.
+    assert!(!text.contains("ditolak"));
+}
+
+#[test]
+fn disasm_marks_methods_that_cannot_run() {
+    let output = orata_vm(&["disasm", &fixture("d8/all-opcodes.dex")]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("# DEX 1, versi 041"));
+    assert!(text.contains("# ditolak: instruksi di "));
+}
+
+#[test]
+fn disasm_reports_bad_input() {
+    for path in [fixture("d8/make.ps1"), fixture("tidak-ada.dex")] {
+        let output = orata_vm(&["disasm", &path]);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&output.stderr).contains(&path));
+    }
+    assert_eq!(orata_vm(&["disasm"]).status.code(), Some(2));
+}

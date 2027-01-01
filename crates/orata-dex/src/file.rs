@@ -216,6 +216,12 @@ impl<'a> DexFile<'a> {
         CodeItem::read(self, offset)
     }
 
+    /// Memeriksa bahwa sebuah method aman dijalankan. Cukup sekali per method, sebelum
+    /// eksekusi pertama. Rincian jaminannya ada di ADR 0005, lapis 2.
+    pub fn verify_code(&self, code: &CodeItem<'a>) -> Result<()> {
+        crate::verify::verify(self, code)
+    }
+
     pub fn debug_info(&self, code: &CodeItem<'a>) -> Result<Option<DebugInfo>> {
         if code.debug_info_off == 0 {
             return Ok(None);

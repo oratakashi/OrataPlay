@@ -1,0 +1,37 @@
+---
+tags: [handbook]
+---
+
+# Setup Lingkungan
+
+> [[Home]] · [[Alur Kerja]] · [[Fuzzing]]
+
+## Tool
+
+| Tool | Versi | Lokasi | Dipakai untuk |
+| --- | --- | --- | --- |
+| Rust | 1.99.1, dikunci `rust-toolchain.toml` | rustup | Semua crate |
+| Rust nightly | bebas, CI mengunci tanggalnya | rustup | [[Fuzzing]] |
+| `cargo-deny` | 0.22.3 | `cargo install` | Lisensi dependensi |
+| `cargo-fuzz` | 0.13.2 | `cargo install` | [[Fuzzing]] |
+| JDK Temurin | 21 | `D:\Android\jdk-21` | Compile program uji, menjalankan `d8` |
+| Android build-tools | 37.0.0 | `D:\Android\sdk` | `d8` dan `dexdump` |
+| Compiler Kotlin | 2.5.0 | `D:\Android\kotlinc-2.5.0` | Compile program uji |
+
+JDK dan Android SDK tidak ada di PATH. Skrip harus memakai lokasi lengkapnya.
+
+## Jebakan di mesin ini
+
+- **Drive D: memakai exFAT.** Tidak ada ACL, hard link, atau kepemilikan file.
+  - Git perlu `git config --global --add safe.directory D:/Files/Playground/OrataPlay`.
+  - Cargo memberi peringatan "hard linking files ... failed". Ini tidak memengaruhi hasil.
+  - Tes sandbox Fase 1 harus memakai folder di C: yang NTFS. Lihat C15 di [[Plan]].
+- **Link gagal dengan `LNK1105 ... error code 1224`** pernah terjadi, dan berulang sampai `.exe` dan `.pdb` yang disebut di pesan itu dihapus dari `target\debug\deps`. Penyebab pastinya belum diketahui.
+- **Peringatan metadata dari `d8`.** Kotlin 2.5 lebih baru dari yang dikenal `d8` 9.2.4. Bytecode yang dihasilkan tidak terpengaruh.
+- **WSL2** dengan Ubuntu 24.04 sudah ada di D:, kandidat mesin build LineageOS.
+
+## Pemeriksaan pertama
+
+```powershell
+cargo test --workspace
+```
