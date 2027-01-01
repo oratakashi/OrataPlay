@@ -11,6 +11,7 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-01 | [[P2-01 System image]] | Berjalan |
 | 2027-01-01 | [[P1-03 orata-broker]] | Selesai |
 | 2027-01-01 | [[P1-02 orata-sandbox]] | Selesai |
 | 2027-01-01 | [[P1-01 orata-ipc]] | Selesai |
