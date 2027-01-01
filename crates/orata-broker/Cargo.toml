@@ -10,9 +10,29 @@ publish.workspace = true
 orata-ipc = { path = "../orata-ipc" }
 orata-sandbox = { path = "../orata-sandbox" }
 
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+] }
+
 # Program tes berperan sebagai broker dan sebagai aplikasi, jadi butuh `main` sendiri.
 [[test]]
 name = "broker"
+harness = false
+
+[[test]]
+name = "attacker"
 harness = false
 
 [lints]

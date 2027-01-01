@@ -1,6 +1,7 @@
 //! Proses aplikasi: AppContainer, job object, dan handle yang diwariskan.
 
 use std::ffi::c_void;
+use std::fs::File;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::path::Path;
@@ -8,7 +9,7 @@ use std::ptr::{null, null_mut};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
-    HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    DuplicateHandle, HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Security::SECURITY_CAPABILITIES;
 use windows_sys::Win32::System::JobObjects::{
@@ -18,14 +19,16 @@ use windows_sys::Win32::System::JobObjects::{
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
-    EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, InitializeProcThreadAttributeList,
-    LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
-    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST,
-    PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
-    PROCESS_INFORMATION, STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
+    EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess,
+    InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST,
+    PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+    PROC_THREAD_ATTRIBUTE_JOB_LIST, PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY,
+    PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, PROCESS_INFORMATION, STARTUPINFOEXW,
+    UpdateProcThreadAttribute, WaitForSingleObject,
 };
 use windows_sys::Win32::System::WindowsProgramming::PROCESS_CREATION_CHILD_PROCESS_RESTRICTED;
 
+use crate::file::Access;
 use crate::profile::Profile;
 use crate::{check, invalid, wide};
 
@@ -67,6 +70,27 @@ impl Child {
         // SAFETY: handle proses milik `self`, dan `code` tempat hasil yang sah.
         check(unsafe { GetExitCodeProcess(self.process.as_raw_handle(), &mut code) })?;
         Ok(Some(code))
+    }
+
+    /// Menduplikasi `file` ke proses ini dengan hak `access` saja. Hasilnya nilai
+    /// handle di proses itu, yang dibuka di sana dengan [`from_value`].
+    pub fn give(&self, file: &File, access: Access) -> io::Result<u64> {
+        let mut theirs = null_mut();
+        // SAFETY: tidak ada argumen.
+        let ours = unsafe { GetCurrentProcess() };
+        // SAFETY: semua handle sah selama panggilan, dan `theirs` tempat hasil.
+        check(unsafe {
+            DuplicateHandle(
+                ours,
+                file.as_raw_handle(),
+                self.process.as_raw_handle(),
+                &mut theirs,
+                access.mask(),
+                0,
+                0,
+            )
+        })?;
+        Ok(theirs as usize as u64)
     }
 
     pub fn kill(&self) -> io::Result<()> {
@@ -169,9 +193,20 @@ pub fn spawn(
 /// `arg` harus nilai handle yang diwariskan ke proses ini dan belum dipakai nilai
 /// lain, karena hasilnya menutup handle itu saat dibuang.
 pub unsafe fn from_arg(arg: &str) -> io::Result<OwnedHandle> {
-    let value: usize = arg
+    let value = arg
         .parse()
         .map_err(|_| invalid("nilai handle bukan angka"))?;
+    // SAFETY: syaratnya diteruskan ke pemanggil.
+    unsafe { from_value(value) }
+}
+
+/// Seperti [`from_arg`], untuk nilai yang diterima lewat IPC.
+///
+/// # Safety
+///
+/// Sama seperti [`from_arg`].
+pub unsafe fn from_value(value: u64) -> io::Result<OwnedHandle> {
+    let value = usize::try_from(value).unwrap_or(usize::MAX);
     if value == 0 || value == usize::MAX {
         return Err(invalid("nilai handle tidak sah"));
     }

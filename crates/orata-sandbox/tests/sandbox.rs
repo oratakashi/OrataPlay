@@ -14,15 +14,31 @@ mod windows {
     use std::fs;
     use std::io::{self, PipeReader, PipeWriter, Read, Write};
     use std::mem::ManuallyDrop;
-    use std::os::windows::io::{AsHandle, AsRawHandle, OwnedHandle};
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
+    use std::ptr::{null, null_mut};
     use std::sync::mpsc;
     use std::thread;
     use std::time::Duration;
 
     use orata_ipc::{Message, Peer};
-    use orata_sandbox::{Child, DataRoot, Profile, check_package_name, from_arg, spawn};
+    use orata_sandbox::{
+        Access, Child, DataRoot, Profile, check_package_name, from_arg, open_beneath, spawn,
+    };
+    use windows_sys::Win32::Foundation::{ERROR_IO_PENDING, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;
+    use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
+    use windows_sys::Win32::System::IO::{DeviceIoControl, OVERLAPPED};
+    use windows_sys::Win32::System::Ioctl::FSCTL_REQUEST_BATCH_OPLOCK;
+    use windows_sys::Win32::System::Memory::{
+        CreateFileMappingW, FILE_MAP_EXECUTE, FILE_MAP_READ, FILE_MAP_WRITE, MEM_COMMIT,
+        MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, PAGE_EXECUTE_READ,
+        PAGE_EXECUTE_READWRITE, PAGE_READWRITE, SEC_RESERVE, UnmapViewOfFile, VirtualAlloc,
+        VirtualProtect, VirtualQuery,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
     const WAIT: Duration = Duration::from_secs(20);
     const APP: &str = "dev.orata.sandboxtest.a";
@@ -112,10 +128,122 @@ mod windows {
         run("rejects_filesystem_without_acl", &|_| without_acl());
         run("rejects_case_collision", &case_collision);
         run("folder_access", &folder_access);
+        run("opens_only_beneath_base", &open_beneath_base);
+        run("oplock_does_not_block_opening", &oplock);
         run("process_limits", &process_limits);
+        run("jit_pages_are_never_writable_and_executable", &jit_pages);
         run("only_listed_handles_are_inherited", &handle_list);
         run("dropping_child_kills_it", &drop_kills);
         run("broker_death_kills_child", &broker_death);
+    }
+
+    fn junction(link: &Path, target: &Path) {
+        let status = Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([link, target])
+            .stdout(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "mklink gagal");
+    }
+
+    fn open_beneath_base(fixture: &Fixture) {
+        let base = fixture.root.join("beneath");
+        let outside = fixture.root.join("outside");
+        fs::create_dir_all(base.join("in")).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("secret"), "rahasia").unwrap();
+        fs::write(base.join("in").join("file"), "isi").unwrap();
+        let open = |names: &[&str], access| open_beneath(&base, names, access);
+        let read = |names: &[&str]| {
+            let mut text = String::new();
+            open(names, Access::Read)?.read_to_string(&mut text)?;
+            io::Result::Ok(text)
+        };
+
+        assert_eq!(read(&["in", "file"]).unwrap(), "isi");
+        assert_eq!(read(&["IN", "FILE"]).unwrap(), "isi");
+        let missing = read(&["in", "tidak-ada"]).unwrap_err();
+        assert_eq!(missing.kind(), io::ErrorKind::NotFound);
+        open(&["in", "file"], Access::ReadWrite).unwrap();
+        assert_eq!(read(&["in", "file"]).unwrap(), "isi");
+        open(&["in", "file"], Access::Write).unwrap();
+        assert_eq!(read(&["in", "file"]).unwrap(), "");
+        open(&["in", "baru"], Access::Write).unwrap();
+        assert!(base.join("in").join("baru").is_file());
+        assert!(open(&["in"], Access::Read).is_err(), "folder ikut dibuka");
+        for bad in [&["..", "outside", "secret"][..], &["in\\file"], &[]] {
+            let error = open(bad, Access::Read).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{bad:?}");
+        }
+
+        // Junction di tengah path, dan sebagai folder pertama di bawah `base`.
+        junction(&base.join("in").join("escape"), &outside);
+        junction(&base.join("link"), &outside);
+        for names in [&["in", "escape", "secret"][..], &["link", "secret"]] {
+            let path = base.join(names.join("\\"));
+            // Kontrol positif: pembukaan biasa mengikutinya.
+            assert_eq!(fs::read_to_string(path).unwrap(), "rahasia");
+            for access in [Access::Read, Access::Write, Access::ReadWrite] {
+                assert!(open(names, access).is_err(), "{names:?} {access:?}");
+            }
+        }
+        assert!(open(&["link", "baru"], Access::Write).is_err());
+        assert!(!outside.join("baru").exists());
+
+        fs::hard_link(outside.join("secret"), base.join("in").join("hard")).unwrap();
+        for access in [Access::Read, Access::Write] {
+            let error = open(&["in", "hard"], access).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        }
+        assert_eq!(
+            fs::read_to_string(outside.join("secret")).unwrap(),
+            "rahasia"
+        );
+    }
+
+    /// Aplikasi bisa memasang oplock pada filenya sendiri lalu diam.
+    fn oplock(fixture: &Fixture) {
+        let base = fixture.root.join("oplock");
+        fs::create_dir(&base).unwrap();
+        fs::write(base.join("file"), "isi").unwrap();
+        let holder = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(FILE_FLAG_OVERLAPPED)
+            .open(base.join("file"))
+            .unwrap();
+        // Hidup selamanya, karena kernel menulisinya saat oplock putus.
+        // SAFETY: struktur C yang sah kalau semua byte-nya nol.
+        let overlapped: &mut OVERLAPPED = Box::leak(Box::new(unsafe { std::mem::zeroed() }));
+        // SAFETY: handle milik `holder`, `overlapped` tidak pernah dibebaskan, dan
+        // tanpa buffer pointernya null dengan panjang nol.
+        let pending = unsafe {
+            DeviceIoControl(
+                holder.as_raw_handle(),
+                FSCTL_REQUEST_BATCH_OPLOCK,
+                null(),
+                0,
+                null_mut(),
+                0,
+                null_mut(),
+                overlapped,
+            )
+        };
+        assert_eq!(pending, 0);
+        assert_eq!(
+            io::Error::last_os_error().raw_os_error(),
+            Some(ERROR_IO_PENDING as i32),
+            "oplock tidak diberikan"
+        );
+        let (sender, opened) = mpsc::channel();
+        thread::spawn(move || {
+            let result = open_beneath(&base, &["file"], Access::Read);
+            let _ = sender.send(result.map(drop).map_err(|error| error.kind()));
+        });
+        let result = opened.recv_timeout(Duration::from_secs(5));
+        drop(holder);
+        assert_eq!(result, Ok(Err(io::ErrorKind::ResourceBusy)));
     }
 
     fn package_names() {
@@ -255,6 +383,16 @@ mod windows {
         assert_ne!(child.wait(WAIT).unwrap(), Some(0));
     }
 
+    /// Cara membuat halaman JIT di ADR 0012, di luar dan di dalam sandbox.
+    fn jit_pages(fixture: &Fixture) {
+        // Dua hasil kode, proteksi view tulis dan jalan, halaman yang belum
+        // di-commit, dan berapa kali proteksi berhasil dinaikkan.
+        let expected = "42 43 tulis=0x4 jalan=0x20 sisa=0x2000 naik=0";
+        assert_eq!(jit().unwrap(), expected, "kontrol di luar sandbox");
+        let (_child, peer) = fixture.probe(Vec::new());
+        assert_eq!(ask(&peer, "jit", ""), expected);
+    }
+
     fn handle_list(fixture: &Fixture) {
         // Kontrol positif: handle yang masuk daftar sampai ke anak.
         assert_eq!(poke(fixture, true), b"x");
@@ -385,6 +523,106 @@ mod windows {
         .join(" ")
     }
 
+    /// Satu section tanpa nama dipetakan dua kali: tulis tanpa eksekusi, dan
+    /// eksekusi tanpa tulis.
+    fn jit() -> io::Result<String> {
+        const RESERVED: u32 = 64 << 20;
+        const PAGE: usize = 4096;
+        // SAFETY: tanpa file, atribut keamanan, dan nama.
+        let section = unsafe {
+            CreateFileMappingW(
+                INVALID_HANDLE_VALUE,
+                null(),
+                PAGE_EXECUTE_READWRITE | SEC_RESERVE,
+                0,
+                RESERVED,
+                null(),
+            )
+        };
+        if section.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: handle baru milik kita.
+        let section = unsafe { OwnedHandle::from_raw_handle(section) };
+        let map = |access| {
+            // SAFETY: handle section milik `section`; seluruh section dipetakan.
+            let view = unsafe { MapViewOfFile(section.as_raw_handle(), access, 0, 0, 0) };
+            if view.Value.is_null() {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(view.Value.cast::<u8>())
+            }
+        };
+        let write = map(FILE_MAP_WRITE)?;
+        let execute = map(FILE_MAP_READ | FILE_MAP_EXECUTE)?;
+        // View tetap hidup, dan tanpa handle tidak ada view ketiga.
+        drop(section);
+
+        // SAFETY: halaman pertama di dalam view tulis.
+        let page = unsafe { VirtualAlloc(write.cast(), PAGE, MEM_COMMIT, PAGE_READWRITE) };
+        if page.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        let run = |value: u8| {
+            // `mov eax, value` lalu `ret`.
+            let code = [0xb8, value, 0, 0, 0, 0xc3];
+            // SAFETY: halaman pertama sudah di-commit dan tidak tumpang tindih.
+            unsafe { write.copy_from_nonoverlapping(code.as_ptr(), code.len()) };
+            // SAFETY: tidak ada argumen.
+            let process = unsafe { GetCurrentProcess() };
+            // SAFETY: rentang di dalam view eksekusi.
+            check(unsafe { FlushInstructionCache(process, execute.cast(), code.len()) })?;
+            // SAFETY: `execute` berisi fungsi x86_64 utuh tanpa argumen.
+            let function: extern "system" fn() -> u32 = unsafe { std::mem::transmute(execute) };
+            io::Result::Ok(function())
+        };
+        // Yang kedua memastikan kode yang ditulis ulang ikut terpakai.
+        let (first, second) = (run(42)?, run(43)?);
+
+        let query = |address: *mut u8| {
+            // SAFETY: struktur C yang sah kalau semua byte-nya nol.
+            let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+            // SAFETY: `info` tempat hasil dengan ukuran yang benar.
+            let size = unsafe { VirtualQuery(address.cast(), &mut info, size_of_val(&info)) };
+            assert_ne!(size, 0);
+            info
+        };
+        let upgraded = [
+            (write, PAGE_EXECUTE_READ),
+            (write, PAGE_EXECUTE_READWRITE),
+            (execute, PAGE_READWRITE),
+            (execute, PAGE_EXECUTE_READWRITE),
+        ]
+        .iter()
+        .filter(|&&(view, protect)| {
+            let mut old = 0;
+            // SAFETY: halaman milik view ini; kalau berhasil pun tidak dipakai lagi.
+            unsafe { VirtualProtect(view.cast(), PAGE, protect, &mut old) != 0 }
+        })
+        .count();
+        let report = format!(
+            "{first} {second} tulis={:#x} jalan={:#x} sisa={:#x} naik={upgraded}",
+            query(write).Protect,
+            query(execute).Protect,
+            // SAFETY: masih di dalam view sepanjang `RESERVED`.
+            query(unsafe { execute.add(PAGE) }).State,
+        );
+        for view in [write, execute] {
+            let view = MEMORY_MAPPED_VIEW_ADDRESS { Value: view.cast() };
+            // SAFETY: alamat awal view yang tidak dipakai lagi.
+            check(unsafe { UnmapViewOfFile(view) })?;
+        }
+        Ok(report)
+    }
+
+    fn check(ok: i32) -> io::Result<()> {
+        if ok == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+
     fn probe(input: &str, output: &str) {
         let input = PipeReader::from(inherited(input));
         let output = PipeWriter::from(inherited(output));
@@ -412,6 +650,11 @@ mod windows {
                     file.write_all(b"x")
                 }
                 "abort" => std::process::abort(),
+                "jit" => {
+                    let report = jit().unwrap_or_else(|error| error.to_string());
+                    request.reply(&report).unwrap();
+                    continue;
+                }
                 "mitigations" => {
                     request.reply(&mitigations()).unwrap();
                     continue;

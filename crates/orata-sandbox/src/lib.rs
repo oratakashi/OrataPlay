@@ -6,6 +6,7 @@
 #![cfg(windows)]
 
 mod data;
+mod file;
 mod pipe;
 mod process;
 mod profile;
@@ -17,9 +18,10 @@ use std::os::windows::ffi::OsStrExt;
 
 use windows_sys::core::BOOL;
 
-pub use data::{AppDirs, DataRoot, check_package_name};
+pub use data::{AppDirs, DataRoot, check_package_name, is_device_name};
+pub use file::{Access, open_beneath};
 pub use pipe::{PipeServer, connect_pipe};
-pub use process::{Child, from_arg, spawn};
+pub use process::{Child, from_arg, from_value, spawn};
 pub use profile::Profile;
 pub use security::user_sid;
 

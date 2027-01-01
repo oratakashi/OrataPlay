@@ -30,7 +30,7 @@ Pipe hanya memberi akses ke pengguna dan SYSTEM, jadi AppContainer tidak bisa me
 
 **Keluar:** setelah 10 detik tanpa aplikasi dan tanpa perintah.
 
-**Log:** `logs\broker.log`, satu objek JSON per baris, dirotasi tiap 1 MiB dengan tiga file lama. Isi pesan aplikasi tidak dicatat.
+**Log:** `logs\broker.log`, satu objek JSON per baris, dirotasi tiap 1 MiB dengan tiga file lama. Isi pesan aplikasi tidak dicatat. Permintaan dan event yang tidak dikenal dicatat sekali per proses, supaya aplikasi tidak bisa membuang riwayat log dengan membanjirinya (P1-05).
 
 ## Alternatif
 
