@@ -84,6 +84,14 @@ dependencies = [
  "libfuzzer-sys",
  "orata-dex",
  "orata-dex-testkit",
+ "orata-vm",
+]
+
+[[package]]
+name = "orata-vm"
+version = "0.0.0"
+dependencies = [
+ "orata-dex",
 ]
 
 [[package]]

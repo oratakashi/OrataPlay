@@ -4,9 +4,9 @@ tags: [handbook, pengujian]
 
 # Fuzzing
 
-> [[Home]] · [[Setup Lingkungan]] · [[Crate orata-dex]]
+> [[Home]] · [[Setup Lingkungan]] · [[Crate orata-dex]] · [[Crate orata-vm]]
 
-Target ada di folder `fuzz/`, di luar workspace utama karena butuh Rust nightly. CI menjalankannya 60 detik di Linux. Sebelum gate Fase 0, jalankan 30 menit sesuai [[Plan#Gate Fase 0]].
+Target ada di folder `fuzz/`, di luar workspace utama karena butuh Rust nightly. CI menjalankan tiap target 60 detik di Linux. Sebelum gate Fase 0, jalankan 30 menit sesuai [[Plan#Gate Fase 0]].
 
 ## Menjalankan
 
@@ -20,6 +20,12 @@ cargo +nightly run --manifest-path fuzz/Cargo.toml --bin seed_corpus
 cargo +nightly fuzz run dex_parse -- -fork=6 -max_total_time=1800 -timeout=10
 ```
 
+Target kedua, `dex_link`, memuat semua kelas dari DEX yang lolos parser lalu memilih setiap method di vtable:
+
+```powershell
+cargo +nightly fuzz run dex_link -- -fork=6 -max_total_time=1800 -timeout=10
+```
+
 ## Kalau ada crash
 
 1. Input-nya tersimpan di `fuzz/artifacts/`.
@@ -28,4 +34,4 @@ cargo +nightly fuzz run dex_parse -- -fork=6 -max_total_time=1800 -timeout=10
 
 ## Yang diperiksa
 
-Setelah `parse` berhasil, semua accessor dipanggil dan tidak boleh gagal. Setiap method lalu diperiksa, dibaca, dan ditampilkan. Kode yang lolos pemeriksaan harus bisa dibaca sampai akhir. Checksum diperbaiki lebih dulu supaya input menembus ke validasi berikutnya.
+`dex_parse`: Setelah `parse` berhasil, semua accessor dipanggil dan tidak boleh gagal. Setiap method lalu diperiksa, dibaca, dan ditampilkan. Kode yang lolos pemeriksaan harus bisa dibaca sampai akhir. Checksum diperbaiki lebih dulu supaya input menembus ke validasi berikutnya.

@@ -26,7 +26,7 @@ flowchart TD
 | --- | --- | --- |
 | [[Crate orata-dex]] | Parser, decoder, dan pemeriksaan method | Tanpa `unsafe`, tanpa akses OS |
 | [[Crate orata-dex-testkit]] | Lengkap untuk kebutuhan sekarang | Hanya untuk tes |
-| [[Crate orata-vm]] | CLI `disasm` | VM mulai di P0-04 |
+| [[Crate orata-vm]] | Class linker dan CLI `disasm` | Heap dan interpreter belum ada |
 
 Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 
@@ -38,4 +38,4 @@ Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 4. Interpreter menjalankan method di frame dari [[0004-frame-interpreter|ADR 0004]], di thread dari [[0003-model-thread|ADR 0003]].
 5. GC dari [[0002-gc|ADR 0002]] membersihkan objek yang tidak terpakai.
 
-Pemanggilan langkah 2 dan seluruh langkah 3 sampai 5 masih rancangan.
+Langkah 3 sudah ada. Pemanggilan langkah 2 dan seluruh langkah 4 dan 5 masih rancangan.

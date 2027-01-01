@@ -11,6 +11,7 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-01 | [[P0-04 Class linker]] | Selesai |
 | 2027-01-01 | [[P0-03 Decoder dan disassembler]] | Selesai |
 | 2027-01-01 | [[Handbook Obsidian]] | Selesai |
 | 2027-01-01 | [[P0-02 Parser DEX]] | Selesai |

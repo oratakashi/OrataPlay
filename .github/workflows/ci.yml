@@ -50,3 +50,4 @@ jobs:
       - run: cargo install cargo-fuzz --version 0.13.2 --locked
       - run: cargo run --locked --manifest-path fuzz/Cargo.toml --bin seed_corpus
       - run: cargo fuzz run dex_parse -- -max_total_time=60 -timeout=10
+      - run: cargo fuzz run dex_link -- -max_total_time=60 -timeout=10
