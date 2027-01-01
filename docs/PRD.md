@@ -32,10 +32,12 @@ OrataPlay menjalankan aplikasi Android di Windows sebagai aplikasi Windows biasa
 
 ### Di luar cakupan
 
-- Google Play Services, Play Store, dan penggantinya.
+- Menyertakan aplikasi Google di installer, image, repo, atau server OrataPlay. GMS asli dan Play Store hanya diunduh dari proyek GApps atas permintaan pengguna (FR-26).
+- API GMS di luar FR-23 dan FR-24 saat memakai microG, seperti login akun Google dan Maps.
+- Toko aplikasi buatan sendiri.
 - Mengakali Play Integrity, lisensi, atau proteksi aplikasi. OrataPlay selalu mengaku sebagai OrataPlay.
 - Lebih dari satu device virtual per komputer, dan otomasi input untuk bot.
-- Aplikasi bawaan selain Settings dan file manager, seperti telepon, kamera, galeri, atau launcher.
+- Aplikasi bawaan selain Settings dan file manager (microG adalah komponen sistem tanpa entri Start Menu), seperti telepon, kamera, galeri, atau launcher.
 - Root, library 32-bit, serta host Windows ARM64, macOS, dan Linux.
 
 ## 2. Aturan kerja untuk agent
@@ -55,7 +57,7 @@ Kerjakan satu fase sampai semua acceptance criteria-nya lolos, lalu berhenti dan
 
 ### Dilarang
 
-- Membaca, menyalin, atau menerjemahkan source TinyDroid. Acuan yang boleh: spesifikasi DEX, source LineageOS dan AOSP, serta dokumentasi Microsoft.
+- Membaca, menyalin, atau menerjemahkan source TinyDroid. Acuan yang boleh: spesifikasi DEX, source LineageOS dan AOSP, source microG (Apache-2.0) dan Firebase Android SDK (Apache-2.0), serta dokumentasi Microsoft.
 - Menambah dependensi tanpa versi terkunci dan pemeriksaan lisensi lewat `cargo-deny`.
 - Melemahkan sandbox supaya tes atau aplikasi lolos.
 - Membuat pengecualian khusus untuk satu package name.
@@ -80,6 +82,7 @@ orata-broker.exe   (hak user biasa, tepercaya)
   +-- orata-ui.exe        (GPUI, hidup hanya saat dibuka)
   +-- orata-installd.exe  (AppContainer, parsing APK)
   +-- orata-adbd.exe      (hak rendah, hanya saat USB debugging aktif)
+  +-- orata-push.exe      (AppContainer, koneksi FCM, hanya saat ada aplikasi terdaftar push)
   +-- orata-runtime.exe   (AppContainer app A: VM + framework + Skia)
   +-- orata-runtime.exe   (AppContainer app B)
 ```
@@ -101,6 +104,7 @@ orata-broker.exe   (hak user biasa, tepercaya)
 | `orata-installd` | Worker instalasi di sandbox |
 | `orata-ui` | Konfirmasi install, dialog izin, dan settings tepercaya (izin, mode ukuran, data aplikasi, USB debugging) |
 | orata-adbd | Protokol adb, otorisasi kunci, shell, dan jembatan JDWP. Hidup hanya saat USB debugging aktif |
+| `orata-push` | Koneksi FCM ke server Google dan penerusan pesan ke broker (mulai Fase 4) |
 
 Folder lain: `java/` untuk proxy service dan kelas framework pengganti, `tools/` untuk pembuat system image, `tests/apps/` untuk aplikasi uji, dan `docs/adr/`.
 
@@ -113,6 +117,9 @@ Folder lain: `java/` untuk proxy service dan kelas framework pengganti, `tools/`
 - **Library pihak ketiga:** Cranelift, Skia, dan ANGLE berada di balik trait milik sendiri, supaya bisa diganti.
 - **GPUI:** hanya dipakai di `orata-ui`. Tipenya tidak boleh muncul di `orata-ipc`.
 - **Aplikasi bawaan:** Settings dan DocumentsUI dari LineageOS berjalan seperti aplikasi lain, di AppContainer sendiri. Keduanya dikenali dari system image, bukan dari package name. Halaman yang menyangkut keamanan, seperti izin dan USB debugging, tetap milik `orata-ui`, dan Settings hanya membukanya.
+- **GMS:** API Google Play Services disediakan microG (GmsCore) yang dibangun dari source sebagai komponen sistem, dengan package name `com.google.android.gms` dan hanya modul yang dibutuhkan. Ia berjalan di AppContainer sendiri dan hidup hanya saat dipanggil. Komponen asli Google tidak pernah disertakan.
+- **Mode Google Play (Fase 6, opsional):** pengguna bisa mengganti microG dengan GMS asli dan Play Store dari NikGapps Core. OrataPlay mengunduh, memeriksa, dan memasangnya. Hanya satu yang aktif, karena package name-nya sama. Di mode ini GMS memegang koneksi push sendiri, dan `orata-push` tidak berjalan.
+- **Push:** koneksi FCM yang harus terus hidup dipegang `orata-push`, proses Rust kecil, bukan microG. Dengan begitu VM dan framework tidak perlu menyala hanya untuk menunggu pesan. Pesan diteruskan ke broker, lalu broker membangunkan aplikasi tujuan.
 - **Storage bersama:** aplikasi melihat `/storage/emulated/0` (alias `/sdcard`) berisi `Documents`, `Download`, `Music`, `Movies`, `Pictures`, dan `DCIM`, seperti di perangkat Android. Isinya disimpan di subfolder `OrataPlay` di dalam folder Windows yang sepadan, dan sisanya di `%USERPROFILE%\OrataPlay\`, sesuai tabel di Lokasi data.
 
 * **Deteksi adb:** memakai jalur yang sama dengan emulator, bukan driver USB. `orata-adbd` mengambil pasangan port bebas pertama antara 5554 dan 5585: genap untuk konsol, ganjil untuk adb. adb server memindai port ganjil di rentang itu, jadi perangkat muncul sebagai `emulator-5554` ([dokumentasi adb](https://developer.android.com/tools/adb)). Nama model di `getprop` tetap OrataPlay.
@@ -176,6 +183,10 @@ Nama profil AppContainer adalah hash dari package name, karena panjangnya dibata
 | FR-20 | File di storage bersama muncul di MediaStore dan Storage Access Framework, dengan aturan scoped storage Android | 4 |
 | FR-21 | File manager bawaan dari LineageOS (DocumentsUI) ada di Start Menu. Pengguna bisa melihat, membuka, menyalin, memindah, mengganti nama, membagikan, dan menghapus file di storage bersama | 4 |
 | FR-22 | Settings bawaan dari LineageOS ada di Start Menu. Minimal halaman aplikasi, penyimpanan, tampilan, bahasa, dan tentang berfungsi. Menu tanpa dukungan di OrataPlay disembunyikan | 4 |
+| FR-23 | Aplikasi dengan Firebase Cloud Messaging mendapat token dan menerima push, baik saat terbuka maupun tertutup. Notifikasinya muncul sebagai toast (FR-07). Push bisa dimatikan per aplikasi atau seluruhnya | 4 |
+| FR-24 | Aplikasi yang memeriksa keberadaan Google Play Services menemukan microG. API GMS yang tidak didukung dijawab dengan kode error resmi dan dicatat, sehingga aplikasi bisa memakai jalur cadangannya | 4 |
+| FR-25 | Aplikasi Android bisa meminta pemasangan aplikasi lain lewat `PackageInstaller`, misalnya klien F-Droid. Pengguna harus mengizinkan aplikasi itu lebih dulu, dan setiap pemasangan dikonfirmasi di `orata-ui` | 4 |
+| FR-26 | Google Play bisa dipasang dari dalam OrataPlay tanpa membuka browser atau memilih file: satu tombol, satu persetujuan, lalu unduhan, pemeriksaan, dan pemasangan berjalan otomatis dengan progres. Bisa dibatalkan, dilanjutkan, dan dihapus untuk kembali ke microG | 6 |
 
 ### Keamanan
 
@@ -193,7 +204,10 @@ Nama profil AppContainer adalah hash dari package name, karena panjangnya dibata
 | SEC-10 | USB debugging mati secara default dan hanya mendengarkan di 127.0.0.1. Setiap kunci RSA komputer baru harus disetujui lewat dialog yang menampilkan fingerprint, dan bisa dicabut dari settings |
 | SEC-11 | orata-adbd berjalan dengan hak rendah dan meminta semua aksi ke broker. Tidak ada root. run-as, JDWP, input, dan uiautomator hanya berlaku untuk aplikasi debuggable |
 | SEC-12 | Tidak ada AppContainer yang punya akses langsung ke folder storage bersama. Broker membuka file setelah memeriksa pemilik dan izinnya, dan tidak pernah keluar dari folder itu. File buatan aplikasi diberi Mark of the Web. Tanpa izin, aplikasi hanya melihat file buatannya sendiri dan yang dipilih pengguna |
-| SEC-13 | Izin khusus sistem hanya diberikan kepada aplikasi dari system image yang hash-nya cocok. APK dari luar tidak bisa mengganti atau menyamar sebagai aplikasi bawaan. Aplikasi bawaan tidak bisa mengubah izin aplikasi lain atau USB debugging tanpa persetujuan di `orata-ui` |
+| SEC-13 | Izin khusus sistem hanya diberikan kepada aplikasi dari system image yang hash-nya cocok, dan komponen Google yang lolos SEC-16. APK dari luar tidak bisa mengganti atau menyamar sebagai aplikasi bawaan. Aplikasi bawaan tidak bisa mengubah izin aplikasi lain atau USB debugging tanpa persetujuan di `orata-ui` |
+| SEC-14 | Package name `com.google.android.gms` hanya boleh dipakai microG dari image yang hash-nya cocok, atau GMS asli yang lolos SEC-16. OrataPlay tidak pernah memalsukan atau mengubah jawaban Play Integrity dan SafetyNet |
+| SEC-15 | `orata-push` tidak punya akses ke data aplikasi. Broker hanya menyerahkan pesan ke aplikasi pemilik tokennya, dan isi pesan serta token tidak pernah ditulis ke log. Tanpa aplikasi yang mendaftar push, tidak ada koneksi ke server Google |
+| SEC-16 | Paket GApps hanya diunduh lewat HTTPS, dari daftar versi dan SHA-256 yang dikunci di rilis OrataPlay. Setiap APK di dalamnya harus bertanda tangan Google yang sertifikatnya juga dikunci. Zip dibuka di AppContainer, hanya komponen dalam daftar yang diambil, dan skripnya tidak pernah dijalankan. Komponen Google tetap berjalan di AppContainer dengan izin yang didaftar satu per satu |
 
 ### Performa
 
@@ -206,7 +220,8 @@ Angka ini target awal. Ukur di akhir tiap fase, catat spesifikasi mesinnya, lalu
 | PERF-03 | Klik shortcut sampai frame pertama, cold start | ≤ 3 detik (Fase 4), ≤ 1,5 detik (Fase 5) |
 | PERF-04 | Scroll list di aplikasi Compose | 95% frame ≤ 16,7 ms (Fase 5) |
 | PERF-05 | CPU saat aplikasi diam di layar | < 1% |
-| PERF-06 | Proses yang tersisa saat tidak ada aplikasi terbuka dan USB debugging mati | 0 |
+| PERF-06 | Proses yang tersisa saat tidak ada aplikasi terbuka dan USB debugging mati | 0, atau hanya broker dan `orata-push` saat push latar belakang aktif. Di mode Google Play, GMS boleh tetap hidup dan memorinya dilaporkan terpisah |
+| PERF-07 | Private memory `orata-push` saat idle | ≤ 15 MB |
 
 ## 5. Fase implementasi
 
@@ -312,16 +327,22 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 - [ ] **P4-11** MediaStore dan penyedia dokumen untuk storage bersama, dengan izin `READ_MEDIA_*` dan akses semua file.
 - [ ] **P4-12** File manager bawaan: DocumentsUI dari system image, terdaftar sebagai aplikasi sistem dan muncul di Start Menu.
 - [ ] **P4-13** Settings bawaan: aplikasi Settings dari system image, dengan menu yang disesuaikan dengan kemampuan OrataPlay.
+- [ ] **P4-14** Kompatibilitas GMS: microG dari source sebagai komponen sistem, berisi modul dasar dan cloud messaging, dengan error resmi untuk API lain.
+- [ ] **P4-15** Push FCM: pendaftaran token, `orata-push`, membangunkan aplikasi yang tertutup, dan pengaturan push.
+- [ ] **P4-16** `PackageInstaller` untuk aplikasi yang memasang aplikasi lain, dengan konfirmasi di `orata-ui`.
 
 **Acceptance criteria:**
 
 1. Tiga aplikasi aktif bersamaan selama satu jam tanpa crash atau kenaikan memori yang terus-menerus.
 2. Alarm menyala saat tidak ada proses OrataPlay yang berjalan.
 3. Mengetik bahasa Jepang dan Mandarin bekerja di `EditText`, termasuk posisi jendela kandidat.
-4. FR-05 sampai FR-12, FR-14, FR-17, FR-18, FR-20 sampai FR-22, serta PERF-01, 02, 03, 05, dan 06 diukur dan dilaporkan.
+4. FR-05 sampai FR-12, FR-14, FR-17, FR-18, FR-20 sampai FR-24, serta PERF-01, 02, 03, 05, 06, dan 07 diukur dan dilaporkan.
 5. Sesi debug Android Studio berhenti di breakpoint Kotlin dan menampilkan nilai variabel. Tes instrumentasi aplikasi uji berjalan dari Gradle.
 6. File yang dibuat aplikasi uji muncul di file manager bawaan, bisa dipindah ke folder lain, dan bisa dibuka di aplikasi lain. Mengganti tema dan bahasa di Settings bawaan langsung berlaku di aplikasi yang terbuka.
 7. APK uji yang memakai package name Settings atau DocumentsUI ditolak saat dipasang.
+8. Aplikasi uji dengan Firebase SDK resmi mendapat token, lalu menerima pesan `notification` dan `data` yang dikirim dari proyek Firebase uji, saat aplikasinya terbuka dan saat tertutup. Klik toast membuka activity yang benar.
+9. APK uji dengan package name `com.google.android.gms` ditolak. Aplikasi lain tidak bisa menerima pesan milik aplikasi uji.
+10. Klien F-Droid memasang dan memperbarui satu aplikasi lewat `PackageInstaller`. Pemasangan tanpa konfirmasi pengguna ditolak.
 
 ### Fase 5: JIT dan library x86\_64
 
@@ -354,12 +375,15 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 - [ ] **P6-05** WebView lewat WebView2, dengan profil terpisah per aplikasi.
 - [ ] **P6-06** Kamera, mikrofon, dan lokasi lewat broker.
 - [ ] **P6-07** Installer bertanda tangan dan update yang diverifikasi.
+- [ ] **P6-08** Spike GMS asli dan Play Store dari NikGapps Core: boot, login, dan memasang satu aplikasi. Hasilnya ADR lanjut atau batal.
+- [ ] **P6-09** Setup Google Play dari dalam OrataPlay, kalau spike berhasil: unduh, periksa, pasang, perbarui, dan kembali ke microG.
 
 **Acceptance criteria:**
 
 1. Dari 100 aplikasi F-Droid yang dipilih acak, hasilnya dipublikasikan per aplikasi dengan kategori berfungsi, terbatas, atau gagal.
 2. Satu aplikasi Flutter, satu React Native, dan satu game 2D arm64 bisa dipakai.
 3. Semua requirement FR, SEC, dan PERF punya status lolos atau alasan tertulis.
+4. Kalau P6-08 lanjut: dari instalasi baru, pengguna memasang Google Play lewat satu tombol, login, lalu memasang satu aplikasi gratis yang muncul di Start Menu. Paket dengan hash atau tanda tangan salah ditolak, dan microG tetap berfungsi.
 
 ## 6. Risiko dan keputusan terbuka
 
@@ -370,6 +394,9 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 | JIT atau GPU tidak berjalan di AppContainer | Sandbox atau performa harus dikorbankan | Uji sejak P1-06, dan tanya sebelum melonggarkan sandbox |
 | Aplikasi tidak siap di-resize | Tampilan rusak | Mode ukuran tetap (FR-12) |
 | Settings bawaan bergantung pada terlalu banyak service | P4-13 macet | Sembunyikan menu tanpa dukungan, dan kerjakan halaman minimum FR-22 lebih dulu |
+| Google mengubah atau memblokir protokol FCM yang dipakai microG | Push berhenti berfungsi | Ikuti rilis microG, dan pisahkan kegagalan push supaya aplikasi tetap berjalan |
+| GMS asli tidak berjalan di VM ini, atau Google menolak login | Play Store tidak tersedia | Spike P6-08 sebelum membuat setup. microG dan FR-25 tetap menjadi jalur utama |
+| Google atau pemilik hosting mempersoalkan unduhan GApps | Setup Google Play harus dicabut | Fiturnya opsional dan terpisah, tidak ada file Google di rilis kita, dan ditinjau ahli hukum sebelum rilis publik |
 | API GPUI berubah | UI perlu ditulis ulang | Kunci versi dan isolasi di `orata-ui` |
 
 ### Belum diputuskan

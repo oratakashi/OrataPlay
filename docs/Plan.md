@@ -67,9 +67,9 @@ DEX VM   ---->  Broker +  ---->  Framework +  ---->  Install +  ---->  Multi-app
 | 1 | 6 | Dua proses terisolasi bertukar pesan, program penyerang gagal | Sedang |
 | 2 | 9 | APK uji menampilkan teks dan tombol di window Win32 | **Sangat tinggi** |
 | 3 | 11 | Klik dua kali `.apk`, lalu aplikasinya dibuka dari Start Menu | Tinggi |
-| 4 | 13 | Tiga aplikasi bersamaan, toast, alarm, debug dari Android Studio, file manager dan Settings bawaan | Tinggi |
+| 4 | 16 | Tiga aplikasi bersamaan, toast, alarm, push FCM, debug dari Android Studio, file manager dan Settings bawaan | Tinggi |
 | 5 | 7 | Aplikasi Compose mulus | **Sangat tinggi** |
-| 6 | 7 | Flutter, React Native, dan game 2D arm64 berjalan | **Sangat tinggi** |
+| 6 | 9 | Flutter, React Native, dan game 2D arm64 berjalan, serta Google Play kalau spike berhasil | **Sangat tinggi** |
 
 Jalur kritisnya: `P0-04 → P0-06 → P2-03 → P2-04 → P2-07/P2-08 → gate Fase 2`. Hal lain di luar jalur ini tidak mempercepat jawaban atas pertanyaan terbesar proyek: apakah framework Android bisa hidup di atas VM ini.
 
@@ -130,6 +130,11 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 | C17 | `MediaProvider` dari LineageOS bergantung pada FUSE Linux dan `libfuse`, yang berlisensi LGPL | Tidak dipakai. MediaStore dibuat sebagai provider sendiri di `java/`, dengan indeks di broker |
 | C18 | DocumentsUI di Android juga menjadi pemilih file, sedangkan P3-05 memakai file picker Windows | File picker Windows tetap menangani pemilihan file, dengan storage bersama sebagai salah satu lokasinya. DocumentsUI hanya menjadi file manager |
 | C19 | Folder Windows bisa berada di drive tanpa ACL, disinkronkan OneDrive, atau dilindungi Controlled folder access | Di drive tanpa ACL, folder itu dipindah ke `%USERPROFILE%\OrataPlay\` (sejalan dengan C15). Penolakan dari Windows menjadi error yang jelas di aplikasi dan log, tanpa mencoba melewatinya. Perilaku OneDrive diuji di P3-11 |
+| C20 | Push saat aplikasi tertutup butuh koneksi yang terus hidup, sedangkan PERF-06 semula menuntut nol proses | PERF-06 diberi pengecualian. Koneksi dipegang `orata-push` yang kecil, bukan microG di VM. Tanpa aplikasi yang mendaftar push, tetap nol proses (K10) |
+| C21 | Sebagian library GMS memeriksa tanda tangan Google, sedangkan microG ditandatangani kunci kita. PRD juga mewajibkan OrataPlay mengaku sebagai OrataPlay | Push tampaknya tidak butuh ini: kelas `Metadata` di Firebase SDK hanya memeriksa izin `c2dm.permission.SEND` milik GMS. Mulai tanpa penyamaran tanda tangan, lalu putuskan dari hasil uji (K9) |
+| C22 | Broker tidak boleh mem-parsing data tak tepercaya, sedangkan pesan FCM datang dari jaringan | `orata-push` di AppContainer yang men-decode protokolnya. Broker hanya menerima pesan bertipe lewat `orata-ipc` |
+| C23 | Paket GApps untuk Android 17 hanya tersedia untuk arm dan arm64, sedangkan image kita x86_64 | Google Play menunggu translator P6-02. Tidak dimajukan ke Fase 5 |
+| C24 | GMS asli meminta izin sistem, padahal bukan bagian dari image (SEC-13) | Izin diberikan dari daftar tetap milik OrataPlay setelah tanda tangan Google cocok, bukan dari daftar di dalam zip. Yang tidak ada di daftar ditolak dan dicatat |
 
 ## 5. Keputusan yang dibutuhkan dari kamu
 
@@ -137,12 +142,17 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 | --- | --- | --- | --- |
 | K1 | Repo GitHub: privat atau publik. CI `windows-latest` membutuhkannya | P0-01 | **Diputuskan 1 Jan 2027: privat dulu**, ditinjau lagi bersama K6 |
 | K2 | Izin mengunduh compiler Kotlin. JDK dan Android SDK sudah ada di D: | P0-03 | **Diputuskan:** diizinkan, versi 2.5.0 terpasang |
-| K3 | Persetujuan atas usulan C1 sampai C19 | Sebelum fase terkait | C1 sampai C3 dipakai sejak P0-01. Sisanya: terima semua, tinjau C10 terpisah |
+| K3 | Persetujuan atas usulan C1 sampai C24 | Sebelum fase terkait | C1 sampai C3 dipakai sejak P0-01. Sisanya: terima semua, tinjau C10 terpisah |
 | K4 | Mesin build LineageOS | Sebelum P2-01, idealnya selama Fase 1 | WSL2 dulu |
 | K5 | Akses jaringan lokal untuk aplikasi | P3-06 | Izin terpisah per aplikasi, default mati |
 | K6 | Lisensi OrataPlay | Sebelum rilis publik | Belum ada usulan, perlu hasil audit lisensi P2-01 |
 | K7 | Pemeriksaan merek nama OrataPlay | Sebelum rilis publik | Periksa sebelum membuat logo |
 | K8 | Storage bersama terpisah, atau terhubung ke folder Windows seperti Documents dan Downloads | P3-11 | **Diputuskan 1 Jan 2027:** di dalam folder Windows, pada subfolder bernama `OrataPlay`. Folder tanpa padanan, seperti `DCIM` dan `Android`, di `%USERPROFILE%\OrataPlay\`. File lain di folder Windows tetap tidak terbaca aplikasi |
+| K9 | Bolehkah microG terlihat bertanda tangan Google bagi aplikasi (signature spoofing) | P4-14, setelah ada hasil uji tanpa itu | Tidak dulu. Kalau ternyata perlu, hanya untuk komponen microG dari image, seperti yang dilakukan LineageOS, dan tidak pernah untuk Play Integrity |
+| K10 | Push latar belakang: menyala otomatis saat login Windows, atau hanya selama OrataPlay berjalan | P4-15 | Ditanyakan sekali saat aplikasi pertama mendaftar push. Kalau disetujui, `orata-push` ikut menyala saat login, tanpa admin |
+| K11 | Proyek Firebase untuk pengujian. Kamu yang membuatnya, karena butuh akun Google | P4-15 | Proyek gratis terpisah, kuncinya tidak masuk repo |
+| K12 | Cara mendapatkan Play Store asli | P6-09 | **Diputuskan 1 Jan 2027:** NikGapps Core, diunduh dan dipasang dari dalam OrataPlay. Tidak disertakan di installer, karena aplikasi Google tidak boleh dibagikan tanpa lisensi |
+| K13 | Tinjauan hukum atas unduhan GApps dari dalam aplikasi | Sebelum rilis publik | Minta pendapat ahli. Kalau tidak aman, mundur ke unduhan lewat browser |
 
 ## 6. Fase 0: DEX VM minimal
 
@@ -481,7 +491,7 @@ Kalau hasilnya evaluasi ulang, opsi yang dibawa ke kamu: mengecilkan target apli
 **Tujuan:** aplikasi Android sulit dibedakan dari aplikasi Windows.
 **Prasyarat:** gate Fase 3 disetujui.
 
-**ADR:** 0019 swapchain lintas proses, 0020 URI permission, 0021 alarm dan Task Scheduler, 0022 JDWP dan interpreter, 0034 aplikasi sistem dan MediaStore.
+**ADR:** 0019 swapchain lintas proses, 0020 URI permission, 0021 alarm dan Task Scheduler, 0022 JDWP dan interpreter, 0034 aplikasi sistem dan MediaStore, 0035 GMS dan push, 0036 `PackageInstaller`.
 
 ### Milestone 4A: Banyak window
 
@@ -557,15 +567,48 @@ Dikerjakan setelah P4-02 dan P4-07, karena butuh content provider, intent antar 
 - [ ] Muncul di Start Menu sebagai “OrataPlay Settings”, supaya tidak tertukar dengan Settings milik Windows.
 - Sebagian halamannya memakai Compose, jadi kelancarannya baru dinilai di Fase 5.
 
+### Milestone 4F: GMS dan push
+
+Dikerjakan setelah P4-03, P4-04, dan P4-12, karena butuh broadcast, toast, dan jalur aplikasi sistem.
+
+**P4-14 Kompatibilitas GMS lewat microG (XL)**
+- [ ] Langkah pertama: audit lisensi semua dependensi modul yang diambil, lalu kunci revisi GmsCore. microG sendiri Apache-2.0. Kalau ada LGPL atau GPL, berhenti dan tanya.
+- [ ] Bangun GmsCore dari source dengan modul dasar, check-in, dan cloud messaging saja. Maps, lokasi, akun, dan Play Integrity tidak ikut.
+- [ ] Terpasang lewat jalur aplikasi sistem P4-12, tanpa entri Start Menu. Package name-nya tidak bisa dipakai APK lain (SEC-14).
+- [ ] Permission `com.google.android.c2dm.permission.SEND` dan `RECEIVE` dideklarasikan dan diberikan seperti di perangkat Android.
+- [ ] Uji `GoogleApiAvailability` dan Firebase SDK tanpa penyamaran tanda tangan. Catat library mana yang menolak, lalu minta keputusan K9.
+- [ ] API yang tidak ada dijawab `API_UNAVAILABLE` atau kode resmi lain dan dicatat namanya (FR-24). Hasil palsu dilarang.
+- **Bukti:** aplikasi uji yang memanggil API tidak didukung tetap berjalan dan menerima kode error yang benar.
+
+**P4-15 Push FCM (L)**
+- [ ] Check-in perangkat dan pendaftaran token lewat microG, tanpa akun Google. Profil perangkat tetap mengaku sebagai OrataPlay. Kalau server menolaknya, berhenti dan tanya.
+- [ ] `orata-push`: TLS ke `mtalk.google.com` port 5228 dengan cadangan 443, login MCS, heartbeat, ack, dan sambung ulang dengan jeda yang membesar. Rujukannya `McsService` dan `mcs.proto` di microG.
+- [ ] Kredensial check-in diserahkan ke `orata-push` lewat broker. Koneksi MCS milik microG dimatikan, supaya tidak ada dua koneksi untuk satu perangkat.
+- [ ] Pesan masuk ke broker, disimpan sampai diterima aplikasi, lalu dikirim sebagai broadcast `com.google.android.c2dm.intent.RECEIVE`. Aplikasi yang tertutup dibangunkan lewat jalur P4-03.
+- [ ] Ack dikirim setelah pesan tersimpan. Pesan ganda dibuang berdasarkan ID-nya.
+- [ ] Uninstall mencabut token. Proses berhenti saat aplikasi terakhir yang memakai push dihapus atau dimatikan.
+- [ ] Pengaturan push di `orata-ui`: per aplikasi, seluruhnya, dan menyala saat login (K10).
+- [ ] Uji sleep, ganti jaringan, port 5228 diblokir, dan broker mati. Catat jeda pengiriman sebenarnya.
+- **Bukti:** server MCS tiruan untuk tes otomatis, dan proyek Firebase uji (K11) untuk gate. Program penyerang mencoba mengambil pesan dan token aplikasi lain (SEC-15).
+
+**P4-16 `PackageInstaller` (M, setelah P4-07)**
+- [ ] Sesi pemasangan, split APK, dan status hasil, memakai jalur pemeriksaan P3-01 dan transaksi P3-02.
+- [ ] Izin `REQUEST_INSTALL_PACKAGES` diberikan per aplikasi lewat dialog P4-07.
+- [ ] Setiap pemasangan dikonfirmasi di `orata-ui`, termasuk pembaruan. Aplikasi pemasang tidak pernah memasang diam-diam.
+- **Bukti:** klien F-Droid memasang dan memperbarui aplikasi. Tes serangan: memasang tanpa izin, dan mengganti isi APK setelah dikonfirmasi.
+
 ### Gate Fase 4
 
 - [ ] **AC 1:** tiga aplikasi aktif satu jam tanpa crash atau kenaikan memori terus-menerus.
 - [ ] **AC 2:** alarm menyala tanpa proses OrataPlay yang berjalan.
 - [ ] **AC 3:** Jepang dan Mandarin bekerja, termasuk posisi kandidat.
-- [ ] **AC 4:** FR-05 sampai FR-12, FR-14, FR-17, FR-18, FR-20 sampai FR-22, serta PERF-01, 02, 03, 05, dan 06 diukur.
+- [ ] **AC 4:** FR-05 sampai FR-12, FR-14, FR-17, FR-18, FR-20 sampai FR-24, serta PERF-01, 02, 03, 05, 06, dan 07 diukur.
 - [ ] **AC 5:** breakpoint Kotlin di Android Studio berhenti dan menampilkan variabel, tes instrumentasi berjalan dari Gradle.
 - [ ] **AC 6:** file dari aplikasi uji bisa dipindah dan dibuka lewat file manager bawaan. Tema dan bahasa dari Settings bawaan langsung berlaku.
 - [ ] **AC 7:** APK dengan package name milik aplikasi bawaan ditolak.
+- [ ] **AC 8:** aplikasi uji Firebase menerima pesan `notification` dan `data` saat terbuka dan tertutup, dan klik toast membuka activity yang benar.
+- [ ] **AC 9:** APK yang menyamar sebagai `com.google.android.gms` ditolak, dan pesan push tidak bocor ke aplikasi lain.
+- [ ] **AC 10:** klien F-Droid memasang dan memperbarui aplikasi, dan pemasangan tanpa konfirmasi ditolak.
 
 ## 11. Fase 5: JIT dan library x86_64
 
@@ -627,7 +670,7 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 **Tujuan:** aplikasi yang hanya punya library arm64 berjalan, termasuk sebagian game.
 **Prasyarat:** gate Fase 5. Loader ELF dan JNI dari P5-05/P5-06 dipakai ulang kalau tersedia.
 
-**ADR:** 0028 translator ARM64, 0029 ANGLE, 0030 media, 0031 WebView, 0032 update dan tanda tangan.
+**ADR:** 0028 translator ARM64, 0029 ANGLE, 0030 media, 0031 WebView, 0032 update dan tanda tangan, 0037 Google Play.
 
 ### Milestone 6A: Translator
 
@@ -662,11 +705,33 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 - [ ] Installer per user bertanda tangan, update yang diverifikasi dan bisa mundur, serta uninstall bersih. Uninstall OrataPlay tidak menghapus subfolder `OrataPlay` di folder Windows, dan menanyakan dulu sebelum menghapus `%USERPROFILE%\OrataPlay\`.
 - [ ] Pemberitahuan lisensi pihak ketiga. Selesaikan K6 dan K7 sebelum rilis.
 
+### Milestone 6D: Google Play
+
+Dikerjakan setelah P6-02 dan P6-05, karena paketnya arm64 dan login Google kemungkinan memakai WebView.
+
+**P6-08 Spike GMS asli dan Play Store (XL)**
+- [ ] Unduh NikGapps Core untuk Android 17 secara manual. Bandingkan dengan varian CoreGo untuk memori.
+- [ ] Inventaris izin sistem, service, dan library native yang dipakai GMS, Google Services Framework, dan Play Store.
+- [ ] Uji berurutan: GMS boot, pendaftaran perangkat, login, buka Play Store, pasang satu aplikasi gratis. Login dilakukan pengguna sendiri, dengan akun uji.
+- [ ] Perangkat tetap mengaku sebagai OrataPlay. Pendaftaran perangkat tidak bersertifikat memakai halaman resmi Google. Kalau Google menolak, berhenti dan laporkan.
+- [ ] Ukur memori dan CPU GMS saat diam.
+- [ ] ADR lanjut atau batal. MindTheGapps dicoba sebagai cadangan kalau NikGapps tidak cocok.
+
+**P6-09 Setup Google Play (L, kalau P6-08 lanjut)**
+- [ ] Layar "Siapkan Google Play" di `orata-ui`, saat pertama dibuka dan di settings. Sebelum mulai, layar menyebut sumber unduhan, ukuran, bahwa isinya milik Google, dan konsekuensi privasinya.
+- [ ] Unduhan langsung dari hosting NikGapps, bukan dari server kita. Bisa dibatalkan dan dilanjutkan, dengan pesan jelas saat offline atau disk penuh.
+- [ ] Versi, URL, dan SHA-256 dikunci di rilis OrataPlay (SEC-16). Versi baru masuk setelah diuji. Kalau filenya hilang dari hosting, pengguna bisa memilih file yang diunduh sendiri, dengan pemeriksaan yang sama.
+- [ ] `orata-installd` mengunduh, membuka zip, dan memeriksa tanda tangan Google di AppContainer. Pemasangan bersifat transaksi: kalau gagal di tengah, microG tetap dipakai.
+- [ ] Ganti mode: microG dan `orata-push` dihentikan, lalu aplikasi diberi tahu untuk mendaftar ulang token push. Menghapus Google Play mengembalikan microG.
+- [ ] Aplikasi dari Play Store memakai jalur P4-16. Muncul di Start Menu seperti aplikasi lain.
+- **Bukti:** tes dengan server tiruan untuk hash salah, tanda tangan salah, unduhan terputus, dan zip berbahaya. Alur lengkap diuji manual.
+
 ### Gate Fase 6
 
 - [ ] **AC 1:** hasil 100 aplikasi F-Droid acak dipublikasikan per aplikasi.
 - [ ] **AC 2:** satu aplikasi Flutter, satu React Native, dan satu game 2D arm64 bisa dipakai.
 - [ ] **AC 3:** semua FR, SEC, dan PERF berstatus lolos atau punya alasan tertulis.
+- [ ] **AC 4:** kalau P6-08 lanjut, Google Play terpasang lewat satu tombol dan satu aplikasi gratis bisa dipasang darinya. Paket yang tidak cocok ditolak tanpa merusak microG.
 
 ## 13. Pelacakan requirement
 
@@ -696,6 +761,10 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 | FR-20 | P4-11 | 4 |
 | FR-21 | P2-01, P4-12 | 4 |
 | FR-22 | P2-01, P4-13 | 4 |
+| FR-23 | P4-15 | 4 |
+| FR-24 | P4-14 | 4 |
+| FR-25 | P4-16 | 4 |
+| FR-26 | P6-08, P6-09 | 6 |
 
 ### Keamanan
 
@@ -714,6 +783,9 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 | SEC-11 | P3-09, P3-10, P4-09, P4-10 | Tes aksi debug ke aplikasi non-debuggable |
 | SEC-12 | P3-11, P4-11 | Program penyerang yang membaca semua folder storage bersama, langsung dan lewat broker |
 | SEC-13 | P4-12, P4-13 | Tes APK dengan package name aplikasi bawaan, dan tes Settings mengubah izin tanpa persetujuan |
+| SEC-14 | P4-14 | Tes APK dengan package name GMS, dan tes API Play Integrity selalu menjawab error |
+| SEC-15 | P4-15 | Program penyerang yang meminta pesan dan token aplikasi lain, pemeriksaan isi log, dan tes tanpa koneksi saat tidak ada pendaftar |
+| SEC-16 | P6-09 | Tes paket dengan hash, tanda tangan, atau isi yang salah, dan pemeriksaan bahwa skrip di zip tidak dijalankan |
 
 ### Performa
 
@@ -725,6 +797,7 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 | PERF-04 | Fase 3, sebagai garis dasar | Gate 5 |
 | PERF-05 | Fase 2 | Gate 4 |
 | PERF-06 | Fase 1 | Gate 4 |
+| PERF-07 | P4-15 | Gate 4 |
 
 Setiap pengukuran mencatat mesin, versi, jumlah ulangan, median, dan persentil 95.
 
@@ -735,7 +808,7 @@ Setiap pengukuran mencatat mesin, versi, jumlah ulangan, median, dan persentil 9
 | Unit | Parser, opcode, skema IPC, pemetaan errno | Setiap commit |
 | Diferensial | JVM lawan interpreter, lalu interpreter lawan JIT | Setiap commit, versi panjang terjadwal |
 | Stres GC | Seluruh program uji dengan GC di setiap alokasi | Terjadwal dan sebelum gate |
-| Fuzzing | DEX, ZIP, binary XML, `resources.arsc`, IPC, protokol adb | Singkat di CI, panjang sebelum gate |
+| Fuzzing | DEX, ZIP, binary XML, `resources.arsc`, IPC, protokol adb, pesan MCS | Singkat di CI, panjang sebelum gate |
 | Serangan | Program penyerang P1-05 yang terus diperluas | Setiap perubahan broker atau sandbox, dan setiap gate |
 | Integrasi Windows | Shell, window, IME, toast, Task Scheduler | Di mesin nyata, karena runner CI terbatas |
 | Kompatibilitas | Aplikasi F-Droid dan `tests/apps/` | Mulai Fase 3, setiap gate |
@@ -755,6 +828,8 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 | TLS register FS tidak stabil di Windows | Spike P5-05 gagal | Majukan translator ARM64 |
 | Lisensi dependensi bermasalah | `cargo deny` menolak dependensi GPUI atau lainnya | Ganti dependensi, atau tanya |
 | Settings bawaan butuh terlalu banyak service | Inventaris awal P4-13 jauh melebihi halaman FR-22 | Sembunyikan menu lain, dan kerjakan halaman minimum saja |
+| Google mengubah atau memblokir protokol FCM tidak resmi | Check-in atau login MCS mulai ditolak | Ikuti perbaikan microG. Aplikasi tetap berjalan tanpa push |
+| GMS asli tidak berjalan atau login ditolak Google | Spike P6-08 gagal di boot atau login | Batalkan P6-09. microG dan `PackageInstaller` tetap tersedia |
 | Lingkup melebar | Task tanpa FR, SEC, atau AC | Tolak, atau ubah PRD lebih dulu |
 
 ## Langkah berikutnya
