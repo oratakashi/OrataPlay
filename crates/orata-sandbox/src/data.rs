@@ -50,6 +50,10 @@ impl DataRoot {
         Ok(data)
     }
 
+    pub fn path(&self) -> &Path {
+        &self.root
+    }
+
     pub fn image(&self) -> PathBuf {
         self.root.join("image")
     }
@@ -106,20 +110,31 @@ pub fn check_package_name(package: &str) -> io::Result<()> {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_')
     };
-    let first = package
-        .split('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let device = matches!(first.as_str(), "con" | "prn" | "aux" | "nul")
-        || (first.len() == 4
-            && (first.starts_with("com") || first.starts_with("lpt"))
-            && first.ends_with(|c: char| c.is_ascii_digit()));
-    if package.len() <= 255 && package.contains('.') && package.split('.').all(segment) && !device {
+    if package.len() <= 255
+        && package.contains('.')
+        && package.split('.').all(segment)
+        && !is_device_name(package)
+    {
         Ok(())
     } else {
         Err(invalid("package name tidak sah"))
     }
+}
+
+/// Nama yang oleh Win32 dibaca sebagai perangkat, dengan atau tanpa ekstensi.
+pub fn is_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default();
+    let stem = stem.trim_end_matches(' ').to_ascii_lowercase();
+    let port = stem
+        .strip_prefix("com")
+        .or_else(|| stem.strip_prefix("lpt"));
+    matches!(
+        stem.as_str(),
+        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
+    ) || port.is_some_and(|number| {
+        let mut chars = number.chars();
+        matches!(chars.next(), Some('0'..='9' | '¹' | '²' | '³')) && chars.next().is_none()
+    })
 }
 
 /// Di filesystem tanpa ACL, seperti exFAT, semua aplikasi bisa membaca semuanya.

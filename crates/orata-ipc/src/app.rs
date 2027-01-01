@@ -8,6 +8,19 @@ use serde::{Deserialize, Serialize};
 pub enum AppRequest {
     /// Meneruskan `data` ke aplikasi lain. Dibalas `()`.
     Send { to: String, data: Vec<u8> },
+    /// Membuka file dengan path Android virtual. Dibalas `u64`: nilai handle yang
+    /// sudah diduplikasi ke proses peminta.
+    Open { path: String, mode: OpenMode },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OpenMode {
+    /// File harus sudah ada.
+    Read,
+    /// Dibuat kalau belum ada, dikosongkan kalau sudah.
+    Write,
+    /// Dibuat kalau belum ada, isinya dipertahankan.
+    ReadWrite,
 }
 
 /// Isi `Event` dari broker.

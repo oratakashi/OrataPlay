@@ -8,6 +8,9 @@ publish.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = [
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Security_Cryptography",
     "Win32_Security_Isolation",
@@ -21,7 +24,11 @@ windows-sys = { version = "=0.61.2", features = [
 ] }
 
 [dev-dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_Threading"] }
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Ioctl",
+    "Win32_System_Threading",
+] }
 orata-ipc = { path = "../orata-ipc" }
 
 # Program tes menjalankan dirinya sendiri di dalam AppContainer, jadi butuh `main` sendiri.

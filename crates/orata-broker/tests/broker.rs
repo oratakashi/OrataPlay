@@ -12,7 +12,7 @@ fn main() {
 #[cfg(windows)]
 mod windows {
     use std::fs::{self, OpenOptions};
-    use std::io::{self, PipeReader, PipeWriter, Write};
+    use std::io::{self, PipeReader, PipeWriter, Read, Write};
     use std::os::windows::fs::OpenOptionsExt;
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Output, Stdio};
@@ -20,8 +20,8 @@ mod windows {
     use std::time::{Duration, Instant};
 
     use orata_broker::{Config, run};
-    use orata_ipc::{AppRequest, BrokerEvent, Message, Peer, decode};
-    use orata_sandbox::{DataRoot, PipeServer, Profile, connect_pipe, from_arg};
+    use orata_ipc::{AppRequest, BrokerEvent, Message, OpenMode, Peer, decode};
+    use orata_sandbox::{DataRoot, PipeServer, Profile, connect_pipe, from_arg, from_value};
 
     const WAIT: Duration = Duration::from_secs(20);
     const IDLE: Duration = Duration::from_secs(3);
@@ -198,6 +198,8 @@ mod windows {
         run("second_instance_forwards_to_first", &forwarding);
         run("concurrent_starts_elect_one", &election);
         run("apps_exchange_messages", &messages);
+        // Sebelum `crashes`, yang membuat A ditolak start selama semenit.
+        run("apps_open_only_their_own_files", &files);
         run("crash_is_detected_and_limited", &crashes);
         run("app_cannot_open_broker_pipe", &pipe_closed_to_apps);
         run("killing_broker_kills_apps", &broker_death);
@@ -251,6 +253,46 @@ mod windows {
         );
         // Start kedua tidak membuat proses baru.
         assert_eq!(fixture.logged("app_start", A), 1);
+    }
+
+    fn files(fixture: &Fixture) {
+        let _primary = fixture.primary();
+        fixture.start(A);
+        let data = fixture.folder(A, "data");
+        let open = |mode: &str, path: &str| {
+            let _ = fs::remove_file(data.join("opened-file"));
+            fixture.tell(A, &format!("file:{mode}:{path}"));
+            fixture.report(A, "opened-file")
+        };
+        let own = format!("/data/data/{A}/x.txt");
+        // Handle hanya boleh melakukan yang diminta.
+        assert_eq!(open("w", &own), "read=PermissionDenied write=ok\n");
+        assert_eq!(fs::read_to_string(data.join("x.txt")).unwrap(), "+isi");
+        assert_eq!(open("r", &own), "read=+isi write=PermissionDenied\n");
+        assert_eq!(open("rw", &own), "read=+isi write=ok\n");
+        assert_eq!(fs::read_to_string(data.join("x.txt")).unwrap(), "+isi+isi");
+
+        fs::write(fixture.folder(B, "data").join("secret"), "milik B").unwrap();
+        fs::write(fixture.data.state().join("secret"), "state").unwrap();
+        let status = Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&data.join("escape"), &fixture.data.state()])
+            .stdout(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "mklink gagal");
+        for path in [
+            format!("/data/data/{B}/secret"),
+            format!("/data/data/{A}/../../{B}/data/secret"),
+            format!("/data/data/{A}/escape/secret"),
+        ] {
+            let outcome = open("r", &path);
+            assert!(outcome.starts_with("permintaan ditolak: "), "{outcome}");
+            // Path host tidak ikut terkirim.
+            assert!(!outcome.contains("orata-broker-"), "{outcome}");
+        }
+        fixture.ok(&["stop", A]);
+        wait_for("A berhenti", || (!fixture.alive(A)).then_some(()));
     }
 
     fn crashes(fixture: &Fixture) {
@@ -396,6 +438,24 @@ mod windows {
                     };
                     note(&data, "sent", &outcome);
                 });
+            } else if let Some(rest) = text.strip_prefix("file:") {
+                let (mode, path) = rest.split_once(':').unwrap();
+                let request = AppRequest::Open {
+                    path: path.to_owned(),
+                    mode: match mode {
+                        "r" => OpenMode::Read,
+                        "w" => OpenMode::Write,
+                        _ => OpenMode::ReadWrite,
+                    },
+                };
+                let (peer, data) = (peer.clone(), data.clone());
+                thread::spawn(move || {
+                    let outcome = match peer.request::<_, u64>(&request, WAIT) {
+                        Ok(handle) => use_file(handle),
+                        Err(error) => error.to_string(),
+                    };
+                    note(&data, "opened-file", &outcome);
+                });
             } else if let Some(path) = text.strip_prefix("open:") {
                 let outcome = match OpenOptions::new().read(true).write(true).open(path) {
                     Ok(_) => "ok".to_owned(),
@@ -408,6 +468,22 @@ mod windows {
                 break;
             }
         }
+    }
+
+    /// Mencoba membaca lalu menulis lewat handle dari broker.
+    fn use_file(handle: u64) -> String {
+        // SAFETY: nilai dari balasan broker, diduplikasi ke proses ini untuk kita.
+        let mut file = fs::File::from(unsafe { from_value(handle) }.unwrap());
+        let mut text = String::new();
+        let read = match file.read_to_string(&mut text) {
+            Ok(_) => text,
+            Err(error) => format!("{:?}", error.kind()),
+        };
+        let write = match file.write_all(b"+isi") {
+            Ok(()) => "ok".to_owned(),
+            Err(error) => format!("{:?}", error.kind()),
+        };
+        format!("read={read} write={write}")
     }
 
     fn note(data: &Path, name: &str, line: &str) {

@@ -30,7 +30,7 @@ flowchart TD
 | [[Crate orata-vm]] | Class linker, heap, GC, interpreter, thread, `VarHandle`, dan CLI `run` serta `disasm` | Core library masih `java/bootstrap` |
 | [[Crate orata-ipc]] | Framing, handshake, permintaan, event, batas, dan pembatalan | Transportnya dua pipe anonim. Skema baru untuk pesan antar aplikasi |
 | [[Crate orata-sandbox]] | AppContainer, ACL folder, job object, dan pewarisan handle | Dipakai broker |
-| [[Crate orata-broker]] | Instance tunggal, siklus hidup proses, pesan antar aplikasi, dan log | Binary-nya belum punya perintah, dan `orata-runtime` belum ada |
+| [[Crate orata-broker]] | Instance tunggal, siklus hidup proses, pesan antar aplikasi, akses file, dan log | Binary-nya belum punya perintah, dan `orata-runtime` belum ada |
 
 Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 

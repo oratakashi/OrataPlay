@@ -21,3 +21,4 @@ Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulan
 | [[0008-protokol-ipc\|0008 Protokol IPC]] | Header tetap, isi `postcard`, kirim tanpa memblokir, batas per sambungan | Diterima |
 | [[0009-sandbox\|0009 Sandbox]] | AppContainer tanpa kapabilitas, ACL dipasang saat folder dibuat, dua pipe anonim | Diterima |
 | [[0010-broker\|0010 Broker]] | Named pipe untuk instance tunggal, satu thread pemilik state, tanpa start ulang otomatis | Diterima |
+| [[0011-akses-file\|0011 Akses file]] | `NtCreateFile` tanpa reparse point relatif terhadap akar data, handle dengan hak minimum | Diterima |
