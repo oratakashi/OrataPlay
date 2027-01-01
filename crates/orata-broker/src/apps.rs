@@ -56,6 +56,8 @@ struct App {
     generation: u64,
     child: Arc<Child>,
     state: State,
+    /// Jenis pesan tak dikenal yang sudah dicatat.
+    reported: Vec<&'static str>,
 }
 
 /// Semua proses aplikasi yang sedang ada.
@@ -113,6 +115,7 @@ impl Apps {
                 generation: self.generation,
                 child,
                 state: State::Starting,
+                reported: Vec::new(),
             },
         );
         Ok(())
@@ -216,9 +219,7 @@ impl Apps {
                 }
             }
             AppEvent::Message(Message::Request(request)) => self.request(package, request),
-            AppEvent::Message(Message::Event(_)) => {
-                self.log.write("app_event_unknown", &[("package", package)]);
-            }
+            AppEvent::Message(Message::Event(_)) => self.report(package, "app_event_unknown"),
             AppEvent::Message(Message::Closed(reason)) => {
                 self.log.write(
                     "app_disconnect",
@@ -241,6 +242,17 @@ impl Apps {
         }
     }
 
+    /// Dicatat sekali per proses, supaya aplikasi yang membanjiri tidak bisa
+    /// membuang riwayat log lewat rotasi.
+    fn report(&mut self, package: &str, event: &'static str) {
+        if let Some(app) = self.table.get_mut(package)
+            && !app.reported.contains(&event)
+        {
+            app.reported.push(event);
+            self.log.write(event, &[("package", package)]);
+        }
+    }
+
     fn request(&mut self, from: &str, request: Request) {
         let result = match request.body::<AppRequest>() {
             Ok(AppRequest::Send { to, data }) => match self.send(from, &to, data) {
@@ -252,7 +264,7 @@ impl Apps {
                 Err(reason) => request.reject(&reason),
             },
             Err(_) => {
-                self.log.write("app_request_unknown", &[("package", from)]);
+                self.report(from, "app_request_unknown");
                 request.reject("permintaan tidak dikenal")
             }
         };
