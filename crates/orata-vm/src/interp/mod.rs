@@ -105,6 +105,11 @@ enum Native {
     Lang(lang::Lang),
 }
 
+/// Nama lengkap native method yang sudah dimiliki VM.
+pub fn builtin_natives() -> Vec<String> {
+    natives().names().map(str::to_owned).collect()
+}
+
 fn natives() -> NativeRegistry<Native> {
     let mut registry = NativeRegistry::default();
     for (class, name, native) in [

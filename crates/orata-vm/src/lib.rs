@@ -25,7 +25,7 @@ mod vtable;
 pub use class::{Class, ClassId, Field, FieldRef, LoaderId, Method, MethodRef, Slot, Target};
 pub use error::{ErrorKind, LinkError, Result};
 pub use init::{InitHost, InitState, InitStates, ThreadId, initialize};
-pub use interp::RunError;
+pub use interp::{RunError, builtin_natives};
 pub use linker::Linker;
 pub use native::NativeRegistry;
 pub use resolve::InvokeKind;
