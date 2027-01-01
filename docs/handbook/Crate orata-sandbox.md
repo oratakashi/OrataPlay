@@ -25,6 +25,7 @@ Untuk IPC, buat dua `std::io::pipe`, berikan satu ujung masing-masing ke `spawn`
 - Exe dan semua yang dibacanya harus ada di folder yang memberi akses ke SID aplikasi, biasanya `code`.
 - Memakai handle yang tidak sah mematikan proses anak, karena mitigasi handle ketat.
 - Anak tidak punya console, jadi `println!` di sana hilang.
+- Kode JIT bisa dibuat di dalam AppContainer dengan mapping ganda. Caranya ada di [[0012-halaman-jit|ADR 0012]], dan belum ada API-nya di crate ini.
 - Tesnya (`tests/sandbox.rs`) berjalan tanpa hak admin, memakai `%TEMP%`, dan membuat profil `dev.orata.sandboxtest.*` yang dihapus setelahnya. Satu program itu berperan sebagai broker dan sebagai aplikasi.
 
 Rincian ACL dan mitigasi ada di [[0009-sandbox|ADR 0009]].

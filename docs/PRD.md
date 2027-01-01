@@ -255,7 +255,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 - [x] **P1-03** `orata-broker`: satu instance per user, siklus hidup proses anak, dan deteksi crash.
 - [x] **P1-04** Akses file lewat broker dengan duplikasi handle.
 - [x] **P1-05** Program uji penyerang yang mencoba keluar dari sandbox.
-- [ ] **P1-06** Spike: buat halaman kode JIT dengan mapping ganda di dalam AppContainer, lalu tulis hasilnya sebagai ADR.
+- [x] **P1-06** Spike: buat halaman kode JIT dengan mapping ganda di dalam AppContainer, lalu tulis hasilnya sebagai ADR.
 
 **Acceptance criteria:**
 

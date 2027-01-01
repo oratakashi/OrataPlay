@@ -11,6 +11,7 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-01 | [[P1-06 Spike halaman JIT]] | Selesai |
 | 2027-01-01 | [[P1-05 Program penyerang]] | Selesai |
 | 2027-01-01 | [[P1-04 Akses file]] | Selesai |
 | 2027-01-01 | [[P1-03 orata-broker]] | Selesai |

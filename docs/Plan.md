@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-05 selesai, berikutnya P1-06.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-06 selesai, berikutnya Gate Fase 1.
 
 ## Daftar isi
 
@@ -296,19 +296,19 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - [x] Coba buka proses broker, buat proses anak, buka named pipe aplikasi lain, dan tulis ke registry autostart.
 - [x] Kirim IPC rusak: panjang palsu, banjir pesan, pesan sebelum handshake.
 - [x] Setiap serangan punya kontrol positif di luar sandbox, supaya kegagalan membuktikan sandbox bekerja dan bukan tesnya yang salah.
-- [x] Jadi suite permanen di CI: `crates/orata-broker/tests/attacker.rs` ikut `cargo test --workspace`. Belum pernah dijalankan di runner.
+- [x] Jadi suite permanen di CI: `crates/orata-broker/tests/attacker.rs` ikut `cargo test --workspace`.
 
 **P1-06 Spike halaman JIT (S)**
-- [ ] Mapping ganda: satu view baca-tulis, satu view baca-eksekusi, di dalam AppContainer.
-- [ ] Jalankan kode kecil lewat view eksekusi, lalu periksa proteksi kedua alamat.
-- [ ] Kalau butuh kapabilitas baru: berhenti dan tanya.
+- [x] Mapping ganda: satu view baca-tulis, satu view baca-eksekusi, di dalam AppContainer. Lihat [[0012-halaman-jit|ADR 0012]].
+- [x] Jalankan kode kecil lewat view eksekusi, lalu periksa proteksi kedua alamat.
+- [x] Kalau butuh kapabilitas baru: berhenti dan tanya. Ternyata tidak butuh.
 
 ### Gate Fase 1
 
 - [ ] **AC 1:** semua serangan gagal, semua kontrol positif berhasil.
 - [ ] **AC 2:** dua proses aplikasi bertukar pesan lewat broker.
 - [ ] **AC 3:** mematikan broker mengakhiri semua anak, dan crash aplikasi tidak menjatuhkan broker.
-- [ ] Laporan: hasil ADR 0009 dan pengukuran awal PERF-01.
+- [ ] Laporan: hasil [[0012-halaman-jit|ADR 0012]] dan pengukuran awal PERF-01.
 
 ## 8. Fase 2: Framework dan Activity pertama
 
@@ -614,7 +614,7 @@ Dikerjakan setelah P4-03, P4-04, dan P4-12, karena butuh broadcast, toast, dan j
 ## 11. Fase 5: JIT dan library x86_64
 
 **Tujuan:** aplikasi Jetpack Compose berjalan mulus.
-**Prasyarat:** gate Fase 4, ADR 0009 menyatakan halaman JIT bisa dibuat di AppContainer.
+**Prasyarat:** gate Fase 4. [[0012-halaman-jit|ADR 0012]] sudah menyatakan halaman JIT bisa dibuat di AppContainer.
 
 **ADR:** 0023 strategi JIT dan deoptimisasi, 0024 cache kode, 0025 library x86_64, 0026 render GPU, 0027 tinjauan lock VM tunggal.
 
@@ -835,5 +835,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P1-06.
+1. Jalankan Gate Fase 1, lalu tunggu persetujuan.
 2. Siapkan mesin build LineageOS selama Fase 1.
