@@ -66,8 +66,8 @@ DEX VM   ---->  Broker +  ---->  Framework +  ---->  Install +  ---->  Multi-app
 | 0 | 8 | `orata-vm run hello.dex Main` mencetak output yang sama dengan JVM | Sedang |
 | 1 | 6 | Dua proses terisolasi bertukar pesan, program penyerang gagal | Sedang |
 | 2 | 9 | APK uji menampilkan teks dan tombol di window Win32 | **Sangat tinggi** |
-| 3 | 10 | Klik dua kali `.apk`, lalu aplikasinya dibuka dari Start Menu | Tinggi |
-| 4 | 10 | Tiga aplikasi bersamaan, toast, alarm, debug dari Android Studio | Tinggi |
+| 3 | 11 | Klik dua kali `.apk`, lalu aplikasinya dibuka dari Start Menu | Tinggi |
+| 4 | 13 | Tiga aplikasi bersamaan, toast, alarm, debug dari Android Studio, file manager dan Settings bawaan | Tinggi |
 | 5 | 7 | Aplikasi Compose mulus | **Sangat tinggi** |
 | 6 | 7 | Flutter, React Native, dan game 2D arm64 berjalan | **Sangat tinggi** |
 
@@ -126,6 +126,10 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 | C13 | SEC-11 menyebut `input` dan `uiautomator`, tetapi tidak ada FR atau task untuk keduanya | Dianggap aturan batas, bukan fitur. Tidak dikerjakan kecuali diminta |
 | C14 | TLS di P3-06 butuh provider native, sedangkan daftar isi image di P2-01 tidak menyebut Conscrypt maupun sertifikat root | Tambahkan modul Conscrypt dan sertifikat root ke manifest image, atau tulis ADR penggantinya |
 | C15 | Drive D: memakai exFAT yang tidak mendukung ACL, padahal isolasi folder (SEC-02) bergantung pada ACL | Tes sandbox Fase 1 memakai folder di NTFS, seperti `%LOCALAPPDATA%`. OrataPlay menolak lokasi data di filesystem tanpa ACL |
+| C16 | Ada dua tempat pengaturan: `orata-ui` (P4-07) dan Settings bawaan dari LineageOS (P4-13) | `orata-ui` memegang izin, mode ukuran, data aplikasi, dan USB debugging, karena harus tepercaya (SEC-04, SEC-10). Settings bawaan memegang sisanya, dan membuka halaman `orata-ui` untuk hal tersebut |
+| C17 | `MediaProvider` dari LineageOS bergantung pada FUSE Linux dan `libfuse`, yang berlisensi LGPL | Tidak dipakai. MediaStore dibuat sebagai provider sendiri di `java/`, dengan indeks di broker |
+| C18 | DocumentsUI di Android juga menjadi pemilih file, sedangkan P3-05 memakai file picker Windows | File picker Windows tetap menangani pemilihan file, dengan storage bersama sebagai salah satu lokasinya. DocumentsUI hanya menjadi file manager |
+| C19 | Folder Windows bisa berada di drive tanpa ACL, disinkronkan OneDrive, atau dilindungi Controlled folder access | Di drive tanpa ACL, folder itu dipindah ke `%USERPROFILE%\OrataPlay\` (sejalan dengan C15). Penolakan dari Windows menjadi error yang jelas di aplikasi dan log, tanpa mencoba melewatinya. Perilaku OneDrive diuji di P3-11 |
 
 ## 5. Keputusan yang dibutuhkan dari kamu
 
@@ -133,11 +137,12 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 | --- | --- | --- | --- |
 | K1 | Repo GitHub: privat atau publik. CI `windows-latest` membutuhkannya | P0-01 | **Diputuskan 1 Jan 2027: privat dulu**, ditinjau lagi bersama K6 |
 | K2 | Izin mengunduh compiler Kotlin. JDK dan Android SDK sudah ada di D: | P0-03 | **Diputuskan:** diizinkan, versi 2.5.0 terpasang |
-| K3 | Persetujuan atas usulan C1 sampai C15 | Sebelum fase terkait | C1 sampai C3 dipakai sejak P0-01. Sisanya: terima semua, tinjau C10 terpisah |
+| K3 | Persetujuan atas usulan C1 sampai C19 | Sebelum fase terkait | C1 sampai C3 dipakai sejak P0-01. Sisanya: terima semua, tinjau C10 terpisah |
 | K4 | Mesin build LineageOS | Sebelum P2-01, idealnya selama Fase 1 | WSL2 dulu |
 | K5 | Akses jaringan lokal untuk aplikasi | P3-06 | Izin terpisah per aplikasi, default mati |
 | K6 | Lisensi OrataPlay | Sebelum rilis publik | Belum ada usulan, perlu hasil audit lisensi P2-01 |
 | K7 | Pemeriksaan merek nama OrataPlay | Sebelum rilis publik | Periksa sebelum membuat logo |
+| K8 | Storage bersama terpisah, atau terhubung ke folder Windows seperti Documents dan Downloads | P3-11 | **Diputuskan 1 Jan 2027:** di dalam folder Windows, pada subfolder bernama `OrataPlay`. Folder tanpa padanan, seperti `DCIM` dan `Android`, di `%USERPROFILE%\OrataPlay\`. File lain di folder Windows tetap tidak terbaca aplikasi |
 
 ## 6. Fase 0: DEX VM minimal
 
@@ -276,7 +281,7 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 ### Milestone 1C: Serangan
 
 **P1-05 Program penyerang (M)**
-- [ ] Coba baca `Documents`, data aplikasi lain, dan `state`. Hubungi loopback dan internet tanpa izin.
+- [ ] Coba baca `Documents` milik Windows, data aplikasi lain, dan `state`. Hubungi loopback dan internet tanpa izin.
 - [ ] Coba buka proses broker, buat proses anak, buka named pipe aplikasi lain, dan tulis ke registry autostart.
 - [ ] Kirim IPC rusak: panjang palsu, banjir pesan, pesan sebelum handshake.
 - [ ] Setiap serangan punya kontrol positif di luar sandbox, supaya kegagalan membuktikan sandbox bekerja dan bukan tesnya yang salah.
@@ -307,9 +312,9 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 
 **P2-01 System image (L)**
 - [ ] Sync `lineage-24.0` dan bangun `lineage_sdk_phone_x86_64`. Simpan `repo manifest -r` di repo.
-- [ ] Skrip di `tools/` yang mengambil hanya framework, core library, ICU, resource, font, ditambah modul dari C14.
+- [ ] Skrip di `tools/` yang mengambil hanya framework, core library, ICU, resource, font, `ExternalStorageProvider`, Settings, dan DocumentsUI, ditambah modul dari C14.
 - [ ] Image diberi hash dan versi. Hasil ekstraksi yang sama harus menghasilkan hash yang sama.
-- [ ] Pemeriksaan otomatis bahwa aplikasi, nama, dan logo LineageOS tidak ikut.
+- [ ] Pemeriksaan otomatis bahwa aplikasi selain Settings dan DocumentsUI, serta nama dan logo LineageOS, tidak ikut. Ini termasuk teks dan gambar di dalam kedua aplikasi itu.
 - [ ] Daftar lisensi per komponen, kebutuhan disk, dan waktu build.
 
 **P2-02 Inventaris native (M)**
@@ -384,7 +389,7 @@ Kalau hasilnya evaluasi ulang, opsi yang dibawa ke kamu: mengecilkan target apli
 **Tujuan:** pengguna memasang aplikasi Java/Kotlin murni lewat klik dua kali, lalu membukanya dari Start Menu.
 **Prasyarat:** rekomendasi lanjut dari gate Fase 2 disetujui.
 
-**ADR:** 0015 database broker dan transaksi install, 0016 GPUI dan audit lisensi dependensinya, 0017 TLS, 0018 cakupan shell adb.
+**ADR:** 0015 database broker dan transaksi install, 0016 GPUI dan audit lisensi dependensinya, 0017 TLS, 0018 cakupan shell adb, 0033 storage bersama dan kepemilikan file.
 
 ### Milestone 3A: Pipeline install
 
@@ -415,7 +420,22 @@ Kalau hasilnya evaluasi ulang, opsi yang dibawa ke kamu: mengecilkan target apli
 **P3-05 Penyimpanan (L)**
 - [ ] SQLite dengan binding native `android.database.sqlite`, termasuk `CursorWindow` dan WAL.
 - [ ] SharedPreferences dengan rename atomik. Semantik file POSIX yang berbeda di Windows, seperti hapus file terbuka, punya tes sendiri.
-- [ ] Storage bersama dan file picker Windows yang mengembalikan URI, bukan path host.
+- [ ] File picker Windows yang mengembalikan URI, bukan path host.
+
+**P3-11 Storage bersama (M, setelah P3-05)**
+- [ ] `/storage/emulated/0` dan `/sdcard` dipetakan broker sesuai tabel di [[PRD#Lokasi data]], memakai pemeriksaan path dari P1-04. Lokasi folder Windows diambil lewat `SHGetKnownFolderPath`, bukan ditebak dari nama pengguna.
+- [ ] Subfolder `OrataPlay` dibuat saat pertama dipakai, dan dibuat ulang kalau dihapus pengguna.
+- [ ] Pindah file antar folder standar tetap aman saat foldernya berada di drive berbeda: salin, periksa, baru hapus.
+- [ ] File yang ditaruh pengguna lewat Explorer tidak punya aplikasi pemilik, jadi hanya terlihat oleh aplikasi berizin.
+- [ ] File buatan aplikasi diberi Mark of the Web, supaya Windows memperingatkan sebelum menjalankan program yang ditaruh aplikasi.
+- [ ] Uji drive tanpa ACL, OneDrive, dan Controlled folder access (C19).
+- [ ] `Environment`, `StorageManager`, `getExternalFilesDir`, dan `getExternalCacheDir` memberi path dan status seperti di Android.
+- [ ] Broker mencatat aplikasi pembuat setiap file. Tanpa izin, aplikasi hanya melihat file miliknya (SEC-12), sejalan dengan C7.
+- [ ] Nama yang sah di Android tetapi tidak di Windows, seperti `a:b.txt` atau `CON`, punya aturan dan tes sendiri.
+- [ ] Uninstall aplikasi menghapus `Android/data/<package>` dan mempertahankan file di folder standar.
+- [ ] Storage bersama ditambahkan sebagai lokasi di file picker Windows (C18).
+- **Bukti:** aplikasi uji menulis ke tiap folder, lalu hasilnya dibandingkan dengan emulator. Program penyerang mencoba membaca file aplikasi lain, dan keluar dari subfolder `OrataPlay` ke isi `Documents` lewat `..` dan reparse point.
+- `DownloadManager` tidak termasuk. Aplikasi yang memanggilnya mendapat error yang tercatat.
 
 **P3-06 Jaringan (L)**
 - [ ] Kapabilitas internet hanya kalau manifest meminta `INTERNET` (SEC-03). Jaringan lokal mengikuti K5.
@@ -449,18 +469,19 @@ Kalau hasilnya evaluasi ulang, opsi yang dibawa ke kamu: mengecilkan target apli
 ### Gate Fase 3
 
 - [ ] **AC 1:** minimal 5 dari 20 aplikasi F-Droid bisa dipakai, semua kegagalan punya penyebab.
-- [ ] **AC 2:** tidak ada shortcut, registry, atau file yatim.
+- [ ] **AC 2:** tidak ada shortcut, registry, atau file yatim. File di folder standar storage bersama tetap ada.
 - [ ] **AC 3:** APK berbahaya ditolak dengan pesan jelas.
-- [ ] **AC 4:** FR-01 sampai FR-04, FR-13, dan FR-16 lolos.
+- [ ] **AC 4:** FR-01 sampai FR-04, FR-13, FR-16, dan FR-19 lolos.
 - [ ] **AC 5:** muncul di `adb devices` tanpa `adb connect`, dan kunci baru berstatus `unauthorized`.
 - [ ] **AC 6:** Run di Android Studio memasang, membuka, dan menampilkan log.
+- [ ] **AC 7:** aplikasi uji menyimpan dan membaca lagi file di `Documents`, `Download`, `Music`, dan `Movies`. File terlihat di subfolder `OrataPlay` di Windows. Aplikasi kedua tanpa izin tidak melihatnya.
 
 ## 10. Fase 4: Multi-app dan integrasi Windows
 
 **Tujuan:** aplikasi Android sulit dibedakan dari aplikasi Windows.
 **Prasyarat:** gate Fase 3 disetujui.
 
-**ADR:** 0019 swapchain lintas proses, 0020 URI permission, 0021 alarm dan Task Scheduler, 0022 JDWP dan interpreter.
+**ADR:** 0019 swapchain lintas proses, 0020 URI permission, 0021 alarm dan Task Scheduler, 0022 JDWP dan interpreter, 0034 aplikasi sistem dan MediaStore.
 
 ### Milestone 4A: Banyak window
 
@@ -490,7 +511,7 @@ Kalau hasilnya evaluasi ulang, opsi yang dibawa ke kamu: mengecilkan target apli
 
 **P4-07 Izin dan settings (M)**
 - [ ] Dialog izin runtime, izin sekali pakai, pencabutan. Keputusan disimpan broker (SEC-04). Menggantikan aturan sementara C7.
-- [ ] Settings: izin, mode ukuran, data aplikasi, dan USB debugging.
+- [ ] Settings di `orata-ui`: izin, mode ukuran, data aplikasi, dan USB debugging. Halamannya bisa dibuka dari Settings bawaan (C16).
 
 ### Milestone 4C: Input
 
@@ -506,19 +527,45 @@ Kalau hasilnya evaluasi ulang, opsi yang dibawa ke kamu: mengecilkan target apli
 
 **P4-09 adb lanjutan (L)**
 - [ ] `push`, `pull`, `forward`, `reverse`, `run-as`, `screencap`, dan `am instrument`.
+- [ ] `push` dan `pull` bisa memakai `/sdcard`, lewat broker.
 - [ ] `run-as` hanya untuk aplikasi debuggable. `reverse` lewat broker, dan tes SEC-03 tetap lolos saat ia aktif.
 
 **P4-10 JDWP (XL)**
 - [ ] Breakpoint, step, thread, frame, variabel, evaluasi sederhana, dan exception.
 - [ ] Tidak ada biaya di interpreter saat debugger tidak tersambung. Hanya untuk aplikasi debuggable.
 
+### Milestone 4E: Aplikasi bawaan
+
+Dikerjakan setelah P4-02 dan P4-07, karena butuh content provider, intent antar aplikasi, dan izin runtime.
+
+**P4-11 MediaStore dan penyedia dokumen (L)**
+- [ ] Provider MediaStore sendiri (C17) untuk gambar, audio, video, dan unduhan. Indeksnya di broker dan diperbarui saat file berubah, termasuk perubahan dari Explorer.
+- [ ] Metadata media dibaca di AppContainer, bukan di broker, sejalan dengan SEC-05.
+- [ ] Izin `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, dan akses semua file lewat dialog P4-07.
+- [ ] `ExternalStorageProvider` dari image menyajikan storage bersama ke Storage Access Framework.
+- **Bukti:** hasil query MediaStore dibandingkan dengan emulator. Tes serangan membaca media tanpa izin.
+
+**P4-12 File manager bawaan (M)**
+- [ ] Jalur aplikasi sistem di package manager: dimuat dari image yang hash-nya cocok, mendapat izin sistem karena asalnya, dan tidak bisa diganti atau dihapus (SEC-13).
+- [ ] DocumentsUI muncul di Start Menu sebagai “OrataPlay Files” dan membuka storage bersama.
+- [ ] Lihat, buka, salin, pindah, ganti nama, bagikan, dan hapus. File dibuka dengan aplikasi Android, tidak pernah dijalankan sebagai program Windows.
+
+**P4-13 Settings bawaan (XL)**
+- [ ] Langkah pertama: inventaris service dan izin yang dipakai tiap halaman. Manifest-nya meminta lebih dari 130 izin, jadi cakupan ditetapkan sebelum menulis kode.
+- [ ] Halaman minimum FR-22: aplikasi, penyimpanan, tampilan (tema dan ukuran font), bahasa, dan tentang. Perubahan berlaku di aplikasi yang terbuka.
+- [ ] Menu tanpa dukungan, seperti SIM, Bluetooth, baterai, dan kunci layar, disembunyikan lewat konfigurasi atau overlay resource. Nilai palsu dilarang.
+- [ ] Muncul di Start Menu sebagai “OrataPlay Settings”, supaya tidak tertukar dengan Settings milik Windows.
+- Sebagian halamannya memakai Compose, jadi kelancarannya baru dinilai di Fase 5.
+
 ### Gate Fase 4
 
 - [ ] **AC 1:** tiga aplikasi aktif satu jam tanpa crash atau kenaikan memori terus-menerus.
 - [ ] **AC 2:** alarm menyala tanpa proses OrataPlay yang berjalan.
 - [ ] **AC 3:** Jepang dan Mandarin bekerja, termasuk posisi kandidat.
-- [ ] **AC 4:** FR-05 sampai FR-12, FR-14, FR-17, FR-18, serta PERF-01, 02, 03, 05, dan 06 diukur.
+- [ ] **AC 4:** FR-05 sampai FR-12, FR-14, FR-17, FR-18, FR-20 sampai FR-22, serta PERF-01, 02, 03, 05, dan 06 diukur.
 - [ ] **AC 5:** breakpoint Kotlin di Android Studio berhenti dan menampilkan variabel, tes instrumentasi berjalan dari Gradle.
+- [ ] **AC 6:** file dari aplikasi uji bisa dipindah dan dibuka lewat file manager bawaan. Tema dan bahasa dari Settings bawaan langsung berlaku.
+- [ ] **AC 7:** APK dengan package name milik aplikasi bawaan ditolak.
 
 ## 11. Fase 5: JIT dan library x86_64
 
@@ -612,7 +659,7 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 ### Milestone 6C: Rilis
 
 **P6-07 Installer dan update (M)**
-- [ ] Installer per user bertanda tangan, update yang diverifikasi dan bisa mundur, serta uninstall bersih.
+- [ ] Installer per user bertanda tangan, update yang diverifikasi dan bisa mundur, serta uninstall bersih. Uninstall OrataPlay tidak menghapus subfolder `OrataPlay` di folder Windows, dan menanyakan dulu sebelum menghapus `%USERPROFILE%\OrataPlay\`.
 - [ ] Pemberitahuan lisensi pihak ketiga. Selesaikan K6 dan K7 sebelum rilis.
 
 ### Gate Fase 6
@@ -645,13 +692,17 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 | FR-16 | P3-09, P3-10 | 3 |
 | FR-17 | P4-09 | 4 |
 | FR-18 | P4-10 | 4 |
+| FR-19 | P3-11 | 3 |
+| FR-20 | P4-11 | 4 |
+| FR-21 | P2-01, P4-12 | 4 |
+| FR-22 | P2-01, P4-13 | 4 |
 
 ### Keamanan
 
 | ID | Dibangun di | Dibuktikan dengan |
 | --- | --- | --- |
 | SEC-01 | P1-02, P1-03 | Tes job object dan AC 3 Fase 1 |
-| SEC-02 | P1-02, P1-04 | Program penyerang P1-05 |
+| SEC-02 | P1-02, P1-04, P3-11 | Program penyerang P1-05, diperluas di P3-11 |
 | SEC-03 | P1-02, P3-06, P4-09 | Program penyerang, diulang saat `reverse` aktif |
 | SEC-04 | P3-02, P4-07 | Tes UI palsu yang mengirim keputusan tanpa pertanyaan |
 | SEC-05 | P3-01 | Pemeriksaan pohon dependensi broker di CI |
@@ -661,6 +712,8 @@ Kerjakan spike **P5-05 di awal fase**, bersamaan dengan P5-01. Sebagian library 
 | SEC-09 | P1-06, P5-02, P6-02 | Tes proteksi halaman |
 | SEC-10 | P3-09 | Tes alamat listen, status default, dan pencabutan kunci |
 | SEC-11 | P3-09, P3-10, P4-09, P4-10 | Tes aksi debug ke aplikasi non-debuggable |
+| SEC-12 | P3-11, P4-11 | Program penyerang yang membaca semua folder storage bersama, langsung dan lewat broker |
+| SEC-13 | P4-12, P4-13 | Tes APK dengan package name aplikasi bawaan, dan tes Settings mengubah izin tanpa persetujuan |
 
 ### Performa
 
@@ -701,6 +754,7 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 | JIT atau GPU terhalang AppContainer | Spike P1-06 gagal | Berhenti dan tanya. Sandbox tidak dilonggarkan |
 | TLS register FS tidak stabil di Windows | Spike P5-05 gagal | Majukan translator ARM64 |
 | Lisensi dependensi bermasalah | `cargo deny` menolak dependensi GPUI atau lainnya | Ganti dependensi, atau tanya |
+| Settings bawaan butuh terlalu banyak service | Inventaris awal P4-13 jauh melebihi halaman FR-22 | Sembunyikan menu lain, dan kerjakan halaman minimum saja |
 | Lingkup melebar | Task tanpa FR, SEC, atau AC | Tolak, atau ubah PRD lebih dulu |
 
 ## Langkah berikutnya

@@ -26,6 +26,7 @@ OrataPlay menjalankan aplikasi Android di Windows sebagai aplikasi Windows biasa
 | --- | --- |
 | Host | Windows 11 x64 |
 | Android | Android 17 (API 37), dibangun dari source LineageOS 24.0 (cabang lineage-24.0, basis android-17.0.0\_r1) |
+| Aplikasi bawaan | Settings dan file manager (DocumentsUI), dibangun dari source LineageOS 24.0 |
 | Bahasa | Rust untuk host dan runtime, Kotlin/Java untuk sisi framework |
 | ABI aplikasi | Tanpa kode native (Fase 3), x86\_64 (Fase 5), arm64-v8a (Fase 6) |
 
@@ -34,6 +35,7 @@ OrataPlay menjalankan aplikasi Android di Windows sebagai aplikasi Windows biasa
 - Google Play Services, Play Store, dan penggantinya.
 - Mengakali Play Integrity, lisensi, atau proteksi aplikasi. OrataPlay selalu mengaku sebagai OrataPlay.
 - Lebih dari satu device virtual per komputer, dan otomasi input untuk bot.
+- Aplikasi bawaan selain Settings dan file manager, seperti telepon, kamera, galeri, atau launcher.
 - Root, library 32-bit, serta host Windows ARM64, macOS, dan Linux.
 
 ## 2. Aturan kerja untuk agent
@@ -97,7 +99,7 @@ orata-broker.exe   (hak user biasa, tepercaya)
 | `orata-window` | HWND, DirectComposition, input, IME |
 | `orata-shell` | Shortcut, AppUserModelID, uninstall, toast, Jump List, deep link |
 | `orata-installd` | Worker instalasi di sandbox |
-| `orata-ui` | Konfirmasi install, dialog izin, dan settings |
+| `orata-ui` | Konfirmasi install, dialog izin, dan settings tepercaya (izin, mode ukuran, data aplikasi, USB debugging) |
 | orata-adbd | Protokol adb, otorisasi kunci, shell, dan jembatan JDWP. Hidup hanya saat USB debugging aktif |
 
 Folder lain: `java/` untuk proxy service dan kelas framework pengganti, `tools/` untuk pembuat system image, `tests/apps/` untuk aplikasi uji, dan `docs/adr/`.
@@ -110,6 +112,8 @@ Folder lain: `java/` untuk proxy service dan kelas framework pengganti, `tools/`
 - **Window:** broker memiliki HWND. Aplikasi menggambar ke swapchain DXGI, dan hanya handle-nya yang dikirim ke broker.
 - **Library pihak ketiga:** Cranelift, Skia, dan ANGLE berada di balik trait milik sendiri, supaya bisa diganti.
 - **GPUI:** hanya dipakai di `orata-ui`. Tipenya tidak boleh muncul di `orata-ipc`.
+- **Aplikasi bawaan:** Settings dan DocumentsUI dari LineageOS berjalan seperti aplikasi lain, di AppContainer sendiri. Keduanya dikenali dari system image, bukan dari package name. Halaman yang menyangkut keamanan, seperti izin dan USB debugging, tetap milik `orata-ui`, dan Settings hanya membukanya.
+- **Storage bersama:** aplikasi melihat `/storage/emulated/0` (alias `/sdcard`) berisi `Documents`, `Download`, `Music`, `Movies`, `Pictures`, dan `DCIM`, seperti di perangkat Android. Isinya disimpan di subfolder `OrataPlay` di dalam folder Windows yang sepadan, dan sisanya di `%USERPROFILE%\OrataPlay\`, sesuai tabel di Lokasi data.
 
 * **Deteksi adb:** memakai jalur yang sama dengan emulator, bukan driver USB. `orata-adbd` mengambil pasangan port bebas pertama antara 5554 dan 5585: genap untuk konsol, ganjil untuk adb. adb server memindai port ganjil di rentang itu, jadi perangkat muncul sebagai `emulator-5554` ([dokumentasi adb](https://developer.android.com/tools/adb)). Nama model di `getprop` tetap OrataPlay.
 
@@ -128,6 +132,19 @@ Folder lain: `java/` untuk proxy service dan kelas framework pengganti, `tools/`
   state\            database broker, tidak terbaca aplikasi
   logs\
 ```
+
+Storage bersama Android disimpan di folder pengguna Windows, supaya pengguna bisa membukanya dari Explorer:
+
+| Di Android | Di Windows |
+| --- | --- |
+| `Documents` | `Documents\OrataPlay` |
+| `Download` | `Downloads\OrataPlay` |
+| `Music` | `Music\OrataPlay` |
+| `Movies` | `Videos\OrataPlay` |
+| `Pictures` | `Pictures\OrataPlay` |
+| Selain itu, seperti `DCIM`, `Android`, dan folder buatan aplikasi | `%USERPROFILE%\OrataPlay\`, misalnya `%USERPROFILE%\OrataPlay\DCIM` |
+
+Lokasi folder Windows ditanyakan ke sistem (Known Folders), karena pengguna bisa memindahkannya ke drive lain atau OneDrive.
 
 Nama profil AppContainer adalah hash dari package name, karena panjangnya dibatasi 64 karakter.
 
@@ -155,13 +172,17 @@ Nama profil AppContainer adalah hash dari package name, karena panjangnya dibata
 | FR-16 | Saat USB debugging aktif, OrataPlay muncul otomatis di adb devices dan Android Studio sebagai emulator-\<port>, tanpa adb connect. Install, logcat, dan shell dasar berfungsi | 3 |
 | FR-17 | push, pull, forward, reverse, run-as, am instrument, dan screencap berfungsi | 4 |
 | FR-18 | Tombol Run dan Debug di Android Studio berfungsi: breakpoint, step, dan inspeksi variabel lewat JDWP | 4 |
+| FR-19 | Aplikasi bisa menyimpan dan membuka file di folder standar Android: `Documents`, `Download`, `Music`, `Movies` (video), `Pictures`, dan `DCIM`. Isinya terlihat di Explorer, di subfolder `OrataPlay` pada folder Windows yang sepadan, atau di `%USERPROFILE%\OrataPlay\` untuk folder tanpa padanan. File tetap ada setelah aplikasinya dihapus | 3 |
+| FR-20 | File di storage bersama muncul di MediaStore dan Storage Access Framework, dengan aturan scoped storage Android | 4 |
+| FR-21 | File manager bawaan dari LineageOS (DocumentsUI) ada di Start Menu. Pengguna bisa melihat, membuka, menyalin, memindah, mengganti nama, membagikan, dan menghapus file di storage bersama | 4 |
+| FR-22 | Settings bawaan dari LineageOS ada di Start Menu. Minimal halaman aplikasi, penyimpanan, tampilan, bahasa, dan tentang berfungsi. Menu tanpa dukungan di OrataPlay disembunyikan | 4 |
 
 ### Keamanan
 
 | ID | Requirement |
 | --- | --- |
 | SEC-01 | Setiap aplikasi berjalan di AppContainer sendiri, dalam job object yang mati bersama broker |
-| SEC-02 | Aplikasi tidak bisa membaca folder pengguna, data aplikasi lain, atau folder `state` |
+| SEC-02 | Aplikasi tidak bisa membaca folder pengguna, data aplikasi lain, atau folder `state`. Satu-satunya pengecualian adalah folder storage bersama di tabel Lokasi data, yang mengikuti SEC-12 |
 | SEC-03 | Akses internet hanya diberikan kalau manifest meminta izin `INTERNET`. Loopback ke host ditolak |
 | SEC-04 | Keputusan izin dibuat dan disimpan di broker. UI hanya menampilkan pertanyaan |
 | SEC-05 | Broker tidak pernah mem-parsing APK, DEX, gambar, atau font |
@@ -171,6 +192,8 @@ Nama profil AppContainer adalah hash dari package name, karena panjangnya dibata
 | SEC-09 | Halaman kode JIT tidak pernah writable dan executable pada alamat yang sama |
 | SEC-10 | USB debugging mati secara default dan hanya mendengarkan di 127.0.0.1. Setiap kunci RSA komputer baru harus disetujui lewat dialog yang menampilkan fingerprint, dan bisa dicabut dari settings |
 | SEC-11 | orata-adbd berjalan dengan hak rendah dan meminta semua aksi ke broker. Tidak ada root. run-as, JDWP, input, dan uiautomator hanya berlaku untuk aplikasi debuggable |
+| SEC-12 | Tidak ada AppContainer yang punya akses langsung ke folder storage bersama. Broker membuka file setelah memeriksa pemilik dan izinnya, dan tidak pernah keluar dari folder itu. File buatan aplikasi diberi Mark of the Web. Tanpa izin, aplikasi hanya melihat file buatannya sendiri dan yang dipilih pengguna |
+| SEC-13 | Izin khusus sistem hanya diberikan kepada aplikasi dari system image yang hash-nya cocok. APK dari luar tidak bisa mengganti atau menyamar sebagai aplikasi bawaan. Aplikasi bawaan tidak bisa mengubah izin aplikasi lain atau USB debugging tanpa persetujuan di `orata-ui` |
 
 ### Performa
 
@@ -221,7 +244,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 
 **Acceptance criteria:**
 
-1. Program penyerang gagal membaca `Documents`, data aplikasi lain, dan folder `state`. Ia juga gagal menghubungi port loopback host.
+1. Program penyerang gagal membaca `Documents` milik Windows, data aplikasi lain, dan folder `state`. Ia juga gagal menghubungi port loopback host.
 2. Dua proses aplikasi berjalan bersamaan dan bertukar pesan lewat broker.
 3. Mematikan broker mengakhiri semua proses anak. Aplikasi yang crash tidak menjatuhkan broker.
 
@@ -229,7 +252,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 
 **Tujuan:** satu APK buatan sendiri menampilkan `TextView` dan tombol yang bisa diklik.
 
-- [ ] **P2-01** `tools/`: bangun system image Android 17 dari source LineageOS 24.0 di Linux, dengan target lineage\_sdk\_phone\_x86\_64. Simpan manifest dengan semua revisi terkunci (repo manifest -r). Ambil hanya framework, core library, ICU, resource, dan font, tanpa aplikasi, nama, atau logo LineageOS. Catat kebutuhan disk dan semua lisensi.
+- [ ] **P2-01** `tools/`: bangun system image Android 17 dari source LineageOS 24.0 di Linux, dengan target lineage\_sdk\_phone\_x86\_64. Simpan manifest dengan semua revisi terkunci (repo manifest -r). Ambil hanya framework, core library, ICU, resource, font, `ExternalStorageProvider`, serta aplikasi Settings dan DocumentsUI. Aplikasi lain serta nama dan logo LineageOS tidak ikut. Catat kebutuhan disk dan semua lisensi.
 - [ ] **P2-02** Alat inventaris: daftar native method yang dideklarasikan framework, ditandai mana yang dipanggil saat boot.
 - [ ] **P2-03** Ganti core library mini dengan `core-oj`, `core-libart`, dan ICU dari image P2-01.
 - [ ] **P2-04** Native method inti: `Runtime`, `Thread`, `Unsafe`, `Libcore.os`, reflection, dan `SystemProperties`.
@@ -254,21 +277,23 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 - [ ] **P3-02** Package manager di broker: install, update, hapus, dan query intent.
 - [ ] **P3-03** `orata-ui` dengan GPUI: konfirmasi install.
 - [ ] **P3-04** `orata-shell`: asosiasi `.apk`, shortcut, AppUserModelID, ikon, dan entri uninstall. Semuanya per user, tanpa admin.
-- [ ] **P3-05** SQLite, SharedPreferences, file, storage bersama, dan file picker Windows.
+- [ ] **P3-05** SQLite, SharedPreferences, file, dan file picker Windows.
 - [ ] **P3-06** Jaringan: socket, DNS, TLS, dan `HttpURLConnection`.
 - [ ] **P3-07** Siklus hidup Activity lengkap, back stack, Dialog, PopupWindow, Fragment, dan RecyclerView.
 - [ ] **P3-08** Skrip yang menyaring aplikasi F-Droid tanpa library native dan mencatat hasil ujinya.
 - [ ] **P3-09** `orata-adbd`: transport adb di loopback, otorisasi RSA dengan dialog persetujuan, toggle USB debugging di settings, dan pemilihan port otomatis saat Android Emulator lain sedang berjalan.
 - [ ] **P3-10** Layanan adb dasar: `install`, `uninstall`, `logcat`, `getprop`, serta `shell` dengan `am`, `pm`, dan `cmd package`. Uji apakah Android Studio butuh konsol emulator di port genap, lalu sediakan hanya perintah yang dipakainya.
+- [ ] **P3-11** Storage bersama: folder standar Android di `/storage/emulated/0`, `Environment`, `getExternalFilesDir`, dan pencatatan pemilik file di broker.
 
 **Acceptance criteria:**
 
 1. Dari 20 aplikasi F-Droid tanpa library native, minimal 5 bisa dipakai untuk fungsi utamanya. Semua kegagalan punya penyebab tercatat.
-2. Install, update, dan uninstall tidak meninggalkan shortcut, registry, atau file yatim.
+2. Install, update, dan uninstall tidak meninggalkan shortcut, registry, atau file yatim. File di folder standar storage bersama sengaja dipertahankan, sedangkan `Android/data/<package>` dihapus.
 3. APK yang rusak, bertanda tangan salah, atau berisi path traversal ditolak dengan pesan jelas.
-4. FR-01 sampai FR-04, FR-13, dan FR-16 lolos.
+4. FR-01 sampai FR-04, FR-13, FR-16, dan FR-19 lolos.
 5. Dengan USB debugging aktif, OrataPlay muncul di `adb devices` tanpa `adb connect`, baik adb server dinyalakan sebelum maupun sesudahnya. Kunci yang belum disetujui berstatus `unauthorized`.
 6. Tombol Run di Android Studio memasang dan membuka aplikasi uji, dan Logcat menampilkan log-nya.
+7. Aplikasi uji menulis ke `Documents`, `Download`, `Music`, dan `Movies`, lalu membacanya lagi setelah dibuka ulang. File itu terlihat di subfolder `OrataPlay` pada folder Windows yang sepadan. Aplikasi kedua tanpa izin tidak bisa melihatnya.
 
 ### Fase 4: Multi-app dan integrasi Windows
 
@@ -284,14 +309,19 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 - [ ] **P4-08** Mode ukuran tetap per aplikasi, dan pemulihan window setelah crash.
 - [ ] **P4-09** adb lanjutan: `push`, `pull`, `forward`, `reverse`, `run-as`, `screencap`, dan `am instrument`. `reverse` diteruskan lewat broker, sehingga SEC-03 tetap berlaku.
 - [ ] **P4-10** JDWP di `orata-vm`: breakpoint, step, thread, variabel, dan exception. Apply Changes tidak termasuk.
+- [ ] **P4-11** MediaStore dan penyedia dokumen untuk storage bersama, dengan izin `READ_MEDIA_*` dan akses semua file.
+- [ ] **P4-12** File manager bawaan: DocumentsUI dari system image, terdaftar sebagai aplikasi sistem dan muncul di Start Menu.
+- [ ] **P4-13** Settings bawaan: aplikasi Settings dari system image, dengan menu yang disesuaikan dengan kemampuan OrataPlay.
 
 **Acceptance criteria:**
 
 1. Tiga aplikasi aktif bersamaan selama satu jam tanpa crash atau kenaikan memori yang terus-menerus.
 2. Alarm menyala saat tidak ada proses OrataPlay yang berjalan.
 3. Mengetik bahasa Jepang dan Mandarin bekerja di `EditText`, termasuk posisi jendela kandidat.
-4. FR-05 sampai FR-12, FR-14, FR-17, FR-18, serta PERF-01, 02, 03, 05, dan 06 diukur dan dilaporkan.
+4. FR-05 sampai FR-12, FR-14, FR-17, FR-18, FR-20 sampai FR-22, serta PERF-01, 02, 03, 05, dan 06 diukur dan dilaporkan.
 5. Sesi debug Android Studio berhenti di breakpoint Kotlin dan menampilkan nilai variabel. Tes instrumentasi aplikasi uji berjalan dari Gradle.
+6. File yang dibuat aplikasi uji muncul di file manager bawaan, bisa dipindah ke folder lain, dan bisa dibuka di aplikasi lain. Mengganti tema dan bahasa di Settings bawaan langsung berlaku di aplikasi yang terbuka.
+7. APK uji yang memakai package name Settings atau DocumentsUI ditolak saat dipasang.
 
 ### Fase 5: JIT dan library x86\_64
 
@@ -339,6 +369,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 | Library x86\_64 tidak bisa dijembatani ke Windows | Compose dan banyak aplikasi tertunda | Spike P5-05, lalu majukan translator ARM64 |
 | JIT atau GPU tidak berjalan di AppContainer | Sandbox atau performa harus dikorbankan | Uji sejak P1-06, dan tanya sebelum melonggarkan sandbox |
 | Aplikasi tidak siap di-resize | Tampilan rusak | Mode ukuran tetap (FR-12) |
+| Settings bawaan bergantung pada terlalu banyak service | P4-13 macet | Sembunyikan menu tanpa dukungan, dan kerjakan halaman minimum FR-22 lebih dulu |
 | API GPUI berubah | UI perlu ditulis ulang | Kunci versi dan isolasi di `orata-ui` |
 
 ### Belum diputuskan
