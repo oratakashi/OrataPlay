@@ -60,3 +60,36 @@ status: berjalan
 **Belum dikerjakan:** skrip ekstraksi di `tools/`, dan pencatatan lisensi.
 
 **Belum diuji:** image belum dibooting. Build dari nol dengan `out/` kosong belum diukur.
+
+## Sebelum (bagian 2: ekstraksi dan lisensi)
+
+**Tujuan:** menyelesaikan P2-01 di branch `p2-01-ekstraksi`.
+
+**Rencana:**
+
+1. Periksa isi `out/target/product/emu64x` dan tentukan daftar file dari classpath hasil build, bukan daftar tebakan.
+2. Tulis `tools/system-image/extract.sh` (jalan di WSL) yang menyalin hanya isi yang diminta [[PRD]], ditambah Conscrypt dan sertifikat root (C14 di [[Plan]]).
+3. Kumpulkan lisensi dari NOTICE hasil build, hanya untuk file yang diambil.
+4. Jalankan, periksa tidak ada aplikasi lain, nama, atau logo LineageOS yang ikut, lalu catat ukurannya.
+
+**Belum diketahui:** apakah Settings dan resource framework membawa branding LineageOS di dalam APK.
+
+## Sesudah (bagian 2)
+
+**Hasil:**
+
+- `tools/system-image/extract.py` menyalin 419 file (350 MiB) ke `~/android/orata-image` di WSL: 52 boot jar, resource framework dan overlay-nya, Settings, DocumentsUI, ExternalStorageProvider, font, data ICU dan zona waktu, sertifikat root.
+- Daftar lisensi ada di `tools/system-image/LISENSI.md`. Teks lengkapnya (`NOTICE.txt`) ada di folder image, bukan di repo.
+- Skrip gagal kalau ada pola yang tidak cocok atau ada APK aplikasi di luar tiga yang diminta. Checksum semua file hasil sudah dicocokkan dengan `FILES.txt`.
+
+**Temuan:**
+
+- `NOTICE.xml.gz` saja tidak cukup: GPL-2.0 dengan Classpath Exception milik `core-oj` dan `core-libart` tidak muncul di sana, baru terlihat di `meta_lic`.
+- `meta_lic` tidak ada untuk semua file (misalnya Settings dan font), jadi untuk itu jenisnya ditebak dari teks NOTICE.
+- Settings memuat GPL, LGPL, dan MPL menurut tebakan dari NOTICE. Belum diperiksa library mana yang benar-benar ikut di APK.
+- Tanpa catatan lisensi: `org.lineageos.platform.jar` beserta resource-nya, `DocumentsUIOverlay.apk`, dan `fonts_customization.xml`. Source `lineage-sdk` sendiri berisi `LICENSES/Apache-2.0.txt` dan header SPDX Apache-2.0.
+- **Nama LineageOS masih ikut**, bertentangan dengan [[PRD]]: 68 string di `Settings.apk` dan 258 di `org.lineageos.platform-res.apk`. Settings memakai kelas `lineageos.*`, jadi library itu tidak bisa sekadar dibuang. **Diputuskan user:** teksnya diganti lewat overlay resource saat P2-06, tanpa patch source dan build ulang.
+- Boot classpath eng memakai APEX ART varian debug.
+
+**Belum diuji:** image belum dipakai oleh `orata-vm` (itu P2-03). Logo tidak diperiksa secara visual. Daftar file belum tentu cukup untuk menjalankan Settings.
+
