@@ -13,9 +13,10 @@ use std::sync::mpsc::SyncSender;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orata_ipc::{AppRequest, BrokerEvent, IpcError, Message, Peer, Request};
+use orata_ipc::{AppRequest, BrokerEvent, IpcError, Message, OpenMode, Peer, Request};
 use orata_sandbox::{Child, DataRoot, Profile, spawn};
 
+use crate::files;
 use crate::log::Log;
 
 const HANDSHAKE: Duration = Duration::from_secs(10);
@@ -191,6 +192,15 @@ impl Apps {
         }
     }
 
+    /// Membuka file milik `package` dan menduplikasi handle-nya ke prosesnya.
+    fn open(&self, package: &str, path: &str, mode: OpenMode) -> Result<u64, String> {
+        let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
+        let (file, access) = files::open(&self.root, package, path, mode)?;
+        app.child
+            .give(&file, access)
+            .map_err(|error| error.to_string())
+    }
+
     pub(crate) fn handle(&mut self, package: &str, generation: u64, event: AppEvent) {
         let Some(app) = self
             .table
@@ -233,13 +243,14 @@ impl Apps {
 
     fn request(&mut self, from: &str, request: Request) {
         let result = match request.body::<AppRequest>() {
-            Ok(AppRequest::Send { to, data }) => {
-                let result = self.send(from, &to, data);
-                match result {
-                    Ok(()) => request.reply(&()),
-                    Err(reason) => request.reject(&reason),
-                }
-            }
+            Ok(AppRequest::Send { to, data }) => match self.send(from, &to, data) {
+                Ok(()) => request.reply(&()),
+                Err(reason) => request.reject(&reason),
+            },
+            Ok(AppRequest::Open { path, mode }) => match self.open(from, &path, mode) {
+                Ok(handle) => request.reply(&handle),
+                Err(reason) => request.reject(&reason),
+            },
             Err(_) => {
                 self.log.write("app_request_unknown", &[("package", from)]);
                 request.reject("permintaan tidak dikenal")

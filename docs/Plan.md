@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-03 selesai, berikutnya P1-04.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 berjalan: P1-01 sampai P1-04 selesai, berikutnya P1-05.
 
 ## Daftar isi
 
@@ -285,9 +285,9 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 - [x] Pesan antar aplikasi diteruskan broker, untuk AC 2. Lihat [[0010-broker|ADR 0010]].
 
 **P1-04 Akses file (M)**
-- [ ] Permintaan memakai path Android virtual. Broker memetakannya ke root aplikasi.
-- [ ] Tolak `..`, path absolut, nama perangkat, alternate data stream, dan reparse point yang keluar dari root.
-- [ ] Duplikasi handle dengan hak akses minimum.
+- [x] Permintaan memakai path Android virtual. Broker memetakannya ke root aplikasi.
+- [x] Tolak `..`, path absolut, nama perangkat, alternate data stream, dan reparse point yang keluar dari root. Semua reparse point di bawah root ditolak, lihat [[0011-akses-file|ADR 0011]].
+- [x] Duplikasi handle dengan hak akses minimum.
 
 ### Milestone 1C: Serangan
 
@@ -835,5 +835,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Kerjakan P1-04.
+1. Kerjakan P1-05.
 2. Siapkan mesin build LineageOS selama Fase 1.
