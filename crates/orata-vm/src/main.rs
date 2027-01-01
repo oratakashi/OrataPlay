@@ -1,6 +1,7 @@
 //! CLI pengembangan untuk VM.
 
 mod disasm;
+mod natives;
 mod run;
 
 use std::ffi::OsString;
@@ -10,6 +11,8 @@ const USAGE: &str = "pemakaian:
   orata-vm run [--heap-mb N] [--gc-stress] [--trace] <file.dex> <Class>
                                jalankan main; --gc-stress: GC di setiap alokasi
   orata-vm disasm <file.dex>   tampilkan bytecode semua method
+  orata-vm natives [--log <log>] <file.dex>...
+                               inventaris native method (TSV)
   orata-vm --version";
 
 fn main() -> ExitCode {
@@ -28,6 +31,23 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        (Some("natives"), rest) => {
+            let (log, paths) = match rest {
+                [flag, log, paths @ ..] if *flag == "--log" => (Some(log), paths),
+                paths => (None, paths),
+            };
+            if paths.is_empty() {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+            match natives::run(log, paths) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("orata-vm: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         (Some("run"), rest) => match run_command(rest) {
             // Bukan `ExitCode`, yang hanya menampung satu byte.
             Some(Ok(status)) => std::process::exit(status),
@@ -40,7 +60,7 @@ fn main() -> ExitCode {
                 ExitCode::from(2)
             }
         },
-        (Some(command), _) if !matches!(command, "--version" | "disasm" | "run") => {
+        (Some(command), _) if !matches!(command, "--version" | "disasm" | "natives" | "run") => {
             eprintln!("orata-vm: perintah tidak dikenal: {command}\n{USAGE}");
             ExitCode::from(2)
         }

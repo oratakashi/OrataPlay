@@ -50,6 +50,41 @@ fn disasm_marks_methods_that_cannot_run() {
 }
 
 #[test]
+fn natives_marks_status_and_boot() {
+    use orata_dex_testkit::{Class, Dex, Method, NATIVE, build};
+
+    let mut object = Class::new("Ljava/lang/Object;");
+    object.superclass = None;
+    for (name, descriptor) in [("hashCode", "()I"), ("lain", "()V")] {
+        object
+            .methods
+            .push(Method::new(name, descriptor, NATIVE, None));
+    }
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let dex = dir.join("natives.dex");
+    let log = dir.join("natives.log");
+    let mut file = Dex::new(39);
+    file.classes.push(object);
+    std::fs::write(&dex, build(&file)).unwrap();
+    std::fs::write(
+        &log,
+        "orata-vm: native method belum ada: Ljava/lang/Object;.lain:()V\n",
+    )
+    .unwrap();
+    let (dex, log) = (dex.to_str().unwrap(), log.to_str().unwrap());
+
+    let output = orata_vm(&["natives", "--log", log, dex]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "ada\t-\tLjava/lang/Object;.hashCode:()I\nbelum\tya\tLjava/lang/Object;.lain:()V\n"
+    );
+    let output = orata_vm(&["natives", dex]);
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("ada\t?\t"));
+    assert_eq!(orata_vm(&["natives"]).status.code(), Some(2));
+}
+
+#[test]
 fn disasm_reports_bad_input() {
     for path in [fixture("d8/make.ps1"), fixture("tidak-ada.dex")] {
         let output = orata_vm(&["disasm", &path]);

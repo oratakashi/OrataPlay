@@ -25,6 +25,11 @@ impl<F> NativeRegistry<F> {
         self.functions.insert(name.into(), function);
     }
 
+    /// Nama lengkap semua yang terdaftar.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.functions.keys().map(String::as_str)
+    }
+
     /// Method yang belum ada dicatat di log, lalu menjadi `UnsatisfiedLinkError`.
     pub fn lookup(&mut self, linker: &Linker<'_>, method: MethodRef) -> Result<&F> {
         let name = linker.method_name(method);
