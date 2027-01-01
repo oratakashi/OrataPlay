@@ -695,6 +695,6 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Putuskan K2 dan K3 (untuk Fase 0 cukup C1 sampai C3). K1 sudah diputuskan: repo privat.
-2. Mulai Fase 0 dari P0-01, lalu tulis ADR 0001 sampai 0005 sebelum kode VM.
+1. Tinjau ADR 0001 sampai 0005, lalu kerjakan P0-02.
+2. Putuskan K2 sebelum P0-03.
 3. Siapkan mesin build LineageOS selama Fase 1.
