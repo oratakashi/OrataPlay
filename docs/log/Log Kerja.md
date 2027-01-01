@@ -11,7 +11,7 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
-| 2027-01-01 | [[Gate Fase 1]] | Menunggu persetujuan |
+| 2027-01-01 | [[Gate Fase 1]] | Disetujui |
 | 2027-01-01 | [[Perbaikan tes autostart di CI]] | Selesai |
 | 2027-01-01 | [[P1-06 Spike halaman JIT]] | Selesai |
 | 2027-01-01 | [[P1-05 Program penyerang]] | Selesai |

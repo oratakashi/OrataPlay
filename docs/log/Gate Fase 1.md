@@ -2,6 +2,7 @@
 tags: [log, fase-1, gate]
 tanggal: 2027-01-01
 status: selesai
+disetujui: 2027-01-01
 ---
 
 # Gate Fase 1
@@ -26,7 +27,7 @@ P1-01 sampai P1-06 sudah di `main` (PR 15). Branch `gate-fase-1` dari `main`.
 
 ## Sesudah
 
-Dijalankan 1 Jan 2027 pada commit `924890a`, Windows 11 Pro 10.0.26300, Intel i7-12700F, RAM 31,8 GB, Rust 1.99.1.
+Dijalankan 1 Jan 2027 pada commit `924890a`, Windows 11 Pro 10.0.26300, Intel i7-12700F, RAM 31,8 GB, Rust 1.99.1. **Disetujui 1 Jan 2027.**
 
 ### Acceptance criteria
 

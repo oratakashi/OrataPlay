@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). P1-01 sampai P1-06 selesai. [[Gate Fase 1]] sudah dijalankan dan menunggu persetujuan.
+**Status:** Fase 0 selesai dan disetujui ([[Gate Fase 0]]). Fase 1 selesai dan disetujui ([[Gate Fase 1]]), berikutnya Fase 2.
 
 ## Daftar isi
 
@@ -835,5 +835,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Jalankan Gate Fase 1, lalu tunggu persetujuan.
-2. Siapkan mesin build LineageOS selama Fase 1.
+1. Mulai Fase 2 dari P2-01.
+2. Siapkan mesin build LineageOS, kalau belum selesai.
