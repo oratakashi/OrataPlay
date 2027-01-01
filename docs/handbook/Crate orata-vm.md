@@ -6,7 +6,37 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[Crate orata-dex]]
 
-Class linker, heap, GC, interpreter, dan CLI pengembangan. VM-nya sendiri belum ada.
+Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, registry native method, dan `disasm`. Belum ada yang bisa dijalankan.
+
+## Class linker
+
+```rust
+let mut linker = Linker::new(&[boot])?;
+let app = linker.add_loader(Linker::BOOT, &[dex])?;
+let main = linker.load_class(app, "Ldemo/Main;")?;
+```
+
+| Modul | Isi |
+| --- | --- |
+| `linker` | Memuat kelas, loader induk lebih dulu, hasil (termasuk gagal) di-cache |
+| `layout` | Offset field menurut [[0001-layout-objek|ADR 0001]] |
+| `vtable` | Vtable, tabel interface, default dan miranda method |
+| `resolve` | Resolusi field dan method, aturan akses, `select_method` untuk invoke |
+| `modifiers` | Access flag yang tidak sah, di luar yang sudah ditolak [[Crate orata-dex]] |
+| `init` | JLS 12.4.2. Menjalankan `<clinit>` dan menunggu thread lain disediakan lewat `InitHost` |
+| `native` | Registry native method. Yang belum ada dicatat dengan nama lengkap |
+
+Kegagalan dikembalikan sebagai `LinkError` berisi jenis exception Java. Linker tidak memakai rekursi untuk hierarki kelas.
+
+## Kelas bootstrap
+
+`java/bootstrap` berisi kelas `java.lang` minimal yang ditulis sendiri. P0-08 melengkapinya. Setelah mengubahnya:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File java/bootstrap/build.ps1
+```
+
+Jawaban JVM untuk tes pemilihan method dibuat ulang dengan `crates/orata-vm/tests/fixtures/dispatch/make.ps1`.
 
 ## CLI
 

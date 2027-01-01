@@ -14,10 +14,18 @@ cargo-fuzz = true
 libfuzzer-sys = "=0.4.13"
 orata-dex = { path = "../crates/orata-dex" }
 orata-dex-testkit = { path = "../crates/orata-dex-testkit" }
+orata-vm = { path = "../crates/orata-vm" }
 
 [[bin]]
 name = "dex_parse"
 path = "fuzz_targets/dex_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dex_link"
+path = "fuzz_targets/dex_link.rs"
 test = false
 doc = false
 bench = false

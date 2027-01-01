@@ -8,7 +8,7 @@ tags: [rencana]
 
 Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dokumen ini menentukan **bagaimana dan dalam urutan apa**. Kalau keduanya bertentangan, PRD yang berlaku.
 
-**Status:** Fase 0 berjalan. P0-01 sampai P0-03 selesai, berikutnya P0-04.
+**Status:** Fase 0 berjalan. P0-01 sampai P0-04 selesai, berikutnya P0-05.
 
 ## Daftar isi
 
@@ -183,12 +183,12 @@ Hal-hal ini akan menghambat kalau baru ditemukan di tengah jalan. Kolom terakhir
 ### Milestone 0B: VM hidup
 
 **P0-04 Class linker (L)**
-- [ ] Representasi kelas, tabel kelas per loader, delegasi loader bertingkat.
-- [ ] Resolusi superclass, interface, field, dan method. Deteksi siklus hierarki.
-- [ ] Vtable, tabel interface, default method, dan method miranda.
-- [ ] Inisialisasi statis sesuai JLS 12.4.2, termasuk dua thread dan kelas yang gagal diinisialisasi.
-- [ ] Error yang benar: `NoClassDefFoundError`, `IncompatibleClassChangeError`, `AbstractMethodError`, `IllegalAccessError`.
-- [ ] Registry native method, dengan log nama lengkap untuk yang belum ada.
+- [x] Representasi kelas, tabel kelas per loader, delegasi loader bertingkat.
+- [x] Resolusi superclass, interface, field, dan method. Deteksi siklus hierarki.
+- [x] Vtable, tabel interface, default method, dan method miranda.
+- [x] Inisialisasi statis sesuai JLS 12.4.2, termasuk dua thread dan kelas yang gagal diinisialisasi.
+- [x] Error yang benar: `NoClassDefFoundError`, `IncompatibleClassChangeError`, `AbstractMethodError`, `IllegalAccessError`.
+- [x] Registry native method, dengan log nama lengkap untuk yang belum ada.
 
 **P0-05 Heap dan GC (L)**
 - [ ] Allocator dengan kelas ukuran dan jalur objek besar. Batas heap bisa diatur.
@@ -705,5 +705,5 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 
 ## Langkah berikutnya
 
-1. Putuskan K2, lalu kerjakan P0-03.
+1. Kerjakan P0-05.
 2. Siapkan mesin build LineageOS selama Fase 1.

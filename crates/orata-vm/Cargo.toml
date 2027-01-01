@@ -9,5 +9,8 @@ publish.workspace = true
 [dependencies]
 orata-dex.workspace = true
 
+[dev-dependencies]
+orata-dex-testkit.workspace = true
+
 [lints]
 workspace = true

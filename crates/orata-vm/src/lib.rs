@@ -1,3 +1,23 @@
 //! Class linker, heap, GC, dan interpreter.
 //!
-//! Rancangannya ada di `docs/adr/0001` sampai `0005`.
+//! Rancangannya ada di `docs/adr/0001` sampai `0005`. Yang sudah ada: class linker,
+//! urutan inisialisasi kelas, dan registry native method.
+
+#![forbid(unsafe_code)]
+
+mod class;
+mod error;
+mod init;
+mod layout;
+mod linker;
+mod modifiers;
+mod native;
+mod resolve;
+mod vtable;
+
+pub use class::{Class, ClassId, Field, FieldRef, LoaderId, Method, MethodRef, Slot, Target};
+pub use error::{ErrorKind, LinkError, Result};
+pub use init::{InitHost, InitState, InitStates, ThreadId, initialize};
+pub use linker::Linker;
+pub use native::NativeRegistry;
+pub use resolve::InvokeKind;
