@@ -151,9 +151,9 @@ impl Cx<'_, '_, '_, '_> {
                 "Landroid/system/StructUtsname;",
                 &[
                     ("sysname", "Linux"),
-                    ("nodename", "localhost"),
-                    ("release", "6.6.0"),
-                    ("version", "#1"),
+                    ("nodename", "oratakashi@Orata-Server"),
+                    ("release", "7.3.10-OrataKernel"),
+                    ("version", "#1 SMP PREEMPT Sat Jan 2 10:27:35 WIB 2027"),
                     ("machine", "x86_64"),
                 ],
             ),
