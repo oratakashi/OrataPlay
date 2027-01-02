@@ -11,6 +11,11 @@ use orata_vm::{InvokeKind, Linker};
 
 const BOOTSTRAP: &[u8] = include_bytes!("../../../java/bootstrap/bootstrap.dex");
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/programs");
+/// Core library mini, dipakai karena image `core-oj` tidak ada di repo dan CI.
+const MINI: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../java/bootstrap/bootstrap.dex"
+);
 
 fn read(name: &str) -> Vec<u8> {
     let path = format!("{FIXTURES}/{name}");
@@ -103,19 +108,28 @@ fn run_all(options: &[&str]) {
 
 #[test]
 fn programs_match_the_jvm() {
-    run_all(&[]);
+    run_all(&["--boot", MINI]);
+}
+
+/// Di atas `core-oj` asli: isi `ORATA_BOOT` dengan folder `boot` milik system image.
+#[test]
+fn programs_match_the_jvm_on_core_oj() {
+    match std::env::var("ORATA_BOOT") {
+        Ok(boot) => run_all(&["--boot", &boot]),
+        Err(_) => eprintln!("dilewati: ORATA_BOOT tidak diisi"),
+    }
 }
 
 /// Heap kecil membuat GC berjalan di tengah program.
 #[test]
 fn programs_match_the_jvm_with_a_small_heap() {
-    run_all(&["--heap-mb", "4"]);
+    run_all(&["--boot", MINI, "--heap-mb", "4"]);
 }
 
 /// GC di setiap alokasi, untuk referensi yang lupa dijadikan root.
 #[test]
 fn programs_match_the_jvm_under_gc_stress() {
-    run_all(&["--gc-stress"]);
+    run_all(&["--boot", MINI, "--gc-stress"]);
 }
 
 /// Batas lingkup `java/bootstrap`: setiap method dan field JDK yang dirujuk program uji,

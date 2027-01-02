@@ -11,6 +11,7 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-02 | [[P2-03 Tanpa bootstrap]] | Selesai |
 | 2027-01-02 | [[P2-03 Core-oj]] | Berjalan |
 | 2027-01-02 | [[P2-02 Inventaris native]] | Berjalan |
 | 2027-01-01 | [[P2-01 System image]] | Berjalan |

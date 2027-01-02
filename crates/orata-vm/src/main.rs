@@ -8,8 +8,9 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 const USAGE: &str = "pemakaian:
-  orata-vm run [--heap-mb N] [--gc-stress] [--trace] [--boot <dex>]... <file.dex> <Class>
+  orata-vm run [--heap-mb N] [--gc-stress] [--trace] --boot <dex|folder>... <file.dex> <Class>
                                jalankan main; --gc-stress: GC di setiap alokasi
+                               tanpa --boot dipakai ORATA_BOOT
   orata-vm disasm <file.dex>   tampilkan bytecode semua method
   orata-vm natives [--log <log>] <file.dex>...
                                inventaris native method (TSV)
@@ -98,7 +99,14 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
                 options.heap = megabytes.checked_mul(1 << 20)?;
                 arguments = rest;
             }
-            [path, class] => return Some(run::run(path.as_ref(), class.to_str()?, &options)),
+            [path, class] => {
+                if options.boot.is_empty() {
+                    options
+                        .boot
+                        .extend(std::env::var_os("ORATA_BOOT").map(Into::into));
+                }
+                return Some(run::run(path.as_ref(), class.to_str()?, &options));
+            }
             _ => return None,
         }
     }

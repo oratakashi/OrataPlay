@@ -336,10 +336,10 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 ### Milestone 2B: Core library asli
 
 **P2-03 Ganti ke `core-oj` (XL)**
-- [ ] Muat boot class path dari image dan samakan field yang diandalkan VM.
+- [x] Muat boot class path dari image dan samakan field yang diandalkan VM.
 - [ ] Inisialisasi runtime bertahap: `Object`/`Class`/`String`, lalu `System`, `Thread`, charset, dan ICU.
-- [ ] Ulangi 40 program Fase 0 di atas `core-oj`. Ini pemeriksaan regresi utamanya.
-- [ ] Hapus `java/bootstrap` dari jalur produk.
+- [x] Ulangi 40 program Fase 0 di atas `core-oj`. Ini pemeriksaan regresi utamanya.
+- [x] Hapus `java/bootstrap` dari jalur produk.
 
 **P2-04 Native inti (L)**
 - [ ] `Runtime`, `Thread`, `Unsafe`, `System`, reflection, `SystemProperties`.

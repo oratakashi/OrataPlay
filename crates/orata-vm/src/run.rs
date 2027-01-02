@@ -1,4 +1,4 @@
-//! Perintah `orata-vm run`: menjalankan `main` di atas core library mini.
+//! Perintah `orata-vm run`: menjalankan `main` di atas boot classpath yang diberikan.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -6,14 +6,11 @@ use std::path::{Path, PathBuf};
 use orata_dex::DexContainer;
 use orata_vm::{HeapConfig, Linker, RunError, Value, Vm, VmError};
 
-/// Core library mini (P0-08). Hanya untuk tes, diganti `core-oj` di P2-03.
-const BOOTSTRAP: &[u8] = include_bytes!("../../../java/bootstrap/bootstrap.dex");
-
 pub struct Options {
     pub heap: usize,
     pub trace: bool,
     pub gc_stress: bool,
-    /// DEX boot classpath, berurutan. Kosong berarti core library mini.
+    /// DEX boot classpath, berurutan. Folder berarti semua `.dex` di dalamnya, urut nama.
     pub boot: Vec<PathBuf>,
 }
 
@@ -21,19 +18,14 @@ pub struct Options {
 pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     let data = std::fs::read(path).map_err(|error| error.to_string())?;
     let parse = |data| DexContainer::parse(data).map_err(|error| error.to_string());
-    let boot_data = options
-        .boot
+    let boot_data = boot_files(&options.boot)?
         .iter()
         .map(|path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())))
         .collect::<Result<Vec<_>, _>>()?;
-    let boot = if boot_data.is_empty() {
-        vec![parse(BOOTSTRAP)?]
-    } else {
-        boot_data
-            .iter()
-            .map(|data| parse(data))
-            .collect::<Result<_, _>>()?
-    };
+    let boot = boot_data
+        .iter()
+        .map(|data| parse(data))
+        .collect::<Result<Vec<_>, _>>()?;
     let app = parse(&data)?;
     let mut linker = Linker::new(&boot).map_err(|error| error.to_string())?;
     let loader = linker
@@ -69,4 +61,28 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
         }
         Err(error) => Err(error.to_string()),
     }
+}
+
+fn boot_files(given: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    for path in given {
+        if !path.is_dir() {
+            files.push(path.clone());
+            continue;
+        }
+        let failed = |error| format!("{}: {error}", path.display());
+        let mut inside = Vec::new();
+        for entry in std::fs::read_dir(path).map_err(failed)? {
+            let file = entry.map_err(failed)?.path();
+            if file.extension().is_some_and(|extension| extension == "dex") {
+                inside.push(file);
+            }
+        }
+        inside.sort();
+        files.extend(inside);
+    }
+    if files.is_empty() {
+        return Err("butuh core library: --boot <dex|folder> atau ORATA_BOOT".to_owned());
+    }
+    Ok(files)
 }

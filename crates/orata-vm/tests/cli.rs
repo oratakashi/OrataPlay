@@ -94,6 +94,11 @@ fn disasm_reports_bad_input() {
     assert_eq!(orata_vm(&["disasm"]).status.code(), Some(2));
 }
 
+const MINI: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../java/bootstrap/bootstrap.dex"
+);
+
 fn program(name: &str) -> String {
     format!(
         "{}/tests/fixtures/programs/{name}",
@@ -103,7 +108,14 @@ fn program(name: &str) -> String {
 
 #[test]
 fn run_traces_calls_on_stderr() {
-    let output = orata_vm(&["run", "--trace", &program("java.dex"), "Finally"]);
+    let output = orata_vm(&[
+        "run",
+        "--boot",
+        MINI,
+        "--trace",
+        &program("java.dex"),
+        "Finally",
+    ]);
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("LFinally;.main:"));
     assert!(String::from_utf8_lossy(&output.stdout).starts_with("2\n1\n"));
@@ -112,7 +124,7 @@ fn run_traces_calls_on_stderr() {
 #[test]
 fn run_reports_bad_input() {
     let dex = program("java.dex");
-    let output = orata_vm(&["run", &dex, "TidakAda"]);
+    let output = orata_vm(&["run", "--boot", MINI, &dex, "TidakAda"]);
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("TidakAda"));
     let bad: [&[&str]; 3] = [
@@ -126,19 +138,17 @@ fn run_reports_bad_input() {
 }
 
 #[test]
-fn boot_option_replaces_the_mini_core_library() {
-    let bootstrap = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../java/bootstrap/bootstrap.dex"
-    );
-    let program = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/programs/java.dex"
-    );
-    let output = orata_vm(&["run", "--boot", bootstrap, program, "Bits"]);
-    assert!(output.status.success(), "{output:?}");
-
+fn boot_accepts_a_folder_and_is_required() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../java/bootstrap");
+    let program = &program("java.dex");
+    let output = orata_vm(&["run", "--boot", folder, program, "Bits"]);
+    assert_eq!(output.status.code(), Some(0));
     let output = orata_vm(&["run", "--boot", "tidak-ada.dex", program, "Bits"]);
-    assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("tidak-ada.dex"));
+    let output = Command::new(env!("CARGO_BIN_EXE_orata-vm"))
+        .args(["run", program, "Bits"])
+        .env_remove("ORATA_BOOT")
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&output.stderr).contains("ORATA_BOOT"));
 }

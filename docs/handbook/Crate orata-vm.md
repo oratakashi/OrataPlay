@@ -78,7 +78,7 @@ powershell -ExecutionPolicy Bypass -File crates/orata-vm/tests/fixtures/interp/m
 
 ## Kelas bootstrap
 
-`java/bootstrap` berisi core library mini yang ditulis sendiri: sebagian `java.lang`, `java.io`, dan `java.util`. Hanya untuk tes, dan diganti `core-oj` di P2-03. Batasnya:
+`java/bootstrap` berisi core library mini yang ditulis sendiri: sebagian `java.lang`, `java.io`, dan `java.util`. Hanya untuk tes: `orata-vm` tidak lagi membawanya, dan image `core-oj` tidak ada di CI. Batasnya:
 
 - Yang dirujuk program uji tetapi belum ada diawali `!` di `crates/orata-vm/tests/fixtures/programs/jdk-refs.txt`. Memanggilnya melempar `NoSuchMethodError`.
 - `String.split` hanya untuk pemisah satu karakter, `printStackTrace` tanpa baris frame, dan `getSimpleName` meleset untuk kelas anonim dan lokal.
@@ -105,10 +105,10 @@ Kalau daftar rujukan JDK berubah, jalankan tes sekali dengan `$env:ORATA_BLESS =
 ## CLI
 
 ```powershell
-cargo run --release -p orata-vm -- run crates/orata-vm/tests/fixtures/programs/java.dex Lambdas
+cargo run --release -p orata-vm -- run --boot java/bootstrap/bootstrap.dex crates/orata-vm/tests/fixtures/programs/java.dex Lambdas
 ```
 
-`run` menerima `--heap-mb N`, `--trace` (setiap pemanggilan ditulis ke stderr), dan `--gc-stress`. Exit code-nya milik program; exception yang tidak tertangkap menjadi 1.
+`run` butuh boot classpath: `--boot <file.dex atau folder>` (boleh diulang, folder dibaca urut nama), atau env `ORATA_BOOT` kalau `--boot` tidak ada. Ia juga menerima `--heap-mb N`, `--trace` (setiap pemanggilan ditulis ke stderr), dan `--gc-stress`. Exit code-nya milik program; exception yang tidak tertangkap menjadi 1.
 
 ```powershell
 cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
@@ -126,7 +126,13 @@ python tools/system-image/natives.py \\wsl.localhost\Ubuntu-24.04\home\oratakash
 
 ### Boot classpath asli (P2-03)
 
-`orata-vm run --boot <file.dex> ...` mengganti core library mini dengan DEX lain, berurutan. Dengan `core-oj`, `core-libart`, `okhttp`, `bouncycastle`, `apache-xml`, dan `core-icu4j` dari image P2-01, ke-50 program uji Fase 0 memberi stdout dan exit code yang sama dengan JVM. Core library mini masih jadi default, karena image-nya tidak ada di repo dan CI.
+Folder `boot` milik system image berisi DEX semua boot jar. Di atasnya ke-50 program uji Fase 0 memberi stdout dan exit code yang sama dengan JVM. CI tidak punya image, jadi jalur ini diuji lokal:
+
+```powershell
+$env:ORATA_BOOT = "\\wsl.localhost\Ubuntu-24.04\home\oratakashi\android\orata-image\boot"; cargo test -p orata-vm --test programs on_core_oj
+```
+
+Memuat semua boot jar memakan sekitar 0,6 detik per proses pada build release, dan 7 detik pada build debug.
 
 Native-nya dibagi per berkas di `src/interp/`:
 
