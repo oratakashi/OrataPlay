@@ -388,9 +388,9 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 ### Milestone 2D: Piksel dan klik
 
 **P2-08 Render (L)**
-- [ ] Trait grafis milik sendiri, dengan Skia CPU di belakangnya.
+- [x] Trait grafis milik sendiri, dengan Skia CPU di belakangnya.
 - [ ] `Canvas`, `Paint`, `Path`, `Bitmap`, `Matrix`, decode gambar, `Typeface`, serta text layout dengan shaping dan pemotongan baris.
-- [ ] Jalur gambar software lebih dulu. `RenderNode` ditangani secukupnya supaya `View` bisa tampil.
+- [x] Jalur gambar software lebih dulu. `RenderNode` ditangani secukupnya supaya `View` bisa tampil.
 
 **P2-09 Window (M)**
 - [x] HWND milik broker, frame lewat shared memory (C5), di belakang trait presenter.
