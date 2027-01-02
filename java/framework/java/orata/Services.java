@@ -32,6 +32,7 @@ public final class Services {
         {"package", "android.content.pm.IPackageManager"},
         {"window", "android.view.IWindowManager"},
         {"display", "android.hardware.display.IDisplayManager"},
+        {"user", "android.os.IUserManager"},
         {"input", "android.hardware.input.IInputManager"},
     };
 
@@ -69,7 +70,7 @@ public final class Services {
                         return System.identityHashCode(proxy);
                     case "toString":
                         return "orata:" + type.getName();
-                    default:
+            default:
                         return call(type, method, arguments);
                 }
             }
@@ -88,9 +89,7 @@ public final class Services {
                 ActivityManager.attachApplication(arguments[0]);
                 return null;
             case "IActivityManager.finishAttachApplication":
-                if (ActivityManager.bound != null) {
-                    ActivityManager.bound.run();
-                }
+                ActivityManager.finishAttachApplication();
                 return null;
             case "IDisplayManager.getPreferredWideGamutColorSpaceId":
                 // Layar biasa: ruang warnanya sRGB.
@@ -133,7 +132,29 @@ public final class Services {
                 info.packageName = ActivityManager.application.packageName;
                 info.applicationInfo = ActivityManager.application;
                 return info;
+            case "IPackageManager.getPropertyAsUser":
+                return null;
+            case "IPackageManager.getSdkSandboxPackageName":
+                return null;
+            case "IActivityManager.getContentProvider":
+                return null;
+            case "IUserManager.isUserUnlocked":
+            case "IUserManager.isUserUnlockingOrUnlocked":
+            case "IUserManager.isUserRunning":
+                // Satu pengguna, yang selalu sudah membuka kunci.
+                return true;
+            case "IActivityTaskManager.getActivityClientController":
+                Class<?> controller = Class.forName("android.app.IActivityClientController");
+                return stub(controller).queryLocalInterface(controller.getName());
+            case "IWindowManager.hasNavigationBar":
+                return false;
             default:
+                // Laporan dari activity ("sudah resume", judul task). shortcut: belum ada
+                // yang memakainya; state ke broker dikerjakan di irisan 5.
+                if (type.getSimpleName().equals("IActivityClientController")
+                        && method.getReturnType() == void.class) {
+                    return null;
+                }
                 throw missing(type, method);
         }
     }

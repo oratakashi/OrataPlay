@@ -22,6 +22,10 @@ pub(super) enum Framework {
     Log,
     ThreadId,
     ProcessId,
+    NoConfigurations,
+    LinearPath,
+    FloatOne,
+    FindLoaded,
     Uid,
     Nothing,
     One,
@@ -40,6 +44,157 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    (
+        "Landroid/content/res/AssetManager",
+        "nativeGetResourceConfigurations:(J)[Landroid/content/res/Configuration;",
+        NoConfigurations
+    ),
+    ("Landroid/graphics/Matrix$ExtraNatives", "nCreate:(J)J", One),
+    (
+        "Landroid/graphics/Matrix$ExtraNatives",
+        "nGetNativeFinalizer:()J",
+        Nothing
+    ),
+    ("Landroid/util/PathParser", "nFinalize:(J)V", Nothing),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nGetFullPathProperties:(J[BI)Z",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nGetGroupProperties:(J[FI)Z",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nGetRootAlpha:(J)F",
+        FloatOne
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "registerNativeFree:(J)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "registerNativeAllocation:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetName:(JLjava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/util/VirtualRefBasePtr",
+        "nIncStrong:(J)V",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/util/VirtualRefBasePtr",
+        "nDecStrong:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nAddChild:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nUpdateFullPathFillGradient:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nUpdateFullPathStrokeGradient:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nUpdateFullPathProperties:(JFIFIFFFFFIII)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nUpdateGroupProperties:(JFFFFFFF)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Path", "nInit:()J", One),
+    ("Landroid/graphics/Path", "nInit:(J)J", One),
+    ("Landroid/graphics/Path", "nGetFinalizer:()J", Nothing),
+    ("Landroid/graphics/Path", "nReset:(J)V", Nothing),
+    ("Landroid/graphics/Path", "nMoveTo:(JFF)V", Nothing),
+    ("Landroid/graphics/Path", "nLineTo:(JFF)V", Nothing),
+    ("Landroid/graphics/Path", "nCubicTo:(JFFFFFF)V", Nothing),
+    ("Landroid/graphics/Path", "nQuadTo:(JFFFF)V", Nothing),
+    ("Landroid/graphics/Path", "nClose:(J)V", Nothing),
+    ("Landroid/graphics/Path", "nRewind:(J)V", Nothing),
+    ("Landroid/graphics/Path", "nApproximate:(JF)[F", LinearPath),
+    (
+        "Landroid/graphics/Paint",
+        "nGetNativeFinalizer:()J",
+        Nothing
+    ),
+    (
+        "Landroid/util/EventLog",
+        "writeEvent:(I[Ljava/lang/Object;)I",
+        Nothing
+    ),
+    ("Landroid/util/EventLog", "writeEvent:(II)I", Nothing),
+    ("Landroid/util/EventLog", "writeEvent:(IJ)I", Nothing),
+    ("Landroid/util/EventLog", "writeEvent:(IF)I", Nothing),
+    (
+        "Landroid/util/EventLog",
+        "writeEvent:(ILjava/lang/String;)I",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "hintActivityLaunch:()V",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/ApplicationSharedMemory",
+        "nativeGetCurrentAnimatorScale:(J)F",
+        FloatOne
+    ),
+    (
+        "Landroid/tracing/perfetto/DataSource",
+        "nativeRegisterDataSource:(JIZZZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/tracing/perfetto/DataSource",
+        "nativeCreate:(Landroid/tracing/perfetto/DataSource;Ljava/lang/String;)J",
+        One
+    ),
+    (
+        "Landroid/tracing/perfetto/DataSource",
+        "nativeGetFinalizer:()J",
+        Nothing
+    ),
+    (
+        "Landroid/tracing/perfetto/DataSource",
+        "nativePerfettoDsTraceIterateBegin:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/tracing/perfetto/Producer",
+        "nativePerfettoProducerInit:(II)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetDisplayDensityDpi:(I)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "updateProcessState:(I)V",
+        Nothing
+    ),
     (
         "Llibcore/io/Linux",
         "setxattr:(Ljava/lang/String;Ljava/lang/String;[BI)V",
@@ -341,6 +496,413 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "isDirectlyHandlingTransactionNative:()Z",
         Nothing
     ),
+    // Properti yang ditulis view. shortcut: yang di luar `nodes.rs` tidak disimpan (P2-08).
+    (
+        "Landroid/graphics/RenderNode",
+        "nAddAnimator:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nClearStretch:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nDiscardDisplayList:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nEndAllAnimators:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nForceEndAnimators:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nOffsetLeftAndRight:(JI)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nOffsetTopAndBottom:(JI)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nRequestPositionUpdates:(JLjava/lang/ref/WeakReference;)V",
+        Nothing
+    ),
+    ("Landroid/graphics/RenderNode", "nResetPivot:(J)Z", Nothing),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetAllowForceDark:(JZ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetAmbientShadowColor:(JI)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetAnimationMatrix:(JJ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetBackdropRenderEffect:(JJ)Z",
+        Nothing
+    ),
+    ("Landroid/graphics/RenderNode", "nSetBottom:(JI)Z", Nothing),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetCameraDistance:(JF)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetClipBounds:(JIIII)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetClipBoundsEmpty:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetHasOverlappingRendering:(JZ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetIsTextureView:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetLayerPaint:(JJ)Z",
+        Nothing
+    ),
+    ("Landroid/graphics/RenderNode", "nSetLeft:(JI)Z", Nothing),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetLeftTopRightBottom:(JIIII)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetOutlineEmpty:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetOutlineNone:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetOutlinePath:(JJF)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetOutlineRoundRect:(JIIIIFF)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetProjectBackwards:(JZ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetProjectionReceiver:(JZ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetRenderEffect:(JJ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetRevealClip:(JZFFF)Z",
+        Nothing
+    ),
+    ("Landroid/graphics/RenderNode", "nSetRight:(JI)Z", Nothing),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetSpotShadowColor:(JI)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetStaticMatrix:(JJ)Z",
+        Nothing
+    ),
+    ("Landroid/graphics/RenderNode", "nSetTop:(JI)Z", Nothing),
+    (
+        "Landroid/graphics/RenderNode",
+        "nSetUsageHint:(JI)V",
+        Nothing
+    ),
+    ("Landroid/graphics/RenderNode", "nStretch:(JFFFF)Z", Nothing),
+    (
+        "Landroid/graphics/RenderNode",
+        "nGetNativeFinalizer:()J",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nReset:(J)V", Nothing),
+    ("Landroid/graphics/Paint", "nSet:(JJ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetAlpha:(JI)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetAntiAlias:(JZ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetColor:(JI)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetColor:(JJJ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetColorFilter:(JJ)J", Nothing),
+    ("Landroid/graphics/Paint", "nSetDither:(JZ)V", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetElegantTextHeight:(JI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nSetEndHyphenEdit:(JI)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nSetFakeBoldText:(JZ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetFilterBitmap:(JZ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetFlags:(JI)V", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetFontFeatureSettings:(JLjava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nSetFontVariationOverride:(JJ)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nSetHinting:(JI)V", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetLetterSpacing:(JF)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nSetLinearText:(JZ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetMaskFilter:(JJ)J", Nothing),
+    ("Landroid/graphics/Paint", "nSetPathEffect:(JJ)J", Nothing),
+    ("Landroid/graphics/Paint", "nSetShader:(JJ)J", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetShadowLayer:(JFFFJJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nSetStartHyphenEdit:(JI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nSetStrikeThruText:(JZ)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nSetStrokeCap:(JI)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetStrokeJoin:(JI)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetStrokeMiter:(JF)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetStrokeWidth:(JF)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetStyle:(JI)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetSubpixelText:(JZ)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetTextAlign:(JI)V", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetTextLocales:(JLjava/lang/String;)I",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nSetTextLocalesByMinikinLocaleListId:(JI)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nSetTextScaleX:(JF)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetTextSize:(JF)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetTextSkewX:(JF)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetTypeface:(JJ)V", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetUnderlineText:(JZ)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nSetWordSpacing:(JF)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetXfermode:(JI)V", Nothing),
+    ("Landroid/graphics/Paint", "nSetXfermode:(JJ)V", Nothing),
+    ("Landroid/graphics/Paint", "nInit:()J", One),
+    ("Landroid/graphics/Paint", "nInitWithPaint:(J)J", One),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetAllowCaching:(JZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetAntiAlias:(JZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetFillAlpha:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetFillColor:(JI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetName:(JLjava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetPathData:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetPathString:(JLjava/lang/String;I)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetPivotX:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetPivotY:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetRendererViewportSize:(JFF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetRootAlpha:(JF)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetRotation:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetScaleX:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetScaleY:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetStrokeAlpha:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetStrokeColor:(JI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetStrokeWidth:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetTranslateX:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetTranslateY:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetTrimPathEnd:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetTrimPathOffset:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nSetTrimPathStart:(JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateClipPath:()J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateClipPath:(J)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateFullPath:()J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateFullPath:(J)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateGroup:()J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateGroup:(J)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateTree:(J)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nCreateTreeFromCopy:(JJ)J",
+        One
+    ),
+    ("Landroid/util/PathParser", "nSetPathData:(JJ)V", Nothing),
+    ("Landroid/util/PathParser", "nCreateEmptyPathData:()J", One),
+    ("Landroid/util/PathParser", "nCreatePathData:(J)J", One),
+    (
+        "Landroid/util/PathParser",
+        "nCreatePathDataFromString:(Ljava/lang/String;I)J",
+        One
+    ),
     ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
     ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
     (
@@ -356,7 +918,7 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
         "Ljava/lang/VMClassLoader",
         "findLoadedClass:(Ljava/lang/ClassLoader;Ljava/lang/String;)Ljava/lang/Class;",
-        Nothing
+        FindLoaded
     ),
     (
         "Ljava/lang/Class",
@@ -499,6 +1061,26 @@ impl Cx<'_, '_, '_, '_> {
                 }
                 Ok((array.0.into(), array))
             }
+            // `Path.approximate`: tripel (pecahan, x, y). shortcut: geometri `Path` belum
+            // disimpan, jadi selalu garis lurus (0,0)-(1,1); kurva animasi menyusul (P2-08).
+            Framework::LinearPath => {
+                let class = self.boot_class("[F")?;
+                let array = self.new_array(class, 6)?;
+                for (index, value) in (0..).zip([0.0_f32, 0.0, 0.0, 1.0, 1.0, 1.0]) {
+                    let slot = self.vm().element(array, index);
+                    let (offset, ty) = self.check(slot)?;
+                    self.vm()
+                        .write_raw(array, offset, ty, value.to_bits().into());
+                }
+                Ok((array.0.into(), array))
+            }
+            // Daftar ukuran layar yang punya resource sendiri, hanya untuk dilaporkan ke
+            // system server. shortcut: kosong, sampai ukuran window bisa berubah (P2-09).
+            Framework::NoConfigurations => {
+                let class = self.boot_class("[Landroid/content/res/Configuration;")?;
+                let array = self.new_array(class, 0)?;
+                Ok((array.0.into(), array))
+            }
             // shortcut: kelas anggota butuh anotasi DEX, yang belum dibaca.
             Framework::NoClasses => {
                 let class = self.boot_class("[Ljava/lang/Class;")?;
@@ -518,6 +1100,26 @@ impl Cx<'_, '_, '_, '_> {
             // Heap tidak memindahkan objek, jadi referensinya sekaligus alamatnya.
             Framework::AddressOf => number(arguments.get(1).map_or(0, |a| a.1.0.into())),
             Framework::ThreadId => number(self.tid.into()),
+            // Kelas aplikasi tidak lewat `DexFile`: loader `ClassLoader` mana pun menemukannya
+            // di sini. Boot loader tidak, supaya ia bertanya lewat jalurnya sendiri.
+            Framework::FindLoaded => {
+                let object = |at: usize| arguments.get(at).map_or(ObjRef::NULL, |a| a.1);
+                if object(0).is_null() {
+                    return number(0);
+                }
+                let units = self.units(object(1))?;
+                let name = String::from_utf16_lossy(&units).replace('.', "/");
+                let loader = self.vm().linker.newest_loader();
+                match self.vm().linker.load_class(loader, &format!("L{name};")) {
+                    Ok(class) => {
+                        let prepared = self.vm().prepare(class);
+                        let found = self.check(prepared)?;
+                        Ok((found.0.into(), found))
+                    }
+                    Err(_) => number(0),
+                }
+            }
+            Framework::FloatOne => number(1.0_f32.to_bits().into()),
             // UID aplikasi, sama dengan `getuid`.
             Framework::Uid => number(10_000),
             Framework::ProcessId => number(std::process::id().into()),

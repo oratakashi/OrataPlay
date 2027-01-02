@@ -3,6 +3,7 @@
 //! Register yang berisi referensi adalah root GC. Referensi mentah tidak pernah dipegang
 //! melewati alokasi kecuali sudah ada di register atau di handle.
 
+mod annotations;
 mod arith;
 mod asset_files;
 mod assets;
@@ -15,6 +16,7 @@ mod handles;
 mod lang;
 mod mapped;
 mod monitor;
+mod nodes;
 mod os;
 mod parcel;
 mod platform;
@@ -136,6 +138,7 @@ enum Native {
     Memory(mapped::Memory),
     Regex(regex::RegexCall),
     Font(fonts::FontCall),
+    Node(nodes::NodeCall),
     Os(os::Os),
     Icu(charset::Icu),
 }
@@ -260,6 +263,9 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in fonts::NATIVES {
         registry.register(*name, Native::Font(*native));
     }
+    for (name, native) in nodes::NATIVES {
+        registry.register(*name, Native::Node(*native));
+    }
     for (name, native) in mapped::NATIVES {
         registry.register(*name, Native::Memory(*native));
     }
@@ -315,6 +321,7 @@ pub(crate) struct Machine<'a> {
     pub(crate) files: files::Files,
     pub(crate) mappings: mapped::Mappings,
     pub(crate) fonts: fonts::Fonts,
+    pub(crate) nodes: nodes::Nodes,
     pub(crate) regexes: regex::Regexes,
     queues: Vec<framework::Queue>,
     parcels: Vec<Option<parcel::Parcel>>,
@@ -342,6 +349,7 @@ impl Machine<'_> {
             files: Default::default(),
             mappings: Default::default(),
             fonts: Default::default(),
+            nodes: Default::default(),
             regexes: Default::default(),
             queues: Vec::new(),
             parcels: Vec::new(),

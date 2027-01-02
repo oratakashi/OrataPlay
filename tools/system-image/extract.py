@@ -37,6 +37,10 @@ PATTERNS = APPS + [
     "product/overlay/framework-res__*.apk",
     "product/overlay/Settings__*.apk",
     "product/overlay/DocumentsUIOverlay.apk",
+    # Compat change tiap aplikasi, yang di Android dibaca `platform_compat`.
+    "system/etc/compatconfig/*.xml",
+    "system_ext/etc/compatconfig/*.xml",
+    "apex/*/etc/compatconfig/*.xml",
     # Font.
     "system/fonts/*",
     "system/etc/fonts.xml",

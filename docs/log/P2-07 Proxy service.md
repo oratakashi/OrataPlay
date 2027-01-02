@@ -76,3 +76,29 @@ Fixture `Launch` lulus dan masuk daftar tes: proses aplikasi berjalan dari `Acti
 - Folder data terlihat sebagai `/data/data/app`, bukan `/data/data/<paket>`.
 - Memori puncak `Launch` di PC pengembang: 136 MB private, 144 MB working set, 1,9 detik. Batas PERF-02 150 MB, jadi sisanya tipis.
 - **Belum:** aplikasi dengan `classes.dex` sendiri (`run` belum memuatnya), dan belum ada activity (irisan 4).
+
+### Irisan 4: activity sampai resume, rencana (2027-01-02)
+
+Sebelum menulis kode.
+
+1. `run --apk` memuat `classes*.dex` dari APK ke loader aplikasi, dan `findLoadedClass` mencarinya di sana.
+2. Fixture APK mendapat satu `Activity` (dan `Application`) berkode.
+3. `orata.ActivityManager` mengirim `ClientTransaction` berisi `LaunchActivityItem` dan `ResumeActivityItem` lewat `IApplicationThread.scheduleTransaction`, jalur yang dipakai system server.
+4. Native dan method service yang kurang diisi mengikuti log, sampai `onResume`.
+
+Window dan gambar belum: irisan 5, P2-08, dan P2-09.
+
+### Irisan 4 selesai: sampai `onResume` (2027-01-02)
+
+Fixture `Launch` sekarang mencetak `Application.onCreate`, `onCreate`, `onStart`, dan `onResume` dari kelas di dalam APK.
+
+- `run --apk` memuat `classes*.dex` ke loader aplikasi.
+- Anotasi field dan nilai default anotasi dibaca dari DEX (`annotations.rs`); `Settings` butuh keduanya.
+- `orata.ActivityManager` mengirim `LaunchActivityItem` dan `ResumeActivityItem`, dan daftar compat change yang mati dibaca dari `compatconfig`.
+- Properti `RenderNode` disimpan (`nodes.rs`) karena `View` membacanya balik. `Paint`, `Path`, `Matrix`, dan `VectorDrawable` hanya punya handle; penulisnya diabaikan.
+- `Path.approximate` selalu garis lurus, jadi kurva animasi belum benar.
+- Fixture memakai `Theme.Material.NoActionBar`. Tema dengan action bar belum dicoba sampai selesai.
+- Activity keluar di `onResume`, sebelum window ditambahkan. `IActivityClientController` menjawab kosong; state ke broker di irisan 5.
+- `extract.py` sekarang ikut menyalin `compatconfig`. Image yang sudah diekstrak perlu diekstrak ulang; skrip yang diubah sudah dicoba ke folder sementara (441 file, 22 file compat).
+- Memori puncak `Launch`: 144 MB private, 151 MB working set, 2,1 detik (PERF-02: 150 MB private).
+- `cargo test --workspace`, clippy, dan `cargo deny` lulus. Inventaris: 745 dari 6303 native ada.

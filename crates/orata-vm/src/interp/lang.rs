@@ -37,6 +37,9 @@ pub(super) enum Lang {
     Pow,
     Floor,
     Ceil,
+    /// Fungsi `Math` satu dan dua argumen yang hasilnya sama dengan pustaka platform.
+    Math1(fn(f64) -> f64),
+    Math2(fn(f64, f64) -> f64),
     ClassName,
     IsInstance,
     IsAssignableFrom,
@@ -47,8 +50,8 @@ pub(super) enum Lang {
 }
 
 macro_rules! natives {
-    ($($class:literal $method:literal => $native:ident,)+) => {
-        &[$((concat!("Ljava/lang/", $class, ";.", $method), Lang::$native),)+]
+    ($($class:literal $method:literal => $native:ident $(($inner:expr))?,)+) => {
+        &[$((concat!("Ljava/lang/", $class, ";.", $method), Lang::$native $(($inner))?),)+]
     };
 }
 
@@ -77,6 +80,24 @@ pub(super) const NATIVES: &[(&str, Lang)] = natives! {
     "Math" "pow:(DD)D" => Pow,
     "Math" "floor:(D)D" => Floor,
     "Math" "ceil:(D)D" => Ceil,
+    "Math" "exp:(D)D" => Math1(f64::exp),
+    "Math" "expm1:(D)D" => Math1(f64::exp_m1),
+    "Math" "log:(D)D" => Math1(f64::ln),
+    "Math" "log10:(D)D" => Math1(f64::log10),
+    "Math" "log1p:(D)D" => Math1(f64::ln_1p),
+    "Math" "cbrt:(D)D" => Math1(f64::cbrt),
+    "Math" "sin:(D)D" => Math1(f64::sin),
+    "Math" "cos:(D)D" => Math1(f64::cos),
+    "Math" "tan:(D)D" => Math1(f64::tan),
+    "Math" "asin:(D)D" => Math1(f64::asin),
+    "Math" "acos:(D)D" => Math1(f64::acos),
+    "Math" "atan:(D)D" => Math1(f64::atan),
+    "Math" "sinh:(D)D" => Math1(f64::sinh),
+    "Math" "cosh:(D)D" => Math1(f64::cosh),
+    "Math" "tanh:(D)D" => Math1(f64::tanh),
+    "Math" "rint:(D)D" => Math1(f64::round_ties_even),
+    "Math" "atan2:(DD)D" => Math2(f64::atan2),
+    "Math" "hypot:(DD)D" => Math2(f64::hypot),
     "Class" "getName:()Ljava/lang/String;" => ClassName,
     "Class" "isInstance:(Ljava/lang/Object;)Z" => IsInstance,
     "Class" "isAssignableFrom:(Ljava/lang/Class;)Z" => IsAssignableFrom,
@@ -418,6 +439,8 @@ impl Cx<'_, '_, '_, '_> {
             }
             Lang::Floor => real(double(0).floor()),
             Lang::Ceil => real(double(0).ceil()),
+            Lang::Math1(function) => real(function(double(0))),
+            Lang::Math2(function) => real(function(double(0), double(2))),
             Lang::ClassName => {
                 let class = self.represented(object(0))?;
                 let descriptor = self.vm().linker.descriptor(class);
