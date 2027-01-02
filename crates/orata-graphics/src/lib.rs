@@ -2,7 +2,11 @@
 
 #![forbid(unsafe_code)]
 
+mod matrix;
+
 use std::cell::RefCell;
+
+pub use matrix::Matrix;
 
 use skia_safe::QuickReject;
 use skia_safe::{
@@ -173,6 +177,7 @@ pub enum Op {
     /// Derajat, searah jarum jam.
     Rotate(f32),
     Skew(f32, f32),
+    Concat(Matrix),
     /// `rect` berurutan kiri, atas, kanan, bawah. `outside` menyisakan bagian di luarnya.
     Clip {
         rect: [f32; 4],
@@ -232,6 +237,9 @@ impl State {
                 }
                 Op::Skew(x, y) => {
                     canvas.skew((x, y));
+                }
+                Op::Concat(matrix) => {
+                    canvas.concat(&matrix.skia());
                 }
                 Op::Clip {
                     rect: [left, top, right, bottom],

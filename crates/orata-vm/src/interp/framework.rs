@@ -45,6 +45,37 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    ("Landroid/graphics/text/LineBreaker", "nInit:(IIZ[IZ)J", One),
+    (
+        "Landroid/graphics/text/LineBreaker",
+        "nGetReleaseFunc:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/text/LineBreaker",
+        "nGetReleaseResultFunc:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/text/LineBreaker",
+        "nGetLineFlag:(JI)I",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/text/MeasuredText",
+        "nGetReleaseFunc:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/text/MeasuredText$Builder",
+        "nFreeBuilder:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/text/MeasuredText",
+        "nGetMemoryUsage:(J)I",
+        Nothing
+    ),
     (
         "Landroid/graphics/ImageDecoder",
         "nGetColorSpace:(J)Landroid/graphics/ColorSpace;",
@@ -151,7 +182,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nativeGetResourceConfigurations:(J)[Landroid/content/res/Configuration;",
         NoConfigurations
     ),
-    ("Landroid/graphics/Matrix$ExtraNatives", "nCreate:(J)J", One),
     (
         "Landroid/graphics/Matrix$ExtraNatives",
         "nGetNativeFinalizer:()J",

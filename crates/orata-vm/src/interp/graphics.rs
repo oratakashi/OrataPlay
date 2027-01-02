@@ -5,6 +5,7 @@
 use orata_graphics::{Bitmap, Blend, Brush, Font, Op, State};
 
 use super::Exec;
+use super::matrix::{How, MatrixCall, Shape};
 use super::thread::Cx;
 use crate::heap::ObjRef;
 use crate::vm::VmError;
@@ -63,68 +64,119 @@ pub(super) enum GraphicsCall {
     DecoderDecode,
     DecoderClose,
     DecoderMimeType,
+    Matrix(MatrixCall),
+    MeasureBuilder,
+    StyleRun,
+    ReplacementRun,
+    BuildMeasured,
+    MeasuredWidth,
+    MeasuredCharWidth,
+    BreakLines,
+    LineCount,
+    LineOffset,
+    LineWidth,
+    LineAscent,
+    LineDescent,
     DrawRoundRect,
     CreateColorFilter,
     PaintColorFilter,
 }
 
 macro_rules! graphics {
-    ($($class:literal $method:literal => $call:ident,)+) => {
-        &[$((concat!("Landroid/graphics/", $class, ";.", $method), GraphicsCall::$call),)+]
+    ($($class:literal $method:literal => $call:expr,)+) => {
+        &[$((concat!("Landroid/graphics/", $class, ";.", $method), $call),)+]
     };
 }
 
 pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
-    "Bitmap" "nativeCreate:([IIIIIIZJ)Landroid/graphics/Bitmap;" => CreateBitmap,
-    "Bitmap" "nativeGetPixel:(JII)I" => GetPixel,
-    "Bitmap" "nativeConfig:(J)I" => Config,
-    "Canvas" "nInitRaster:(J)J" => CreateCanvas,
-    "BaseCanvas" "nDrawColor:(JII)V" => DrawColor,
-    "BaseCanvas" "nDrawRect:(JFFFFJ)V" => DrawRect,
-    "Paint" "nInit:()J" => PaintNew,
-    "Paint" "nInitWithPaint:(J)J" => PaintCopy,
-    "Paint" "nReset:(J)V" => PaintReset,
-    "Paint" "nSet:(JJ)V" => PaintSet,
-    "Paint" "nSetColor:(JI)V" => PaintColor,
-    "Paint" "nSetAlpha:(JI)V" => PaintAlpha,
-    "Paint" "nSetAntiAlias:(JZ)V" => PaintAntiAlias,
-    "Paint" "nGetFlags:(J)I" => PaintFlags,
-    "Paint" "nSetFlags:(JI)V" => PaintSetFlags,
-    "Paint" "nGetTextSize:(J)F" => PaintTextSize,
-    "Paint" "nSetTextSize:(JF)V" => PaintSetTextSize,
-    "Paint" "nAscent:(J)F" => Ascent,
-    "Paint" "nDescent:(J)F" => Descent,
-    "Paint" "nGetTextAdvances:(JLjava/lang/String;IIIII[FI)F" => TextAdvances,
-    "BaseCanvas" "nDrawText:(JLjava/lang/String;IIFFIJ)V" => DrawText,
-    "Canvas" "nGetWidth:(J)I" => Width,
-    "Canvas" "nGetHeight:(J)I" => Height,
-    "Canvas" "nSave:(JI)I" => Save,
-    "Canvas" "nRestore:(J)Z" => Restore,
-    "Canvas" "nRestoreToCount:(JI)V" => RestoreToCount,
-    "Canvas" "nGetSaveCount:(J)I" => SaveCount,
-    "Canvas" "nTranslate:(JFF)V" => Translate,
-    "Canvas" "nScale:(JFF)V" => Scale,
-    "Canvas" "nRotate:(JF)V" => Rotate,
-    "Canvas" "nSkew:(JFF)V" => Skew,
-    "Canvas" "nClipRect:(JFFFFI)Z" => ClipRect,
-    "Canvas" "nQuickReject:(JFFFF)Z" => QuickReject,
-    "Paint" "nGetRunCharacterAdvance:(J[CIIIIZI[FILandroid/graphics/RectF;Landroid/graphics/Paint$RunInfo;)F" => RunAdvance,
-    "Paint" "nGetFontMetricsIntForText:(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => FontMetricsForText,
-    "Canvas" "nGetClipBounds:(JLandroid/graphics/Rect;)Z" => ClipBounds,
-    "Paint" "nGetFontMetricsIntForText:(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => FontMetricsForText,
-    "BaseCanvas" "nDrawRoundRect:(JFFFFFFJ)V" => DrawRoundRect,
-    "BlendModeColorFilter" "native_CreateBlendModeFilter:(II)J" => CreateColorFilter,
-    "PorterDuffColorFilter" "native_CreateBlendModeFilter:(II)J" => CreateColorFilter,
-    "Paint" "nSetColorFilter:(JJ)J" => PaintColorFilter,
-    "BaseCanvas" "nDrawText:(J[CIIFFIJ)V" => DrawChars,
-    "BitmapFactory" "nativeDecodeByteArray:([BIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;" => Decode,
-    "BaseCanvas" "nDrawBitmap:(JJFFJIII)V" => DrawBitmap,
-    "BaseCanvas" "nDrawBitmap:(JJFFFFFFFFJII)V" => DrawBitmapRect,
-    "ImageDecoder" "nCreate:(JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;" => DecoderCreate,
-    "ImageDecoder" "nDecodeBitmap:(JLandroid/graphics/ImageDecoder;ZIILandroid/graphics/Rect;ZIZZZJZJ)Landroid/graphics/Bitmap;" => DecoderDecode,
-    "ImageDecoder" "nClose:(J)V" => DecoderClose,
-    "ImageDecoder" "nGetMimeType:(J)Ljava/lang/String;" => DecoderMimeType,
-    "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => FontMetricsInt,
+    "Bitmap" "nativeCreate:([IIIIIIZJ)Landroid/graphics/Bitmap;" => GraphicsCall::CreateBitmap,
+    "Bitmap" "nativeGetPixel:(JII)I" => GraphicsCall::GetPixel,
+    "Bitmap" "nativeConfig:(J)I" => GraphicsCall::Config,
+    "Canvas" "nInitRaster:(J)J" => GraphicsCall::CreateCanvas,
+    "BaseCanvas" "nDrawColor:(JII)V" => GraphicsCall::DrawColor,
+    "BaseCanvas" "nDrawRect:(JFFFFJ)V" => GraphicsCall::DrawRect,
+    "Paint" "nInit:()J" => GraphicsCall::PaintNew,
+    "Paint" "nInitWithPaint:(J)J" => GraphicsCall::PaintCopy,
+    "Paint" "nReset:(J)V" => GraphicsCall::PaintReset,
+    "Paint" "nSet:(JJ)V" => GraphicsCall::PaintSet,
+    "Paint" "nSetColor:(JI)V" => GraphicsCall::PaintColor,
+    "Paint" "nSetAlpha:(JI)V" => GraphicsCall::PaintAlpha,
+    "Paint" "nSetAntiAlias:(JZ)V" => GraphicsCall::PaintAntiAlias,
+    "Paint" "nGetFlags:(J)I" => GraphicsCall::PaintFlags,
+    "Paint" "nSetFlags:(JI)V" => GraphicsCall::PaintSetFlags,
+    "Paint" "nGetTextSize:(J)F" => GraphicsCall::PaintTextSize,
+    "Paint" "nSetTextSize:(JF)V" => GraphicsCall::PaintSetTextSize,
+    "Paint" "nAscent:(J)F" => GraphicsCall::Ascent,
+    "Paint" "nDescent:(J)F" => GraphicsCall::Descent,
+    "Paint" "nGetTextAdvances:(JLjava/lang/String;IIIII[FI)F" => GraphicsCall::TextAdvances,
+    "BaseCanvas" "nDrawText:(JLjava/lang/String;IIFFIJ)V" => GraphicsCall::DrawText,
+    "Canvas" "nGetWidth:(J)I" => GraphicsCall::Width,
+    "Canvas" "nGetHeight:(J)I" => GraphicsCall::Height,
+    "Canvas" "nSave:(JI)I" => GraphicsCall::Save,
+    "Canvas" "nRestore:(J)Z" => GraphicsCall::Restore,
+    "Canvas" "nRestoreToCount:(JI)V" => GraphicsCall::RestoreToCount,
+    "Canvas" "nGetSaveCount:(J)I" => GraphicsCall::SaveCount,
+    "Canvas" "nTranslate:(JFF)V" => GraphicsCall::Translate,
+    "Canvas" "nScale:(JFF)V" => GraphicsCall::Scale,
+    "Canvas" "nRotate:(JF)V" => GraphicsCall::Rotate,
+    "Canvas" "nSkew:(JFF)V" => GraphicsCall::Skew,
+    "Canvas" "nClipRect:(JFFFFI)Z" => GraphicsCall::ClipRect,
+    "Canvas" "nQuickReject:(JFFFF)Z" => GraphicsCall::QuickReject,
+    "Paint" "nGetRunCharacterAdvance:(J[CIIIIZI[FILandroid/graphics/RectF;Landroid/graphics/Paint$RunInfo;)F" => GraphicsCall::RunAdvance,
+    "Paint" "nGetFontMetricsIntForText:(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => GraphicsCall::FontMetricsForText,
+    "Canvas" "nGetClipBounds:(JLandroid/graphics/Rect;)Z" => GraphicsCall::ClipBounds,
+    "Paint" "nGetFontMetricsIntForText:(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => GraphicsCall::FontMetricsForText,
+    "BaseCanvas" "nDrawRoundRect:(JFFFFFFJ)V" => GraphicsCall::DrawRoundRect,
+    "BlendModeColorFilter" "native_CreateBlendModeFilter:(II)J" => GraphicsCall::CreateColorFilter,
+    "PorterDuffColorFilter" "native_CreateBlendModeFilter:(II)J" => GraphicsCall::CreateColorFilter,
+    "Paint" "nSetColorFilter:(JJ)J" => GraphicsCall::PaintColorFilter,
+    "BaseCanvas" "nDrawText:(J[CIIFFIJ)V" => GraphicsCall::DrawChars,
+    "BitmapFactory" "nativeDecodeByteArray:([BIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;" => GraphicsCall::Decode,
+    "BaseCanvas" "nDrawBitmap:(JJFFJIII)V" => GraphicsCall::DrawBitmap,
+    "BaseCanvas" "nDrawBitmap:(JJFFFFFFFFJII)V" => GraphicsCall::DrawBitmapRect,
+    "ImageDecoder" "nCreate:(JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;" => GraphicsCall::DecoderCreate,
+    "ImageDecoder" "nDecodeBitmap:(JLandroid/graphics/ImageDecoder;ZIILandroid/graphics/Rect;ZIZZZJZJ)Landroid/graphics/Bitmap;" => GraphicsCall::DecoderDecode,
+    "ImageDecoder" "nClose:(J)V" => GraphicsCall::DecoderClose,
+    "ImageDecoder" "nGetMimeType:(J)Ljava/lang/String;" => GraphicsCall::DecoderMimeType,
+    "text/MeasuredText$Builder" "nInitBuilder:()J" => GraphicsCall::MeasureBuilder,
+    "text/MeasuredText$Builder" "nAddStyleRun:(JJIIZIIZ)V" => GraphicsCall::StyleRun,
+    "text/MeasuredText$Builder" "nAddReplacementRun:(JJIIF)V" => GraphicsCall::ReplacementRun,
+    "text/MeasuredText$Builder" "nBuildMeasuredText:(JJ[CZZZZ)J" => GraphicsCall::BuildMeasured,
+    "text/MeasuredText" "nGetWidth:(JII)F" => GraphicsCall::MeasuredWidth,
+    "text/MeasuredText" "nGetCharWidthAt:(JI)F" => GraphicsCall::MeasuredCharWidth,
+    "text/LineBreaker" "nComputeLineBreaks:(J[CJIFIF[FFI)J" => GraphicsCall::BreakLines,
+    "text/LineBreaker" "nGetLineCount:(J)I" => GraphicsCall::LineCount,
+    "text/LineBreaker" "nGetLineBreakOffset:(JI)I" => GraphicsCall::LineOffset,
+    "text/LineBreaker" "nGetLineWidth:(JI)F" => GraphicsCall::LineWidth,
+    "text/LineBreaker" "nGetLineAscent:(JI)F" => GraphicsCall::LineAscent,
+    "text/LineBreaker" "nGetLineDescent:(JI)F" => GraphicsCall::LineDescent,
+    "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => GraphicsCall::FontMetricsInt,
+    "Matrix$ExtraNatives" "nCreate:(J)J" => GraphicsCall::Matrix(MatrixCall::Create),
+    "Matrix" "nReset:(J)V" => GraphicsCall::Matrix(MatrixCall::Reset),
+    "Matrix" "nSetConcat:(JJJ)V" => GraphicsCall::Matrix(MatrixCall::SetConcat),
+    "Matrix" "nIsIdentity:(J)Z" => GraphicsCall::Matrix(MatrixCall::IsIdentity),
+    "Matrix" "nGetValues:(J[F)V" => GraphicsCall::Matrix(MatrixCall::GetValues),
+    "Matrix" "nSetValues:(J[F)V" => GraphicsCall::Matrix(MatrixCall::SetValues),
+    "Matrix" "nSetRectToRect:(JLandroid/graphics/RectF;Landroid/graphics/RectF;I)Z" => GraphicsCall::Matrix(MatrixCall::RectToRect),
+    "Canvas" "nConcat:(JJ)V" => GraphicsCall::Matrix(MatrixCall::CanvasConcat),
+    "Matrix" "nSet:(JJ)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Set, Shape::Other)),
+    "Matrix" "nPreConcat:(JJ)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Pre, Shape::Other)),
+    "Matrix" "nPostConcat:(JJ)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Post, Shape::Other)),
+    "Matrix" "nSetTranslate:(JFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Set, Shape::Translate)),
+    "Matrix" "nSetScale:(JFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Set, Shape::Scale)),
+    "Matrix" "nSetScale:(JFFFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Set, Shape::ScaleAround)),
+    "Matrix" "nSetRotate:(JF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Set, Shape::Rotate)),
+    "Matrix" "nSetRotate:(JFFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Set, Shape::RotateAround)),
+    "Matrix" "nPreTranslate:(JFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Pre, Shape::Translate)),
+    "Matrix" "nPreScale:(JFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Pre, Shape::Scale)),
+    "Matrix" "nPreScale:(JFFFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Pre, Shape::ScaleAround)),
+    "Matrix" "nPreRotate:(JF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Pre, Shape::Rotate)),
+    "Matrix" "nPreRotate:(JFFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Pre, Shape::RotateAround)),
+    "Matrix" "nPostTranslate:(JFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Post, Shape::Translate)),
+    "Matrix" "nPostScale:(JFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Post, Shape::Scale)),
+    "Matrix" "nPostScale:(JFFFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Post, Shape::ScaleAround)),
+    "Matrix" "nPostRotate:(JF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Post, Shape::Rotate)),
+    "Matrix" "nPostRotate:(JFFF)V" => GraphicsCall::Matrix(MatrixCall::Apply(How::Post, Shape::RotateAround)),
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -160,15 +212,16 @@ const FILTER_BITMAP: u32 = 2;
 /// `Paint` yang belum diberi ukuran.
 const TEXT_SIZE: f32 = 12.0;
 
-struct Canvas {
+pub(super) struct Canvas {
     /// Bitmap yang digambari, kalau ada.
     bitmap: Option<usize>,
-    state: State,
+    pub(super) state: State,
 }
 
 /// Handle adalah nomor urut mulai 1.
 #[derive(Default)]
 pub(crate) struct Graphics {
+    pub(super) matrices: Vec<orata_graphics::Matrix>,
     bitmaps: Vec<Bitmap>,
     /// Gambar milik tiap `ImageDecoder`, sampai ditutup.
     decoders: Vec<Option<(Bitmap, &'static str)>>,
@@ -273,6 +326,19 @@ impl Cx<'_, '_, '_, '_> {
                 }
                 number(0)
             }
+            GraphicsCall::MeasureBuilder
+            | GraphicsCall::StyleRun
+            | GraphicsCall::ReplacementRun
+            | GraphicsCall::BuildMeasured
+            | GraphicsCall::MeasuredWidth
+            | GraphicsCall::MeasuredCharWidth
+            | GraphicsCall::BreakLines
+            | GraphicsCall::LineCount
+            | GraphicsCall::LineOffset
+            | GraphicsCall::LineWidth
+            | GraphicsCall::LineAscent
+            | GraphicsCall::LineDescent => self.text_native(native, arguments),
+            GraphicsCall::Matrix(call) => self.matrix_native(call, arguments),
             // `(canvas, bitmap, kiri, atas, paint, ...)` dalam ukuran asli.
             GraphicsCall::DrawBitmap => {
                 let (left, top) = (f32::from_bits(word(4)), f32::from_bits(word(5)));
@@ -599,7 +665,7 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// Dibaca dari image pada pemakaian pertama.
-    fn font(&mut self) -> Exec<&Font> {
+    pub(super) fn font(&mut self) -> Exec<&Font> {
         if self.vm().machine.graphics.font.is_none() {
             let folder = self.vm().machine.assets.system.clone();
             let font = folder
@@ -686,7 +752,11 @@ impl Cx<'_, '_, '_, '_> {
         Ok(())
     }
 
-    fn canvas(&mut self, slot: usize) -> Exec<&mut Canvas> {
+    pub(super) fn text_size(&mut self, paint: usize) -> Exec<f32> {
+        Ok(self.paint(paint)?.text_size)
+    }
+
+    pub(super) fn canvas(&mut self, slot: usize) -> Exec<&mut Canvas> {
         if slot >= self.vm().machine.graphics.canvases.len() {
             return self.verify_error("handle Canvas tidak dikenal");
         }
@@ -724,7 +794,7 @@ fn utf16(units: &[u64]) -> String {
 /// Lebar maju per satuan UTF-16. Separuh kedua pasangan surrogate bernilai 0.
 ///
 /// shortcut: per karakter tanpa shaping, jadi tanpa kerning, ligatur, dan gabungan diakritik.
-fn advances(font: &Font, units: &[u64], size: f32) -> Vec<f32> {
+pub(super) fn advances(font: &Font, units: &[u64], size: f32) -> Vec<f32> {
     let units = units.iter().map(|&unit| unit as u16);
     let mut advances = Vec::new();
     for decoded in char::decode_utf16(units) {

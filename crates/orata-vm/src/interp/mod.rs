@@ -16,7 +16,11 @@ mod framework;
 mod graphics;
 mod handles;
 mod lang;
+#[cfg(windows)]
+mod lines;
 mod mapped;
+#[cfg(windows)]
+mod matrix;
 mod monitor;
 mod nodes;
 mod os;
@@ -24,6 +28,8 @@ mod parcel;
 mod platform;
 mod reflect;
 mod regex;
+#[cfg(windows)]
+mod text;
 mod theme;
 mod thread;
 mod throw;
@@ -333,6 +339,8 @@ pub(crate) struct Machine<'a> {
     pub(crate) nodes: nodes::Nodes,
     #[cfg(windows)]
     pub(crate) graphics: graphics::Graphics,
+    #[cfg(windows)]
+    pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
     pub(crate) regexes: regex::Regexes,
     queues: Vec<framework::Queue>,
@@ -364,6 +372,8 @@ impl Machine<'_> {
             nodes: Default::default(),
             #[cfg(windows)]
             graphics: Default::default(),
+            #[cfg(windows)]
+            texts: Default::default(),
             activity: None,
             regexes: Default::default(),
             queues: Vec::new(),

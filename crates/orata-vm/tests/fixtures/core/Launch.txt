@@ -13,3 +13,4 @@ Ditekan 88x48 ff5a595b
 ffff0000 ff00ff00 ff0000ff
 32x32
 true
+ff303030

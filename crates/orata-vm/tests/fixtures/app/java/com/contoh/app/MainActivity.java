@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         System.out.println("onCreate " + getApplication().getClass().getName());
+        setContentView(getResources().getIdentifier("screen", "layout", getPackageName()));
     }
 
     @Override
@@ -37,6 +38,7 @@ public class MainActivity extends Activity {
         drawButton();
         drawImage();
         drawResource();
+        drawScreen();
         // shortcut: window belum ada (P2-09), jadi activity selesai sebelum ditambahkan. Keluar
         // sesudah transaksinya tuntas, supaya "sudah resume" sempat dilaporkan.
         finish();
@@ -159,5 +161,16 @@ public class MainActivity extends Activity {
             }
         }
         System.out.println(drawn > 500);
+    }
+
+    /** Seluruh window seukuran layar ponsel. */
+    private void drawScreen() {
+        View decor = getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, 360, 640);
+        Bitmap bitmap = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888);
+        decor.draw(new Canvas(bitmap));
+        System.out.println(Integer.toHexString(bitmap.getPixel(2, 2)));
     }
 }

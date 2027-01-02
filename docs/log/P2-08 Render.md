@@ -88,3 +88,13 @@ Sebelum menulis kode. Activity contoh men-decode PNG kecil dengan `BitmapFactory
 - `ImageView` menggambar PNG dari `BitmapFactory.decodeByteArray` (tepat per piksel) dan ikon bawaan dari resource lewat `ImageDecoder` (32x32). Tes `Launch`.
 - Gambar di-decode Skia. Ukurannya diperiksa terhadap batas bitmap sebelum piksel dialokasikan.
 - Belum: nine-patch (ditolak dengan error), `BitmapFactory.Options`, sumber `InputStream`, `ByteBuffer`, dan file, crop, post processor, serta `Matrix` (jadi `scaleType` yang memakai matriks belum tentu tepat).
+
+## Irisan 7: layar Activity utuh, rencana (2027-01-02)
+
+Irisan 6 sudah di-commit lokal. Sebelum menulis kode. Activity contoh memakai `setContentView` dengan layout XML (teks yang harus dipotong baris, tombol, gambar), lalu seluruh decor view digambar ke bitmap seukuran layar ponsel. Ini yang nanti ditampilkan window (P2-09).
+
+### Irisan 7 selesai (2027-01-02)
+
+- Layar Activity utuh (360x640) dari `setContentView` dan layout XML tergambar: teks tiga baris, `Button`, dan `ImageView`. Tes `Launch` memeriksa warna latarnya; tampilannya diperiksa mata dari dump sementara.
+- Ditambah: `MeasuredText`, `LineBreaker` (titik potong UAX #14, crate `unicode-linebreak` 0.1.5), dan `Matrix` sungguhan beserta `Canvas.concat`. Sebelumnya semua `Matrix` berbagi satu handle kosong.
+- Belum: pemotongan `HIGH_QUALITY` dan `BALANCED` (sekarang greedy), hyphenation, tab stop, indent, rata kiri-kanan, `nGetBounds`, serta `mapPoints`, `mapRect`, dan `invert` pada `Matrix`.
