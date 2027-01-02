@@ -14,7 +14,9 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Security::SECURITY_CAPABILITIES;
 use windows_sys::Win32::System::JobObjects::{
     CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_UILIMIT_READCLIPBOARD,
+    JOB_OBJECT_UILIMIT_WRITECLIPBOARD, JOBOBJECT_BASIC_UI_RESTRICTIONS,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicUIRestrictions,
     JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Memory::{SECTION_MAP_READ, SECTION_MAP_WRITE};
@@ -265,6 +267,20 @@ fn new_job() -> io::Result<OwnedHandle> {
             JobObjectExtendedLimitInformation,
             (&raw const limits).cast(),
             size_of_val(&limits) as u32,
+        )
+    })?;
+    // AppContainer saja tidak menutup clipboard: tanpa ini aplikasi membacanya sendiri,
+    // melewati pemeriksaan fokus di broker.
+    let ui = JOBOBJECT_BASIC_UI_RESTRICTIONS {
+        UIRestrictionsClass: JOB_OBJECT_UILIMIT_READCLIPBOARD | JOB_OBJECT_UILIMIT_WRITECLIPBOARD,
+    };
+    // SAFETY: jenis informasi cocok dengan struktur dan ukurannya.
+    check(unsafe {
+        SetInformationJobObject(
+            job.as_raw_handle(),
+            JobObjectBasicUIRestrictions,
+            (&raw const ui).cast(),
+            size_of_val(&ui) as u32,
         )
     })?;
     Ok(job)

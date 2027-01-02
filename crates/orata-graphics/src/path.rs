@@ -6,6 +6,18 @@ use skia_safe::{PathBuilder, Point, Rect};
 pub struct Path(pub(crate) PathBuilder);
 
 impl Path {
+    /// Dari data path SVG, seperti `android:pathData`. `None` kalau tidak bisa dibaca.
+    pub fn from_svg(data: &str) -> Option<Self> {
+        let path = skia_safe::Path::from_svg(data)?;
+        Some(Self(PathBuilder::new_path(&path)))
+    }
+
+    /// Kotak pembatas: kiri, atas, kanan, bawah.
+    pub fn bounds(&self) -> [f32; 4] {
+        let bounds = *self.0.snapshot().bounds();
+        [bounds.left, bounds.top, bounds.right, bounds.bottom]
+    }
+
     pub fn reset(&mut self) {
         self.0 = PathBuilder::default();
     }

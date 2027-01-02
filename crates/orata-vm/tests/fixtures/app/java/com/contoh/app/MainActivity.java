@@ -55,12 +55,14 @@ public class MainActivity extends Activity {
         final EditText field = (EditText)
                 findViewById(getResources().getIdentifier("field", "id", getPackageName()));
         field.requestFocus();
-        final float[] scrolled = {0};
+        final float[] scrolled = {0, 0};
         getWindow().getDecorView().setOnGenericMotionListener(new View.OnGenericMotionListener() {
             @Override
             public boolean onGenericMotion(View view, MotionEvent event) {
+                // Hover juga lewat sini, dengan kedua sumbu nol.
                 scrolled[0] += event.getAxisValue(MotionEvent.AXIS_VSCROLL);
-                return true;
+                scrolled[1] += event.getAxisValue(MotionEvent.AXIS_HSCROLL);
+                return event.getActionMasked() == MotionEvent.ACTION_SCROLL;
             }
         });
         // Klik tombolnya mengakhiri proses: status 0 kalau activity sudah dibuat ulang karena
@@ -70,13 +72,14 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(View view) {
                         ((Button) view).setText("Ditekan");
-                        android.util.Log.i("uji", "teks [" + field.getText() + "] guliran " + scrolled[0]);
+                        android.util.Log.i("uji", "teks [" + field.getText() + "] guliran " + scrolled[0] + " " + scrolled[1]);
                         final boolean received = restored
                                 && getResources().getConfiguration().screenHeightDp == 720
                                 && field.getText().toString().equals("a")
                                         // Layout ikut tersusun ulang, jadi hurufnya tergambar.
                                         && field.getLayout().getLineEnd(0) == 1
-                                        && scrolled[0] == -1;
+                                        && scrolled[0] == -1
+                                        && scrolled[1] == 1;
                         // Sesudah teksnya tergambar.
                         view.postDelayed(new Runnable() {
                             @Override

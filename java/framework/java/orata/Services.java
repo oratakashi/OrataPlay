@@ -7,7 +7,10 @@ import android.graphics.ColorSpace;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.IInterface;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Display;
+import android.view.inputmethod.EditorInfo;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import java.lang.reflect.Constructor;
@@ -15,8 +18,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -47,8 +52,87 @@ public final class Services {
 
     private static final Set<String> missing = new HashSet<>();
 
-    /** shortcut: clipboard hanya di dalam aplikasi; belum tersambung ke clipboard Windows. */
+    /**
+     * Clipboard: teks dibagi dengan Windows, isi lain (URI, intent) tinggal di proses ini.
+     * {@code clip} berlaku selama nomor urut clipboard Windows masih {@code clipSequence}.
+     */
     private static ClipData clip;
+
+    private static long clipSequence = -1;
+
+    /** Pendengar perubahan, dan nomor urut terakhir yang mereka ketahui. */
+    private static final List<Object> clipListeners = new ArrayList<>();
+
+    private static long seenSequence = -1;
+
+    /** {@code <nomor urut>[:<teks>]}, atau null kalau ditolak (window tidak fokus). */
+    private static native String readClipboard();
+
+    /** Nomor urut sesudahnya, atau -1 kalau ditolak. Null mengosongkan. */
+    private static native long writeClipboard(String text);
+
+    private static long sequence(String read) {
+        if (read == null) {
+            return -1;
+        }
+        int colon = read.indexOf(':');
+        return Long.parseLong(colon < 0 ? read : read.substring(0, colon));
+    }
+
+    private static synchronized ClipData currentClip() {
+        String read = readClipboard();
+        if (read == null) {
+            return null;
+        }
+        if (sequence(read) == clipSequence) {
+            return clip;
+        }
+        int colon = read.indexOf(':');
+        return colon < 0 ? null : ClipData.newPlainText("", read.substring(colon + 1));
+    }
+
+    private static synchronized void setClip(ClipData next) throws ReflectiveOperationException {
+        clip = next;
+        CharSequence text = next == null ? null : next.getItemAt(0).getText();
+        long written = next != null && text == null
+                ? -1
+                : writeClipboard(text == null ? null : text.toString());
+        clipSequence = written >= 0 ? written : sequence(readClipboard());
+        seenSequence = clipSequence;
+        clipChanged();
+    }
+
+    /**
+     * Dipanggil saat window mendapat fokus.
+     *
+     * <p>shortcut: perubahan oleh aplikasi Windows lain selagi window ini tetap fokus belum
+     * diberitahukan; itu butuh event dari broker ({@code WM_CLIPBOARDUPDATE}).
+     */
+    static synchronized void clipboardFocused() throws ReflectiveOperationException {
+        if (clipListeners.isEmpty()) {
+            return;
+        }
+        long now = sequence(readClipboard());
+        if (now < 0) {
+            return;
+        }
+        boolean changed = seenSequence >= 0 && now != seenSequence;
+        seenSequence = now;
+        if (changed) {
+            clipChanged();
+        }
+    }
+
+    private static void clipChanged() throws ReflectiveOperationException {
+        if (clipListeners.isEmpty()) {
+            return;
+        }
+        Method dispatch = Class.forName("android.content.IOnPrimaryClipChangedListener")
+                .getMethod("dispatchPrimaryClipChanged");
+        for (Object listener : clipListeners.toArray()) {
+            dispatch.invoke(listener);
+        }
+    }
 
     private Services() {}
 
@@ -95,8 +179,8 @@ public final class Services {
 
     /** Method yang sudah ada. Yang lain dicatat lalu melempar exception. */
     /**
-     * Keyboard virtual untuk {@code KeyEvent}. Peta karakternya kosong: karakter yang diketik
-     * datang terpisah sebagai teks, jadi tombolnya sendiri tidak boleh menghasilkan karakter.
+     * Keyboard virtual untuk {@code KeyEvent}. Peta karakternya ada di VM ({@code
+     * keyboard.rs}), jadi handle-nya tidak dipakai.
      */
     private static InputDevice keyboard() throws ReflectiveOperationException {
         Constructor<KeyCharacterMap> map =
@@ -192,18 +276,35 @@ public final class Services {
             case "IWindowManager.setInTouchMode":
                 return null;
             case "IClipboard.setPrimaryClip":
-                clip = (ClipData) arguments[0];
+                setClip((ClipData) arguments[0]);
+                return null;
+            case "IClipboard.clearPrimaryClip":
+                setClip(null);
                 return null;
             case "IClipboard.getPrimaryClip":
-                return clip;
-            case "IClipboard.getPrimaryClipDescription":
-                return clip == null ? null : clip.getDescription();
+                return currentClip();
+            case "IClipboard.getPrimaryClipDescription": {
+                ClipData found = currentClip();
+                return found == null ? null : found.getDescription();
+            }
             case "IClipboard.hasPrimaryClip":
-                return clip != null;
-            case "IClipboard.hasClipboardText":
-                return clip != null && clip.getItemAt(0).getText() != null;
+                return currentClip() != null;
+            case "IClipboard.hasClipboardText": {
+                ClipData found = currentClip();
+                return found != null && found.getItemAt(0).getText() != null;
+            }
             case "IClipboard.addPrimaryClipChangedListener":
+                synchronized (Services.class) {
+                    clipListeners.add(arguments[0]);
+                    if (seenSequence < 0) {
+                        seenSequence = sequence(readClipboard());
+                    }
+                }
+                return null;
             case "IClipboard.removePrimaryClipChangedListener":
+                synchronized (Services.class) {
+                    clipListeners.remove(arguments[0]);
+                }
                 return null;
             // Toast belum digambar.
             case "INotificationManager.enqueueTextToast":
@@ -215,9 +316,16 @@ public final class Services {
                 return null;
             case "IInputMethodManager.showSoftInput":
             case "IInputMethodManager.hideSoftInput":
-                return false;
+                Input.softKeyboard(method.getName().equals("showSoftInput"));
+                return true;
             case "IInputMethodManager.startInputOrWindowGainedFocus":
-                // Belum ada IME: ketikan datang sebagai KeyEvent. Nilainya nomor urut.
+                for (Object argument : arguments) {
+                    if (argument instanceof EditorInfo) {
+                        Input.editor((EditorInfo) argument);
+                        return 0;
+                    }
+                }
+                Input.editor(null);
                 return 0;
             case "IInputManager.getVelocityTrackerStrategy":
                 return null;
@@ -231,8 +339,9 @@ public final class Services {
                 // Pengaturan belum pernah berubah.
                 return null;
             case "IInputManager.setPointerIcon":
-                // Kursornya tetap panah milik window host.
-                return false;
+                Input.cursor((Integer) arguments[0].getClass().getMethod("getType")
+                        .invoke(arguments[0]));
+                return true;
             case "IWindowManager.openSession":
                 Class<?> session = Class.forName("android.view.IWindowSession");
                 return stub(session).queryLocalInterface(session.getName());
@@ -240,6 +349,24 @@ public final class Services {
                 return false;
             default:
                 if (type.getSimpleName().equals("IWindowSession")) {
+                    if (method.getName().equals("remove")) {
+                        // Sesudah window-nya lepas dari daftar.
+                        new Handler(Looper.getMainLooper()).post(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    Input.compose();
+                                } catch (ReflectiveOperationException e) {
+                                    throw new IllegalStateException(e);
+                                }
+                            }
+                        });
+                    }
+                    // Transisi popup membandingkan identitas window.
+                    if (method.getName().equals("getWindowId")) {
+                        Class<?> id = Class.forName("android.view.IWindowId");
+                        return stub(id).queryLocalInterface(id.getName());
+                    }
                     Object result = WindowSession.call(method, arguments);
                     // Method `void` yang lain diabaikan: tidak ada window manager di luar proses.
                     if (result != null || method.getReturnType() == void.class) {

@@ -158,10 +158,12 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `parcel.rs`: `android.os.Parcel` (P2-05), dengan tata letak byte seperti Android. Binder dan file descriptor disimpan sebagai referensi objek dan menjadi root GC.
 - `assets.rs`: native `ApkAssets`, `StringBlock`, dan `AssetManager` (P2-06) di atas [[Crate orata-apk]]. `run --system <folder image>` (atau `ORATA_SYSTEM`) menunjuk folder berisi `system/framework`, dan sekaligus menyisipkan kelas pengganti dari `java/framework` di depan boot classpath.
 - `vsync.rs`: vsync untuk `DisplayEventReceiver` dari dalam `nativePollOnce`, dan input window ke `orata.Input` (P2-09).
+- `input_channel.rs`: `InputChannel`, `InputEventSender`, `InputEventReceiver`, dan `InputQueue` (IN-3). Sepasang channel adalah dua antrean di dalam VM, dikirim dari `nativePollOnce` penerima. Tanpa batching, dan jalur input window tidak lewat sini.
 - `motion.rs`: native `MotionEvent`, satu pointer tanpa riwayat.
 - `Class.isInstance` dan `isAssignableFrom` milik `core-oj` diganti native VM di `linker.rs`: badan aslinya membaca `ifTable`, yang tidak diisi.
-- `linker.rs` juga mengganti `Editor.startSelectionActionModeAsync`, `startInsertionActionMode`, dan `startDragAndDrop` dengan native kosong: menu seleksi melayang dan seret-pindah teks butuh window yang menumpuk, yang belum ada.
-- Mouse sampai ke aplikasi sebagai `SOURCE_MOUSE`, dan teks yang diketik lewat `InputConnection.commitText`. Clipboard hanya di dalam aplikasi, dan toast diabaikan (`orata.Services`).
+- `linker.rs` juga mengganti `Editor.startDragAndDrop` dengan native kosong: seret-pindah teks butuh `performDrag` dan `DragEvent`, yang belum ada.
+- Tiap window punya bitmap sendiri (menurut nomor `BLASTBufferQueue`). Sesudah satu window menggambar, `orata.Input.compose` mengirim posisi semua window yang terlihat, dan `graphics.rs` menumpuknya menjadi satu frame.
+- Mouse sampai ke aplikasi sebagai `SOURCE_MOUSE`, dan teks yang diketik lewat `InputConnection.commitText`. Toast diabaikan. Teks clipboard dibagi dengan Windows lewat `Options::clipboard`; isi lain tinggal di aplikasi, dan tanpa host (`orata-vm run`) semuanya di dalam aplikasi (`orata.Services`, IN-5). Perubahan dari luar baru diberitahukan ke listener saat window mendapat fokus lagi.
 - `Unsafe.park` bangun sendiri tiap 1 ms; `unpark` tidak berbuat apa-apa.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.
 - `regex.rs`: `java.util.regex` di atas `fancy-regex` (P2-07). Perbedaan dengan ICU ditulis di kepala file.
@@ -174,7 +176,9 @@ Native-nya dibagi per berkas di `src/interp/`:
 
 `run --data <folder>` menjadikan folder itu `/data/data/app`, sekaligus folder kerja aplikasi. Tanpa opsi itu semua akses file gagal dengan `EACCES`, begitu juga path di luar folder itu, `..`, dan nama yang tidak sah di NTFS. VM masih membuka file sendiri; di sandbox pembukaan harus lewat broker ([[0011-akses-file|ADR 0011]]), yang belum disambungkan.
 
-`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, sedangkan `Props.txt`, `Loop.txt`, `Parcels.txt`, `Res.txt`, `Xml.txt`, `Theme.txt`, dan `App.txt` ditulis tangan.
+`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, sedangkan `Props.txt`, `Loop.txt`, `Parcels.txt`, `Pipa.txt`, `Res.txt`, `Xml.txt`, `Theme.txt`, dan `App.txt` ditulis tangan.
+
+API tersembunyi yang harus di-`extends` diberi stub kompilasi di `tests/fixtures/core/stubs`; stubnya tidak ikut masuk `core.dex`.
 
 Banyak yang masih stub dan ditandai `shortcut:`, di antaranya anotasi kelas dalam, konstanta `OsConstants`, dan file sungguhan.
 

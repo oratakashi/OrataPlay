@@ -15,6 +15,9 @@ mod framework;
 #[cfg(windows)]
 mod graphics;
 mod handles;
+mod input_channel;
+mod keyboard;
+mod keycodes;
 mod lang;
 #[cfg(windows)]
 mod lines;
@@ -34,6 +37,7 @@ mod text;
 mod theme;
 mod thread;
 mod throw;
+mod velocity;
 mod vsync;
 mod xml_block;
 
@@ -151,6 +155,9 @@ enum Native {
     Font(fonts::FontCall),
     Node(nodes::NodeCall),
     Motion(motion::MotionCall),
+    Velocity(velocity::VelocityCall),
+    Key(keyboard::KeyCall),
+    Pipe(input_channel::PipeCall),
     #[cfg(windows)]
     Graphics(graphics::GraphicsCall),
     Os(os::Os),
@@ -289,8 +296,21 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in graphics::NATIVES {
         registry.register(*name, Native::Graphics(*native));
     }
+    for (name, native) in keyboard::NATIVES {
+        registry.register(*name, Native::Key(*native));
+    }
+    for (name, native) in input_channel::NATIVES {
+        registry.register(*name, Native::Pipe(*native));
+    }
     for (name, native) in motion::NATIVES {
         registry.register(*name, Native::Motion(*native));
+    }
+    #[cfg(windows)]
+    for (name, native) in motion::MATRIX_NATIVES {
+        registry.register(*name, Native::Motion(*native));
+    }
+    for (name, native) in velocity::NATIVES {
+        registry.register(*name, Native::Velocity(*native));
     }
     for (name, native) in nodes::NATIVES {
         registry.register(*name, Native::Node(*native));
@@ -356,6 +376,8 @@ pub(crate) struct Machine<'a> {
     #[cfg(windows)]
     pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
+    pub(crate) host: Option<crate::HostRequests>,
+    pub(crate) clipboard: Option<crate::Clipboard>,
     pub(crate) present: Option<crate::Presenter>,
     pub(crate) input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
     /// Sudah ada frame window yang dikirim.
@@ -364,6 +386,9 @@ pub(crate) struct Machine<'a> {
     queues: Vec<framework::Queue>,
     vsyncs: Vec<vsync::Vsync>,
     motions: Vec<motion::Motion>,
+    trackers: Vec<velocity::Tracker>,
+    keyboard: keyboard::Keyboard,
+    pipes: input_channel::Pipes,
     parcels: Vec<Option<parcel::Parcel>>,
     pub(crate) assets: assets::Assets,
 }
@@ -395,6 +420,8 @@ impl Machine<'_> {
             #[cfg(windows)]
             texts: Default::default(),
             activity: None,
+            host: None,
+            clipboard: None,
             present: None,
             input: None,
             presented: false,
@@ -402,6 +429,9 @@ impl Machine<'_> {
             queues: Vec::new(),
             vsyncs: Vec::new(),
             motions: Vec::new(),
+            trackers: Vec::new(),
+            keyboard: Default::default(),
+            pipes: Default::default(),
             parcels: Vec::new(),
             assets: assets::Assets::default(),
         }

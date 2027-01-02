@@ -1,0 +1,14 @@
+uji (server), uji (client)
+true
+uji (server), uji (client)
+true
+true
+false
+true
+true false
+tombol 0 29 salinan true
+selesai 7 true
+gerak 0 3.0 4.0
+selesai 8 false
+false
+antrean false

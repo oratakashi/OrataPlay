@@ -126,7 +126,7 @@ impl Cx<'_, '_, '_, '_> {
         }
     }
 
-    fn matrix(&mut self, handle: u64) -> Exec<Matrix> {
+    pub(super) fn matrix(&mut self, handle: u64) -> Exec<Matrix> {
         let at = (handle as usize).wrapping_sub(1);
         match self.vm().machine.graphics.matrices.get(at) {
             Some(&matrix) => Ok(matrix),

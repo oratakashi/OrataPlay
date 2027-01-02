@@ -17,7 +17,7 @@ use orata_ipc::{
     ActivityState, AppRequest, BrokerEvent, Input, IpcError, Message, OpenMode, Peer, Request,
 };
 use orata_sandbox::{Child, DataRoot, Profile, spawn};
-use orata_window::{Frame, Window};
+use orata_window::{Frame, Window, clipboard};
 
 use crate::files;
 use crate::log::Log;
@@ -252,11 +252,35 @@ impl Apps {
         Ok(handle)
     }
 
+    /// Perintah yang hanya mengubah window milik `package`.
+    fn with_window(&mut self, package: &str, act: impl FnOnce(&Window)) -> Result<(), String> {
+        let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
+        act(app.window.as_ref().ok_or("window belum ada")?);
+        Ok(())
+    }
+
     fn present(&mut self, package: &str) -> Result<(), String> {
         let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
         app.window.as_ref().ok_or("window belum ada")?.present();
         self.report(package, "window_present");
         Ok(())
+    }
+
+    /// Clipboard Windows, hanya selama window `package` fokus. Diperiksa di sini, karena
+    /// aplikasi tidak dipercaya.
+    fn clipboard_read(&mut self, package: &str) -> Result<(u32, Option<String>), String> {
+        let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
+        if !app.window.as_ref().is_some_and(Window::focused) {
+            self.report(package, "clipboard_denied");
+            return Err("window aplikasi tidak fokus".into());
+        }
+        self.report(package, "clipboard_read");
+        clipboard::read().map_err(|error| error.to_string())
+    }
+
+    fn clipboard_write(&mut self, package: &str, text: Option<&str>) -> Result<u32, String> {
+        self.report(package, "clipboard_write");
+        clipboard::write(text).map_err(|error| error.to_string())
     }
 
     /// Mencatat state activity. Log hanya sekali per state per proses, seperti [`Apps::report`].
@@ -374,10 +398,37 @@ impl Apps {
                 Ok(handle) => request.reply(&handle),
                 Err(reason) => request.reject(&reason),
             },
+            Ok(AppRequest::TextInput { ime, x, y, height }) => {
+                match self.with_window(from, |window| window.set_text_input(ime, x, y, height)) {
+                    Ok(()) => request.reply(&()),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
+            Ok(AppRequest::SoftKeyboard { show }) => {
+                match self.with_window(from, |window| window.set_soft_keyboard(show)) {
+                    Ok(()) => request.reply(&()),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
+            Ok(AppRequest::Cursor { kind }) => match self.with_window(from, |w| w.set_cursor(kind))
+            {
+                Ok(()) => request.reply(&()),
+                Err(reason) => request.reject(&reason),
+            },
             Ok(AppRequest::Present) => match self.present(from) {
                 Ok(()) => request.reply(&()),
                 Err(reason) => request.reject(&reason),
             },
+            Ok(AppRequest::ClipboardRead) => match self.clipboard_read(from) {
+                Ok(clip) => request.reply(&clip),
+                Err(reason) => request.reject(&reason),
+            },
+            Ok(AppRequest::ClipboardWrite { text }) => {
+                match self.clipboard_write(from, text.as_deref()) {
+                    Ok(sequence) => request.reply(&sequence),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
             Err(_) => {
                 self.report(from, "app_request_unknown");
                 request.reject("permintaan tidak dikenal")

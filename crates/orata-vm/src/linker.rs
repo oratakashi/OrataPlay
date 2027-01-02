@@ -721,12 +721,8 @@ impl<'a> Linker<'a> {
             // shortcut: dua method ini saja; isi `ifTable` kalau ada kode lain yang membacanya.
             let replaced = &*class.name == b"Ljava/lang/Class;"
                 && (name == b"isInstance" || name == b"isAssignableFrom")
-                // shortcut: menu seleksi melayang dan seret-pindah teks butuh window yang
-                // menumpuk; keduanya dimatikan sampai itu ada.
-                || &*class.name == b"Landroid/widget/Editor;"
-                    && (name == b"startSelectionActionModeAsync"
-                        || name == b"startInsertionActionMode"
-                        || name == b"startDragAndDrop");
+                // shortcut: seret-pindah teks butuh `performDrag` dan `DragEvent`, yang belum ada.
+                || &*class.name == b"Landroid/widget/Editor;" && name == b"startDragAndDrop";
             let sig = self.intern(name, &proto)?;
             let method = MethodRef(next_id(self.methods.len())?);
             self.methods.push(Method {

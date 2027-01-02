@@ -676,6 +676,16 @@ impl<'a> Vm<'a> {
     }
 
     /// Tanpa ini gambar window dibuang.
+    /// Tanpa ini permintaan window dari aplikasi diabaikan.
+    pub fn set_host_requests(&mut self, host: crate::HostRequests) {
+        self.machine.host = Some(host);
+    }
+
+    /// Tanpa ini clipboard hanya di dalam aplikasi.
+    pub fn set_clipboard(&mut self, clipboard: crate::Clipboard) {
+        self.machine.clipboard = Some(clipboard);
+    }
+
     pub fn set_presenter(&mut self, presenter: crate::Presenter) {
         self.machine.present = Some(presenter);
     }

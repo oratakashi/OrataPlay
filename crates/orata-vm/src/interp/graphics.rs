@@ -39,11 +39,14 @@ pub(super) enum GraphicsCall {
     PostCanvas,
     Config,
     CreateCanvas,
+    CanvasBitmap,
     DrawColor,
     DrawRect,
     DrawPath,
     DrawCircle,
     PathNew,
+    PathBounds,
+    PathParse,
     PathCopy,
     PathReset,
     PathMoveTo,
@@ -128,6 +131,7 @@ macro_rules! graphics {
         &[
             // Surface milik window: satu per proses.
             ("Landroid/graphics/BLASTBufferQueue;.nativeUpdate:(JJJJI)V", GraphicsCall::SurfaceSize),
+            ("Landroid/util/PathParser;.nParseStringForPath:(JLjava/lang/String;I)V", GraphicsCall::PathParse),
             ("Landroid/view/Surface;.nativeLockCanvas:(JLandroid/graphics/Canvas;Landroid/graphics/Rect;)J", GraphicsCall::LockCanvas),
             ("Landroid/view/Surface;.nativeUnlockCanvasAndPost:(JLandroid/graphics/Canvas;)V", GraphicsCall::PostCanvas),
             $((concat!("Landroid/graphics/", $class, ";.", $method), $call),)+
@@ -142,11 +146,13 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Bitmap" "nativeRecycle:(J)V" => GraphicsCall::Recycle,
     "Bitmap" "nativeConfig:(J)I" => GraphicsCall::Config,
     "Canvas" "nInitRaster:(J)J" => GraphicsCall::CreateCanvas,
+    "Canvas" "nSetBitmap:(JJ)V" => GraphicsCall::CanvasBitmap,
     "BaseCanvas" "nDrawColor:(JII)V" => GraphicsCall::DrawColor,
     "BaseCanvas" "nDrawRect:(JFFFFJ)V" => GraphicsCall::DrawRect,
     "BaseCanvas" "nDrawPath:(JJJ)V" => GraphicsCall::DrawPath,
     "BaseCanvas" "nDrawCircle:(JFFFJ)V" => GraphicsCall::DrawCircle,
     "Path" "nInit:()J" => GraphicsCall::PathNew,
+    "Path" "nComputeBounds:(JLandroid/graphics/RectF;)V" => GraphicsCall::PathBounds,
     "Path" "nInit:(J)J" => GraphicsCall::PathCopy,
     "Path" "nReset:(J)V" => GraphicsCall::PathReset,
     "Path" "nRewind:(J)V" => GraphicsCall::PathReset,
@@ -177,6 +183,9 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Canvas" "nGetWidth:(J)I" => GraphicsCall::Width,
     "Canvas" "nGetHeight:(J)I" => GraphicsCall::Height,
     "Canvas" "nSave:(JI)I" => GraphicsCall::Save,
+    // shortcut: layer digambar langsung, tanpa alpha-nya; menu tidak memudar saat muncul.
+    "Canvas" "nSaveLayer:(JFFFFJ)I" => GraphicsCall::Save,
+    "Canvas" "nSaveLayerAlpha:(JFFFFI)I" => GraphicsCall::Save,
     "Canvas" "nRestore:(J)Z" => GraphicsCall::Restore,
     "Canvas" "nRestoreToCount:(JI)V" => GraphicsCall::RestoreToCount,
     "Canvas" "nGetSaveCount:(J)I" => GraphicsCall::SaveCount,
@@ -294,7 +303,10 @@ pub(super) struct Canvas {
 #[derive(Default)]
 pub(crate) struct Graphics {
     /// Bitmap yang menjadi buffer window.
-    surface: Option<usize>,
+    /// Bitmap tiap `Surface`, menurut nomor `BLASTBufferQueue`-nya.
+    surfaces: std::collections::HashMap<u32, usize>,
+    /// Nomor `BLASTBufferQueue` terakhir.
+    pub(super) queues: u32,
     pub(super) matrices: Vec<orata_graphics::Matrix>,
     bitmaps: Vec<Bitmap>,
     /// Gambar milik tiap `ImageDecoder`, sampai ditutup.
@@ -506,14 +518,16 @@ impl Cx<'_, '_, '_, '_> {
             }
             // `(ptr, surfaceControl, lebar, tinggi, format)`: semuanya `long` kecuali format.
             GraphicsCall::SurfaceSize => {
-                let (width, height) = (long(4) as i32, long(6) as i32);
+                let (queue, width, height) = (long(0) as u32, long(4) as i32, long(6) as i32);
                 let graphics = &mut self.vm().machine.graphics;
-                let current = graphics.surface.and_then(|at| graphics.bitmaps.get(at));
+                let current = graphics.surfaces.get(&queue);
+                let current = current.and_then(|&at| graphics.bitmaps.get(at));
                 if current.is_none_or(|bitmap| bitmap.size() != (width, height))
                     && let Some(bitmap) = Bitmap::new(width, height)
                 {
-                    // shortcut: bitmap lama tidak dibebaskan; terjadi lagi hanya saat resize.
-                    graphics.surface = Some(graphics.bitmaps.len());
+                    // shortcut: bitmap lama tidak dibebaskan; terjadi lagi saat resize dan saat
+                    // window baru (menu, dialog) dibuka.
+                    graphics.surfaces.insert(queue, graphics.bitmaps.len());
                     graphics.bitmaps.push(bitmap);
                 }
                 number(0)
@@ -523,25 +537,31 @@ impl Cx<'_, '_, '_, '_> {
                 let field =
                     self.boot_field("Landroid/graphics/BaseCanvas;", "mNativeCanvasWrapper", "J")?;
                 let canvas = self.vm().read_raw(arguments[2].1, field, b'J') as usize;
-                let surface = self.vm().machine.graphics.surface;
+                let surface = self
+                    .vm()
+                    .machine
+                    .graphics
+                    .surfaces
+                    .get(&(long(0) as u32))
+                    .copied();
                 let canvas = self.canvas(canvas.wrapping_sub(1))?;
                 canvas.bitmap = surface;
                 canvas.state = State::default();
-                number(1)
+                number(long(0))
             }
+            // `orata.Input` tahu letak tiap window; ia memanggil balik `layers`.
             GraphicsCall::PostCanvas => {
-                let machine = &mut self.vm().machine;
-                machine.presented = true;
-                if let Some(bitmap) = machine.graphics.surface
-                    && let Some(bitmap) = machine.graphics.bitmaps.get(bitmap)
-                    && let Some(present) = &mut machine.present
-                {
-                    let (width, height) = bitmap.size();
-                    // Kegagalan window tidak menghentikan aplikasinya.
-                    if let Err(error) = present(width as u32, height as u32, bitmap.pixels()) {
-                        eprintln!("orata-vm: tampilkan window: {error}");
-                    }
-                }
+                self.vm().machine.presented = true;
+                let class = self.boot_class("Lorata/Input;")?;
+                let found = self.vm().linker.find_method(
+                    class,
+                    class,
+                    "compose",
+                    "()V",
+                    crate::InvokeKind::Static,
+                );
+                let method = self.check(found)?;
+                self.call(method, &[])?;
                 number(0)
             }
             GraphicsCall::Erase => {
@@ -564,6 +584,14 @@ impl Cx<'_, '_, '_, '_> {
                     state: State::default(),
                 });
                 number(canvases.len() as u64)
+            }
+            // Gambar cache `View`, dipakai animasi menu.
+            GraphicsCall::CanvasBitmap => {
+                let bitmap = (long(2) != 0).then(|| slot(2));
+                let canvas = self.canvas(slot(0))?;
+                canvas.bitmap = bitmap;
+                canvas.state = State::default();
+                number(0)
             }
             GraphicsCall::DrawColor => {
                 let blend = match word(3) {
@@ -642,6 +670,23 @@ impl Cx<'_, '_, '_, '_> {
                         paint.shade(),
                         paint.flags & ANTI_ALIAS != 0,
                     );
+                }
+                number(0)
+            }
+            GraphicsCall::PathParse => {
+                let data = String::from_utf16_lossy(&self.units(arguments[2].1)?);
+                let Some(path) = Path::from_svg(&data) else {
+                    return self.verify_error("data path tidak sah");
+                };
+                *self.path(slot(0))? = path;
+                number(0)
+            }
+            GraphicsCall::PathBounds => {
+                let bounds = self.path(slot(0))?.bounds();
+                for (name, value) in ["left", "top", "right", "bottom"].into_iter().zip(bounds) {
+                    let field = self.boot_field("Landroid/graphics/RectF;", name, "F")?;
+                    self.vm()
+                        .write_raw(arguments[2].1, field, b'F', value.to_bits().into());
                 }
                 number(0)
             }
@@ -1168,6 +1213,50 @@ pub(super) fn advances(font: &Font, units: &[u64], size: f32) -> Vec<f32> {
         }
     }
     advances
+}
+
+impl Cx<'_, '_, '_, '_> {
+    /// `orata.Input.layers`: `count` triple (nomor surface, x, y), window terbawah dulu.
+    /// Yang pertama menentukan ukuran frame.
+    pub(super) fn present_layers(&mut self, array: ObjRef, count: usize) -> Exec<()> {
+        let mut values = Vec::with_capacity(count * 3);
+        for index in 0..count * 3 {
+            let slot = self.vm().element(array, index as i32);
+            let (at, ty) = self.check(slot)?;
+            values.push(self.vm().read_raw(array, at, ty) as u32 as i32);
+        }
+        let machine = &mut self.vm().machine;
+        let graphics = &machine.graphics;
+        let layers: Vec<(&Bitmap, i32, i32)> = values
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter_map(|layer| {
+                let at = graphics.surfaces.get(&(layer[0] as u32))?;
+                Some((graphics.bitmaps.get(*at)?, layer[1], layer[2]))
+            })
+            .collect();
+        let (Some(&(base, ..)), Some(present)) = (layers.first(), &mut machine.present) else {
+            return Ok(());
+        };
+        let (width, height) = base.size();
+        let composed = (layers.len() > 1).then(|| {
+            let mut frame = Bitmap::new(width, height)?;
+            for &(layer, x, y) in &layers {
+                frame.compose(layer, x, y);
+            }
+            Some(frame)
+        });
+        let pixels = match &composed {
+            Some(Some(frame)) => frame.pixels(),
+            _ => base.pixels(),
+        };
+        // Kegagalan window tidak menghentikan aplikasinya.
+        if let Err(error) = present(width as u32, height as u32, pixels) {
+            eprintln!("orata-vm: tampilkan window: {error}");
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

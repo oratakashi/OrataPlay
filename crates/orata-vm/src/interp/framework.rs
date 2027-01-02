@@ -17,6 +17,9 @@ pub(super) enum Framework {
     VsyncData,
     EmptyString,
     NewSurface,
+    NewBufferQueue,
+    Layers,
+    RandomBytes,
     QueueWake,
     QueueIsPolling,
     UptimeMillis,
@@ -28,6 +31,11 @@ pub(super) enum Framework {
     ThreadId,
     ProcessId,
     ActivityState,
+    Cursor,
+    TextInput,
+    SoftKeyboard,
+    ClipboardRead,
+    ClipboardWrite,
     NoConfigurations,
     LinearPath,
     FloatOne,
@@ -50,58 +58,8 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
-    // Diganti linker: menu seleksi dan seret-pindah teks dimatikan.
-    (
-        "Landroid/widget/Editor",
-        "startSelectionActionModeAsync:(Z)V",
-        Nothing
-    ),
-    (
-        "Landroid/widget/Editor",
-        "startInsertionActionMode:()V",
-        Nothing
-    ),
+    // Diganti linker: seret-pindah teks dimatikan.
     ("Landroid/widget/Editor", "startDragAndDrop:()V", Nothing),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetEvents:(J[C)[Landroid/view/KeyEvent;",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetFallbackAction:(JIILandroid/view/KeyCharacterMap$FallbackAction;)Z",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetMappedKey:(JI)I",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetMatch:(JI[CI)C",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetNumber:(JI)C",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetDisplayLabel:(JI)C",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeDispose:(J)V",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyEvent",
-        "nativeKeyCodeToString:(I)Ljava/lang/String;",
-        Nothing
-    ),
     (
         "Landroid/graphics/BLASTBufferQueue",
         "nativeIsSameSurfaceControl:(JJ)Z",
@@ -116,11 +74,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
         "Landroid/app/ActivityThread",
         "nPurgePendingResources:()V",
-        Nothing
-    ),
-    (
-        "Landroid/view/InputEventReceiver",
-        "nativeDispose:(J)V",
         Nothing
     ),
     (
@@ -144,22 +97,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "unpark:(Ljava/lang/Object;)V",
         Nothing
     ),
-    (
-        "Landroid/view/InputEventReceiver",
-        "nativeGetToken:(J)Landroid/os/IBinder;",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetKeyboardType:(J)I",
-        One
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetCharacter:(JII)C",
-        Nothing
-    ),
-    ("Landroid/view/KeyEvent", "nativeNextId:()I", One),
     ("Landroid/graphics/Path", "nSetFillType:(JI)V", Nothing),
     ("Landroid/graphics/Path", "nGetFillType:(J)I", Nothing),
     // shortcut: kotaknya dibiarkan kosong; ukur sungguhan kalau ada yang memakainya.
@@ -205,6 +142,22 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         One
     ),
     ("Landroid/graphics/Canvas", "nIsOpaque:(J)Z", Nothing),
+    // Posisi window diurus broker, jadi info window untuk input dispatcher dibuang.
+    (
+        "Landroid/view/InputWindowHandle",
+        "nativeDispose:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/InputApplicationHandle",
+        "nativeDispose:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetInputWindowInfo:(JJLandroid/view/InputWindowHandle;)V",
+        Nothing
+    ),
     ("Landroid/view/Surface", "nativeIsValid:(J)Z", One),
     ("Landroid/view/Surface", "nativeRelease:(J)V", Nothing),
     (
@@ -270,7 +223,7 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
         "Landroid/graphics/BLASTBufferQueue",
         "nativeCreate:(Ljava/lang/String;Z)J",
-        One
+        NewBufferQueue
     ),
     (
         "Landroid/view/SurfaceControl",
@@ -333,11 +286,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "Landroid/view/DisplayEventReceiver",
         "nativeGetLatestVsyncEventData:(J)Landroid/view/DisplayEventReceiver$VsyncEventData;",
         VsyncData
-    ),
-    (
-        "Landroid/view/InputEventReceiver",
-        "nativeInit:(Ljava/lang/ref/WeakReference;Landroid/view/InputChannel;Landroid/os/MessageQueue;)J",
-        One
     ),
     (
         "Landroid/graphics/HardwareRenderer",
@@ -1331,10 +1279,179 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nCreatePathDataFromString:(Ljava/lang/String;I)J",
         One
     ),
+    ("Lorata/Input", "cursor:(I)V", Cursor),
+    ("Lorata/Input", "layers:([II)V", Layers),
+    // shortcut: ikon animasi tidak bergerak; sama seperti `VectorDrawable`, belum digambar.
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nCreateAnimatorSet:()J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nSetVectorDrawableTarget:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nAddAnimator:(JJJJJII)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nSetPropertyHolderData:(J[FI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nSetPropertyHolderData:(J[II)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nStart:(JLandroid/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT;I)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nReverse:(JLandroid/graphics/drawable/AnimatedVectorDrawable$VectorDrawableAnimatorRT;I)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nCreateGroupPropertyHolder:(JIFF)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nCreatePathDataPropertyHolder:(JJJ)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nCreatePathColorPropertyHolder:(JIII)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nCreatePathPropertyHolder:(JIFF)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nCreateRootAlphaPropertyHolder:(JFF)J",
+        One
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nEnd:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/drawable/AnimatedVectorDrawable",
+        "nReset:(J)V",
+        Nothing
+    ),
+    // shortcut: skala huruf belum dipakai menggambar, jadi selalu satu.
+    ("Landroid/graphics/Paint", "nGetTextScaleX:(J)F", FloatOne),
+    (
+        "Landroid/util/PathParser",
+        "nCreatePathFromPathData:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/util/PathParser",
+        "nInterpolatePathData:(JJJF)Z",
+        One
+    ),
+    ("Landroid/util/PathParser", "nCanMorph:(JJ)Z", One),
+    (
+        "Landroid/graphics/Interpolator",
+        "nativeConstructor:(II)J",
+        One
+    ),
+    (
+        "Landroid/graphics/Interpolator",
+        "nativeDestructor:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Interpolator",
+        "nativeReset:(JII)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Interpolator",
+        "nativeSetKeyFrame:(JII[F[F)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Interpolator",
+        "nativeSetRepeatMirror:(JFZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Interpolator",
+        "nativeTimeToValues:(JI[F)I",
+        Nothing
+    ),
+    ("Landroid/graphics/Region", "nativeSetRegion:(JJ)V", Nothing),
+    ("Landroid/graphics/Region", "nativeDestructor:(J)V", Nothing),
+    ("Landroid/graphics/Region", "nativeOp:(JIIIII)Z", One),
+    (
+        "Landroid/graphics/Region",
+        "nativeOp:(JLandroid/graphics/Rect;JI)Z",
+        One
+    ),
+    ("Landroid/graphics/Region", "nativeOp:(JJJI)Z", One),
+    ("Landroid/graphics/Region", "nativeSetPath:(JJJ)Z", One),
+    (
+        "Landroid/graphics/Region",
+        "nativeGetBounds:(JLandroid/graphics/Rect;)Z",
+        Nothing
+    ),
+    ("Landroid/graphics/Region", "nativeEquals:(JJ)Z", Nothing),
+    (
+        "Landroid/graphics/drawable/VectorDrawable",
+        "nDraw:(JJJLandroid/graphics/Rect;ZZ)I",
+        Nothing
+    ),
+    ("Landroid/graphics/Region", "isEmpty:()Z", One),
+    ("Landroid/graphics/Region", "isRect:()Z", Nothing),
+    ("Landroid/graphics/Region", "isComplex:()Z", Nothing),
+    ("Landroid/graphics/Region", "contains:(II)Z", Nothing),
+    // Cukup untuk `SecureRandom` milik Conscrypt; TLS belum ada.
+    (
+        "Lcom/android/org/conscrypt/NativeCrypto",
+        "get_cipher_names:(Ljava/lang/String;)[Ljava/lang/String;",
+        EmptyStrings
+    ),
+    (
+        "Lcom/android/org/conscrypt/NativeCrypto",
+        "RAND_bytes:([B)V",
+        RandomBytes
+    ),
+    (
+        "Lcom/android/org/conscrypt/NativeCrypto",
+        "EVP_has_aes_hardware:()I",
+        Nothing
+    ),
+    ("Lorata/Input", "textInput:(ZIII)V", TextInput),
+    ("Lorata/Input", "softKeyboard:(Z)V", SoftKeyboard),
     (
         "Lorata/ActivityManager",
         "report:(Ljava/lang/String;I)V",
         ActivityState
+    ),
+    (
+        "Lorata/Services",
+        "readClipboard:()Ljava/lang/String;",
+        ClipboardRead
+    ),
+    (
+        "Lorata/Services",
+        "writeClipboard:(Ljava/lang/String;)J",
+        ClipboardWrite
     ),
     ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
     ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
@@ -1521,6 +1638,52 @@ impl Cx<'_, '_, '_, '_> {
                 }
                 Ok((0, ObjRef::NULL))
             }
+            Framework::Cursor | Framework::TextInput | Framework::SoftKeyboard => {
+                use orata_ipc::AppRequest;
+                let int = |at: usize| word(at) as i32;
+                let request = match native {
+                    Framework::Cursor => AppRequest::Cursor { kind: word(0) },
+                    Framework::SoftKeyboard => AppRequest::SoftKeyboard { show: word(0) != 0 },
+                    _ => AppRequest::TextInput {
+                        ime: word(0) != 0,
+                        x: int(1),
+                        y: int(2),
+                        height: int(3),
+                    },
+                };
+                if let Some(host) = &self.vm().machine.host {
+                    host(request);
+                }
+                number(0)
+            }
+            // `<nomor urut>` atau `<nomor urut>:<teks>`, null kalau ditolak.
+            Framework::ClipboardRead => {
+                let found = match &self.vm().machine.clipboard {
+                    Some(host) => host(crate::ClipboardCall::Read).ok(),
+                    None => Some((0, None)),
+                };
+                let Some((sequence, text)) = found else {
+                    return Ok((0, ObjRef::NULL));
+                };
+                let joined = match text {
+                    Some(text) => format!("{sequence}:{text}"),
+                    None => sequence.to_string(),
+                };
+                self.string_result(&joined.encode_utf16().collect::<Vec<_>>())
+            }
+            // Nomor urut sesudah ditulis, atau -1 kalau ditolak.
+            Framework::ClipboardWrite => {
+                let text = match object(0) {
+                    text if text.is_null() => None,
+                    text => Some(String::from_utf16_lossy(&self.units(text)?)),
+                };
+                let written = match &self.vm().machine.clipboard {
+                    Some(host) => host(crate::ClipboardCall::Write(text))
+                        .map_or(-1, |(sequence, _)| i64::from(sequence)),
+                    None => 0,
+                };
+                number(written as u64)
+            }
             // Daftar ukuran layar yang punya resource sendiri, hanya untuk dilaporkan ke
             // system server. shortcut: kosong, sampai ukuran window bisa berubah (P2-09).
             Framework::NoConfigurations => {
@@ -1590,10 +1753,38 @@ impl Cx<'_, '_, '_, '_> {
                 let class = self.boot_class("Landroid/view/Surface;")?;
                 let object = self.construct_class(class, "()V", &[])?;
                 let field = self.boot_field("Landroid/view/Surface;", "mNativeObject", "J")?;
-                self.vm().write_raw(object, field, b'J', 1);
+                // `nativeGetSurface(antrean)`: `Surface` membawa nomor antreannya.
+                self.vm().write_raw(object, field, b'J', u64::from(word(0)));
                 Ok((object.0.into(), object))
             }
             Framework::EmptyString => self.string_result(&[]),
+            #[cfg(windows)]
+            Framework::NewBufferQueue => {
+                let graphics = &mut self.vm().machine.graphics;
+                graphics.queues += 1;
+                number(graphics.queues.into())
+            }
+            Framework::RandomBytes => {
+                let length = self.vm().array_length_of(object(0));
+                let mut bytes = vec![0; length as usize];
+                if !random(&mut bytes) {
+                    return self.verify_error("sumber acak OS gagal");
+                }
+                for (index, byte) in (0..).zip(bytes) {
+                    let slot = self.vm().element(object(0), index);
+                    let (at, ty) = self.check(slot)?;
+                    self.vm().write_raw(object(0), at, ty, u64::from(byte));
+                }
+                number(0)
+            }
+            #[cfg(windows)]
+            Framework::Layers => {
+                self.present_layers(object(0), word(1) as usize)?;
+                number(0)
+            }
+            // Grafis hanya ada di Windows; tempat lain cuma membangun untuk fuzzing.
+            #[cfg(not(windows))]
+            Framework::NewBufferQueue | Framework::Layers => number(0),
             Framework::VsyncSchedule => {
                 self.vsync_schedule(u64::from(word(0)) | u64::from(word(1)) << 32);
                 number(0)
@@ -1650,6 +1841,13 @@ impl Cx<'_, '_, '_, '_> {
             .ok()
             .map(|millis| Instant::now() + Duration::from_millis(millis));
         loop {
+            // Sebelum `timeout`: `nativePollOnce(0)` juga mengambil event pipa.
+            if self.pipe_deliver(handle)? {
+                if let Some(queue) = self.queue(handle) {
+                    queue.polling = false;
+                }
+                return Ok(());
+            }
             let Some(queue) = self.queue(handle) else {
                 return Ok(());
             };
@@ -1686,4 +1884,17 @@ impl Cx<'_, '_, '_, '_> {
             self.block(until)?;
         }
     }
+}
+
+/// Byte acak kriptografis dari OS.
+#[cfg(windows)]
+fn random(bytes: &mut [u8]) -> bool {
+    orata_sandbox::random(bytes).is_ok()
+}
+
+#[cfg(not(windows))]
+fn random(bytes: &mut [u8]) -> bool {
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut file| std::io::Read::read_exact(&mut file, bytes))
+        .is_ok()
 }

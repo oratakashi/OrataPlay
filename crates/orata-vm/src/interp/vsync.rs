@@ -50,16 +50,73 @@ impl Cx<'_, '_, '_, '_> {
         let class = self.boot_class("Lorata/Input;")?;
         self.ensure_initialized(class)?;
         let int = |value: i32| value as u32;
+        // Teks menjadi `String` Java, yang harus tetap hidup selama pemanggilan.
+        if let Input::Compose(text) | Input::Commit(text) = &input {
+            let name = if matches!(input, Input::Compose(_)) {
+                "compose"
+            } else {
+                "commit"
+            };
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let (_, string) = self.string_result(&units)?;
+            let found = self.vm().linker.find_method(
+                class,
+                class,
+                name,
+                "(Ljava/lang/String;)V",
+                InvokeKind::Static,
+            );
+            let method = self.check(found)?;
+            self.stack().held.push(string);
+            let called = self.call(method, &[(string.0, string)]);
+            self.stack().held.pop();
+            return called.map(|()| true);
+        }
         let (name, proto, values) = match input {
-            Input::Pointer { action, x, y } => {
-                ("pointer", "(III)V", vec![action as u32, int(x), int(y)])
+            Input::Pointer {
+                action,
+                x,
+                y,
+                button,
+                buttons,
+                meta,
+            } => {
+                let values = [action as i32, x, y, button, buttons, meta].map(int);
+                ("pointer", "(IIIIII)V", values.to_vec())
             }
-            Input::Key { down, code, meta } => {
-                ("key", "(ZII)V", vec![down.into(), int(code), int(meta)])
+            Input::Key {
+                down,
+                code,
+                meta,
+                scan,
+                repeat,
+                typed,
+            } => {
+                if down {
+                    self.vm().machine.keyboard.learn(code, meta, typed);
+                }
+                let values = [
+                    down.into(),
+                    int(code),
+                    int(meta),
+                    scan.into(),
+                    repeat.into(),
+                ];
+                ("key", "(ZIIIZ)V", values.to_vec())
             }
             Input::Text(typed) => ("text", "(I)V", vec![typed.into()]),
-            Input::Scroll { x, y, delta } => ("scroll", "(III)V", vec![int(x), int(y), int(delta)]),
+            Input::Scroll {
+                x,
+                y,
+                delta,
+                horizontal,
+                meta,
+            } => {
+                let values = [int(x), int(y), int(delta), horizontal.into(), int(meta)];
+                ("scroll", "(IIIZI)V", values.to_vec())
+            }
             Input::Focus(focused) => ("focus", "(Z)V", vec![focused.into()]),
+            Input::Compose(_) | Input::Commit(_) => unreachable!("sudah ditangani di atas"),
             Input::Resize { width, height } => ("resize", "(II)V", vec![width, height]),
         };
         let found = self

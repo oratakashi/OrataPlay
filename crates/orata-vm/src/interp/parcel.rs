@@ -55,12 +55,12 @@ impl Parcel {
         Some(&self.data[start..start + length])
     }
 
-    fn write_i32(&mut self, value: i32) {
+    pub(super) fn write_i32(&mut self, value: i32) {
         self.write(&value.to_le_bytes());
     }
 
     /// Seperti Android: membaca melewati akhir menghasilkan 0.
-    fn read_i32(&mut self) -> i32 {
+    pub(super) fn read_i32(&mut self) -> i32 {
         self.read(4)
             .and_then(|bytes| bytes.try_into().ok())
             .map_or(0, i32::from_le_bytes)
@@ -490,7 +490,28 @@ impl Cx<'_, '_, '_, '_> {
         }
     }
 
-    fn parcel(&mut self, handle: usize) -> Exec<&mut Parcel> {
+    /// Menulis `words` ke objek `android.os.Parcel`, untuk native lain.
+    pub(super) fn parcel_write_words(&mut self, parcel: ObjRef, words: &[u32]) -> Exec {
+        let handle = self.parcel_handle(parcel)?;
+        let parcel = self.parcel(handle)?;
+        for &word in words {
+            parcel.write_i32(word as i32);
+        }
+        Ok(())
+    }
+
+    pub(super) fn parcel_read_words(&mut self, parcel: ObjRef, count: usize) -> Exec<Vec<u32>> {
+        let handle = self.parcel_handle(parcel)?;
+        let parcel = self.parcel(handle)?;
+        Ok((0..count).map(|_| parcel.read_i32() as u32).collect())
+    }
+
+    fn parcel_handle(&mut self, parcel: ObjRef) -> Exec<usize> {
+        let field = self.boot_field("Landroid/os/Parcel;", "mNativePtr", "J")?;
+        Ok(self.vm().read_raw(parcel, field, b'J') as usize)
+    }
+
+    pub(super) fn parcel(&mut self, handle: usize) -> Exec<&mut Parcel> {
         let found = handle.checked_sub(1).filter(|&at| {
             self.vm()
                 .machine

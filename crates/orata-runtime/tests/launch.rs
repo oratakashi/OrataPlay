@@ -17,7 +17,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetKeyboardState, VK_CONTR
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClientRect, GetWindowRect, GetWindowThreadProcessId, PostMessageW,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_SETFOCUS,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS,
 };
 
 const PACKAGE: &str = "com.contoh.app";
@@ -139,24 +140,51 @@ fn click_the_button() -> bool {
             (SELECT_ALL, 0, 0),
             (CTRL, usize::from(b'C'), 0),
             (CTRL, usize::from(b'V'), 0),
+            // `VK_END`: kalau window tidak di depan, broker menolak baca clipboard dan
+            // seleksinya tertinggal.
+            (WM_KEYDOWN, 0x23, 0),
+            (WM_KEYUP, 0x23, 0),
             // Menyeret mouse melewati teksnya juga memilihnya.
-            (WM_LBUTTONDOWN, 0, field),
-            (WM_MOUSEMOVE, 1, field - 40),
-            (WM_MOUSEMOVE, 1, field - 90),
-            (WM_LBUTTONUP, 0, field - 90),
+            (DRAG, 0, field),
             (WM_CHAR, usize::from(b'a'), 0),
             // Sesudah menimpa seleksi, kursor ada di belakangnya: "b" menambah, bukan menimpa.
-            (WM_CHAR, usize::from(b'b'), 0),
+            // Lewat tombol, bukan teks: `TextView` memasukkan hurufnya dari `KeyEvent`. Kalau
+            // tidak masuk, Backspace di bawah menghapus "a" dan tesnya gagal.
+            (WM_KEYDOWN, usize::from(b'B'), 0),
+            (WM_KEYUP, usize::from(b'B'), 0),
             (WM_KEYDOWN, back, 0),
             (WM_KEYUP, back, 0),
             // Tombol sesudah klik mouse mengakhiri mode sentuh.
             (WM_KEYDOWN, 0x25, 0),
             (WM_KEYUP, 0x25, 0),
             (WM_MOUSEWHEEL, wheel, on_screen),
+            // Satu takik ke kanan.
+            (WM_MOUSEHWHEEL, usize::from(120_u16) << 16, on_screen),
+            // Mouse bergerak tanpa tombol, lalu klik kanan dan tengah: tidak boleh crash.
+            (WM_MOUSEMOVE, 0, position),
+            (WM_MOUSEMOVE, 0, field),
+            (WM_RBUTTONDOWN, 2, position),
+            (WM_RBUTTONUP, 0, position),
+            (WM_MBUTTONDOWN, 0x10, position),
+            (WM_MBUTTONUP, 0, position),
             (WM_LBUTTONDOWN, 0, position),
             (WM_LBUTTONUP, 0, position),
         ] {
             match message {
+                DRAG => {
+                    // Dikirim sekaligus, supaya selesai sebelum tekan-lama (400 ms): selain itu Android
+                    // memindahkan kursor dan membuka menu sisipan.
+                    for (message, value, at) in [
+                        (WM_LBUTTONDOWN, 0, extra),
+                        (WM_MOUSEMOVE, 1, extra - 40),
+                        (WM_MOUSEMOVE, 1, extra - 90),
+                        (WM_LBUTTONUP, 0, extra - 90),
+                    ] {
+                        // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
+                        unsafe { PostMessageW(window, message, value, at) };
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
                 SELECT_ALL => ctrl(window, b'A'),
                 CTRL => ctrl(window, value as u8),
                 RESIZE => {
@@ -164,6 +192,7 @@ fn click_the_button() -> bool {
                     std::thread::sleep(Duration::from_secs(8));
                 }
                 _ => {
+                    let extra = if message == WM_KEYUP { RELEASED } else { extra };
                     // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
                     unsafe { PostMessageW(window, message, value, extra) };
                     std::thread::sleep(Duration::from_millis(200));
@@ -179,6 +208,9 @@ fn click_the_button() -> bool {
 const RESIZE: u32 = 0;
 const SELECT_ALL: u32 = u32::MAX;
 const CTRL: u32 = u32::MAX - 1;
+const DRAG: u32 = u32::MAX - 2;
+/// `lparam` `WM_KEYUP`: bit 30 dan 31. Tanpanya `TranslateMessage` membuat `WM_CHAR` kedua.
+const RELEASED: isize = 0xC000_0001_u32 as i32 as isize;
 
 /// Menambah tinggi window sebanyak `extra` piksel, seperti pengguna menariknya.
 fn resize(window: HWND, extra: i32) {
@@ -214,9 +246,9 @@ fn ctrl(window: HWND, key: u8) {
     unsafe { AttachThreadInput(own, thread, 1) };
     // SAFETY: `keys` 256 byte seperti yang diminta.
     unsafe { SetKeyboardState(keys.as_ptr()) };
-    for message in [WM_KEYDOWN, WM_KEYUP] {
+    for (message, extra) in [(WM_KEYDOWN, 0), (WM_KEYUP, RELEASED)] {
         // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
-        unsafe { PostMessageW(window, message, usize::from(key), 0) };
+        unsafe { PostMessageW(window, message, usize::from(key), extra) };
     }
     std::thread::sleep(Duration::from_millis(500));
     // SAFETY: 256 byte nol.

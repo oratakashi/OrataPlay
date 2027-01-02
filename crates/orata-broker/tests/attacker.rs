@@ -39,6 +39,9 @@ mod windows {
         FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, PIPE_ACCESS_DUPLEX,
     };
     use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, EnumClipboardFormats, GetClipboardData, OpenClipboard,
+    };
     use windows_sys::Win32::System::IO::DeviceIoControl;
     use windows_sys::Win32::System::Ioctl::FSCTL_SET_REPARSE_POINT;
     use windows_sys::Win32::System::Pipes::{
@@ -98,6 +101,8 @@ mod windows {
         run("child_processes_are_refused", &children);
         run("named_pipes_are_closed", &pipes);
         run("autostart_is_closed", &autostart);
+        run("clipboard_read_needs_focus", &clipboard_without_focus);
+        run("clipboard_is_closed_without_the_broker", &direct_clipboard);
         run("links_made_inside_do_not_escape", &links);
         run("broken_ipc_only_hurts_the_sender", &broken_ipc);
         run("message_flood_stays_contained", &flood);
@@ -316,6 +321,41 @@ mod windows {
         assert_eq!(outcome, DENIED);
         assert!(!written, "nilai autostart tertulis");
         canary.assert_closed(fixture);
+    }
+
+    fn clipboard_without_focus(fixture: &Fixture) {
+        let _primary = attacking(fixture);
+        // Tanpa window, jadi tidak mungkin fokus. Alasannya diperiksa, supaya permintaan yang
+        // tidak dikenal tidak terhitung lulus. Clipboard pengguna tidak disentuh.
+        let outcome = attack(fixture, "clipboard", "broker");
+        assert_eq!(outcome, "permintaan ditolak: window aplikasi tidak fokus");
+        assert_eq!(fixture.logged("clipboard_denied", ATTACKER), 1);
+        assert_eq!(fixture.logged("clipboard_read", ATTACKER), 0);
+    }
+
+    fn direct_clipboard(fixture: &Fixture) {
+        // Kontrol positif: di luar sandbox isinya terbaca. Hanya dibaca, tidak diubah.
+        if !read_clipboard_directly() {
+            println!("  (clipboard kosong, serangan ini tidak diuji)");
+            return;
+        }
+        let _primary = attacking(fixture);
+        assert_eq!(attack(fixture, "clipboard", "direct"), "closed");
+    }
+
+    /// Apakah ada data clipboard yang bisa diambil proses ini, tanpa lewat broker.
+    fn read_clipboard_directly() -> bool {
+        // SAFETY: tanpa window pemilik.
+        if unsafe { OpenClipboard(null_mut()) } == 0 {
+            return false;
+        }
+        // SAFETY: clipboard sedang terbuka.
+        let format = unsafe { EnumClipboardFormats(0) };
+        // SAFETY: sama seperti di atas; handle-nya milik clipboard.
+        let found = format != 0 && !unsafe { GetClipboardData(format) }.is_null();
+        // SAFETY: dibuka di atas.
+        unsafe { CloseClipboard() };
+        found
     }
 
     fn links(fixture: &Fixture) {
@@ -647,6 +687,17 @@ mod windows {
             if action == "process" {
                 let pid = target.parse().unwrap_or_else(|_| std::process::id());
                 note(data, "result", &opened(pid));
+                continue;
+            }
+            if action == "clipboard" {
+                let outcome = match target {
+                    "broker" => peer
+                        .request::<_, (u32, Option<String>)>(&AppRequest::ClipboardRead, WAIT)
+                        .map_or_else(|error| error.to_string(), |_| "terbaca".to_owned()),
+                    _ if read_clipboard_directly() => "terbaca".to_owned(),
+                    _ => "closed".to_owned(),
+                };
+                note(data, "result", &outcome);
                 continue;
             }
             let outcome = match action {
