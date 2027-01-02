@@ -1,4 +1,5 @@
-//! Wilayah alamat yang dicadangkan sekali dan di-commit sedikit demi sedikit (ADR 0002).
+//! Memori dari OS: wilayah heap yang dicadangkan sekali dan di-commit sedikit demi sedikit
+//! (ADR 0002), dan berkas yang dipetakan (ADR 0014).
 //! Satu-satunya modul di crate ini yang memakai `unsafe`.
 
 use std::ptr::NonNull;
@@ -60,14 +61,115 @@ impl Drop for Region {
     }
 }
 
+/// Isi sebuah berkas, hanya dibaca.
+///
+/// Di Windows dipetakan, bukan disalin: halamannya milik berkas, jadi tidak menambah memori
+/// privat dan dipakai bersama oleh proses yang memetakan berkas yang sama (ADR 0014).
+#[cfg(windows)]
+pub(crate) struct Mapped {
+    base: NonNull<u8>,
+    len: usize,
+    /// Dibuka tanpa izin tulis untuk pihak lain, jadi isinya tetap selama pemetaan hidup.
+    _file: std::fs::File,
+}
+
+#[cfg(windows)]
+impl Mapped {
+    pub(crate) fn open(path: &std::path::Path) -> std::io::Result<Self> {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        const FILE_SHARE_READ: u32 = 1;
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(path)?;
+        let len = usize::try_from(file.metadata()?.len()).map_err(std::io::Error::other)?;
+        let base = os::map(&file)?;
+        Ok(Self {
+            base,
+            len,
+            _file: file,
+        })
+    }
+}
+
+#[cfg(windows)]
+impl std::ops::Deref for Mapped {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        // SAFETY: pemetaan mencakup `len` byte, hanya-baca, dan berkasnya tidak bisa diubah
+        // selama `_file` terbuka.
+        unsafe { std::slice::from_raw_parts(self.base.as_ptr(), self.len) }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Mapped {
+    fn drop(&mut self) {
+        // SAFETY: `base` dari `os::map`, dilepas sekali.
+        unsafe { os::unmap(self.base) }
+    }
+}
+
+/// Dipakai fuzzing di Linux, jadi cukup dibaca biasa.
+#[cfg(unix)]
+pub(crate) struct Mapped(Vec<u8>);
+
+#[cfg(unix)]
+impl Mapped {
+    pub(crate) fn open(path: &std::path::Path) -> std::io::Result<Self> {
+        std::fs::read(path).map(Self)
+    }
+}
+
+#[cfg(unix)]
+impl std::ops::Deref for Mapped {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 #[cfg(windows)]
 mod os {
     use std::ptr::{NonNull, null};
 
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Memory::{
-        MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_READWRITE, VirtualAlloc,
-        VirtualFree,
+        CreateFileMappingW, FILE_MAP_READ, MEM_COMMIT, MEM_RELEASE, MEM_RESERVE,
+        MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE,
+        UnmapViewOfFile, VirtualAlloc, VirtualFree,
     };
+
+    /// Memetakan seluruh isi `file`. Gagal untuk berkas kosong.
+    pub(super) fn map(file: &std::fs::File) -> std::io::Result<NonNull<u8>> {
+        let handle = file.as_raw_handle();
+        // SAFETY: `handle` milik `file` yang masih terbuka; atribut dan nama tidak dipakai.
+        let mapping = unsafe { CreateFileMappingW(handle, null(), PAGE_READONLY, 0, 0, null()) };
+        if mapping.is_null() {
+            return Err(std::io::Error::last_os_error());
+        }
+        // SAFETY: `mapping` sah, dan panjang 0 berarti seluruh berkas.
+        let view = unsafe { MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0) };
+        let error = std::io::Error::last_os_error();
+        // SAFETY: tampilan menahan pemetaannya sendiri, jadi handle-nya boleh ditutup.
+        unsafe { CloseHandle(mapping) };
+        NonNull::new(view.Value.cast()).ok_or(error)
+    }
+
+    /// # Safety
+    /// `base` harus hasil `map` yang belum dilepas.
+    pub(super) unsafe fn unmap(base: NonNull<u8>) {
+        let view = MEMORY_MAPPED_VIEW_ADDRESS {
+            Value: base.as_ptr().cast(),
+        };
+        // SAFETY: dijamin pemanggil.
+        unsafe { UnmapViewOfFile(view) };
+    }
 
     pub(super) fn reserve(len: usize) -> Option<NonNull<u8>> {
         // SAFETY: alamat dipilih sistem, jadi tidak menyentuh memori yang sudah ada.

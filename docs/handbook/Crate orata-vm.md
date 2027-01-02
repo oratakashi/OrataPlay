@@ -8,6 +8,8 @@ tags: [handbook, crate]
 
 Class linker, heap, GC, interpreter, dan CLI pengembangan. Yang sudah ada: class linker, urutan inisialisasi, heap dan GC, interpreter, exception, monitor, thread, `VarHandle`, serta perintah `run`, `disasm`, dan `natives`.
 
+`Character.getType` dan arah teks memakai crate `unicode-general-category` dan `unicode-bidi`.
+
 ## Class linker
 
 ```rust
@@ -42,7 +44,7 @@ Kode di luar crate memegang `Handle`, yang menjadi root selama `scope`-nya hidup
 
 | Modul | Isi |
 | --- | --- |
-| `region` | Reservasi dan commit memori OS. Satu-satunya `unsafe` |
+| `region` | Reservasi dan commit memori OS, serta pemetaan berkas DEX boot ([[0014-dex-boot-dipetakan|ADR 0014]]). Satu-satunya `unsafe` |
 | `heap` | Halaman 32 KiB per kelas ukuran, objek besar, sweep |
 | `gc` | Mark, reference, finalizer, menurut [[0002-gc|ADR 0002]] |
 | `vm` | Objek, array, string, field, objek `Class`, handle |
@@ -144,7 +146,7 @@ Native-nya dibagi per berkas di `src/interp/`:
 - Activity (P2-07): `ActivityManager` mengirim `ClientTransaction` berisi launch lalu resume, jalur yang dipakai system server. Activity yang dijalankan adalah `<activity>` pertama di manifest. `Launch` selesai sesudah resume: activity memanggil `finish()`, jadi window tidak ditambahkan. `run --apk` memuat `classes*.dex` ke loader aplikasi.
 - Compat change yang mati dibaca `ActivityManager` dari `compatconfig` di `system`, `system_ext`, dan `apex`, jadi `--system` juga butuh folder itu.
 - `launch.rs`: jalur yang sama untuk `orata-vm run` dan [[Crate orata-runtime]]. Laporan state activity dari `IActivityClientController` diteruskan ke `Options::activity`.
-- `graphics.rs` (P2-08, hanya Windows): `Bitmap` ARGB_8888, `Canvas.drawColor`, `drawRect` berisi penuh, dan warna serta anti-alias `Paint`, ukuran teks, lebar, ascent, descent, dan `drawText` dengan Roboto dari image (`Typeface` diabaikan), serta `save`, `restore`, `translate`, `scale`, `rotate`, `skew`, dan `clipRect`, di atas [[Crate orata-graphics]].
+- `graphics.rs` (P2-08, hanya Windows): `Bitmap` ARGB_8888, `Canvas.drawColor`, `drawRect` berisi penuh, dan warna serta anti-alias `Paint`, ukuran teks, lebar, ascent, descent, dan `drawText` dengan Roboto dari image (`Typeface` diabaikan), serta `save`, `restore`, `translate`, `scale`, `rotate`, `skew`, dan `clipRect`, metrik yang dipakai `TextView`, persegi bersudut bulat dan `ColorFilter` satu warna yang dipakai `Button`, decode gambar (`BitmapFactory` dari `byte[]` dan `ImageDecoder` dari resource) dan `drawBitmap`, `Matrix`, serta `MeasuredText` dan `LineBreaker` (pemotong baris greedy di `interp/lines.rs`, dipakai `StaticLayout`), di atas [[Crate orata-graphics]].
 - `annotations.rs`: `Field.getAnnotation` dan `Method.getDefaultValue`. Anotasi kelas, method, dan parameter belum.
 - `nodes.rs`: properti `RenderNode`. Native gambar lain (`Paint`, `Path`, `Matrix`, `VectorDrawable`) hanya memberi handle sampai P2-08.
 - `files.rs` membaca `/system` dan `/apex` dari folder `--system` (hanya baca). `mapped.rs` melayani `FileChannel.map` dan `libcore.io.Memory` di atas file itu, sehingga data ICU dari image terbaca. Folder `--system` harus berisi `apex/com.android.i18n/etc/icu`, `system/etc`, dan `system/fonts`.

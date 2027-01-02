@@ -8,6 +8,9 @@ publish.workspace = true
 
 [dependencies]
 fancy-regex = "=0.22.0"
+unicode-bidi = { version = "=0.3.18", default-features = false, features = ["std", "hardcoded-data"] }
+unicode-general-category = "=1.1.0"
+unicode-linebreak = "=0.1.5"
 orata-apk = { path = "../orata-apk" }
 orata-dex.workspace = true
 orata-ipc = { path = "../orata-ipc" }
@@ -18,7 +21,11 @@ libc = "=0.2.192"
 [target.'cfg(windows)'.dependencies]
 orata-graphics = { path = "../orata-graphics" }
 orata-sandbox = { path = "../orata-sandbox" }
-windows-sys = { version = "=0.61.2", features = ["Win32_System_Memory"] }
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+] }
 
 [dev-dependencies]
 orata-dex-testkit.workspace = true

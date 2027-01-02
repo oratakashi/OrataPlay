@@ -8,10 +8,14 @@ use orata_apk::zip::Archive;
 use orata_dex::DexContainer;
 use orata_ipc::ActivityState;
 
+use crate::region::Mapped;
 use crate::{HeapConfig, Linker, RunError, Value, Vm, VmError};
 
 /// Dipanggil dengan nama component dan state barunya.
 pub type ActivityListener = Box<dyn Fn(&str, ActivityState) + Send>;
+
+/// Menampilkan satu frame RGBA: lebar, tinggi, dan pikselnya.
+pub type Presenter = Box<dyn FnMut(u32, u32, &[u8]) -> Result<(), String> + Send>;
 
 pub struct Options {
     pub heap: usize,
@@ -24,6 +28,8 @@ pub struct Options {
     pub system: Option<PathBuf>,
     pub apk: Option<PathBuf>,
     pub activity: Option<ActivityListener>,
+    /// Tujuan gambar window; tanpa ini tidak ada yang digambar.
+    pub present: Option<Presenter>,
 }
 
 /// Kelas pengganti framework, dari `java/framework`.
@@ -38,11 +44,11 @@ pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, St
     let parse = |data| DexContainer::parse(data).map_err(|error| error.to_string());
     let boot_data = boot_files(&options.boot)?
         .iter()
-        .map(|path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())))
+        .map(|path| Mapped::open(path).map_err(|error| format!("{}: {error}", path.display())))
         .collect::<Result<Vec<_>, _>>()?;
     let mut boot = boot_data
         .iter()
-        .map(|data| parse(data))
+        .map(|data| parse(&data[..]))
         .collect::<Result<Vec<_>, _>>()?;
     // Dipakai bersama resource sistem. Di depan, karena definisi pertama yang berlaku.
     if options.system.is_some() {
@@ -77,6 +83,9 @@ pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, St
     }
     if let Some(listener) = options.activity {
         vm.set_activity_listener(listener);
+    }
+    if let Some(presenter) = options.present {
+        vm.set_presenter(presenter);
     }
 
     let descriptor = format!("L{};", class.replace('.', "/"));

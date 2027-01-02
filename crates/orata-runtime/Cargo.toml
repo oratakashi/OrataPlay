@@ -10,6 +10,7 @@ publish.workspace = true
 orata-ipc = { path = "../orata-ipc" }
 orata-sandbox = { path = "../orata-sandbox" }
 orata-vm = { path = "../orata-vm" }
+orata-window = { path = "../orata-window" }
 windows-sys = { version = "=0.61.2", features = ["Win32_System_Console"] }
 
 [target.'cfg(windows)'.dev-dependencies]

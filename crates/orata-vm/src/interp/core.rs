@@ -25,6 +25,8 @@ pub(super) enum Core {
     ToLowerCase,
     ToUpperCase,
     Digit,
+    CharType,
+    Directionality,
     Backtrace,
     RefersTo,
     Referent,
@@ -120,6 +122,8 @@ pub(super) const CHARACTER: &[(&str, Core)] = character_natives! {
     "toLowerCaseImpl:(I)I" => ToLowerCase,
     "toUpperCaseImpl:(I)I" => ToUpperCase,
     "digitImpl:(II)I" => Digit,
+    "getTypeImpl:(I)I" => CharType,
+    "getDirectionalityImpl:(I)B" => Directionality,
 };
 
 pub(super) const NATIVES: &[(&str, Core)] = &[
@@ -353,6 +357,8 @@ impl Cx<'_, '_, '_, '_> {
                 };
                 Ok((result.into(), ObjRef::NULL))
             }
+            Core::CharType => Ok((char_type(word(0)).into(), ObjRef::NULL)),
+            Core::Directionality => Ok((directionality(word(0)).into(), ObjRef::NULL)),
             Core::ToLowerCase | Core::ToUpperCase => {
                 // Hanya pemetaan satu karakter, seperti `Character.toUpperCase`.
                 let mapped = char::from_u32(word(0)).and_then(|c| {
@@ -587,5 +593,76 @@ fn width(ty: u8) -> u64 {
         b'C' | b'S' => 2,
         b'J' | b'D' => 8,
         _ => 4,
+    }
+}
+
+/// Konstanta `java.lang.Character` untuk kategori umum Unicode.
+fn char_type(code: u32) -> u8 {
+    use unicode_general_category::GeneralCategory as Category;
+    let Some(c) = char::from_u32(code) else {
+        // `SURROGATE`, atau `UNASSIGNED` di luar Unicode.
+        return if code <= 0xDFFF { 19 } else { 0 };
+    };
+    match unicode_general_category::get_general_category(c) {
+        Category::UppercaseLetter => 1,
+        Category::LowercaseLetter => 2,
+        Category::TitlecaseLetter => 3,
+        Category::ModifierLetter => 4,
+        Category::OtherLetter => 5,
+        Category::NonspacingMark => 6,
+        Category::EnclosingMark => 7,
+        Category::SpacingMark => 8,
+        Category::DecimalNumber => 9,
+        Category::LetterNumber => 10,
+        Category::OtherNumber => 11,
+        Category::SpaceSeparator => 12,
+        Category::LineSeparator => 13,
+        Category::ParagraphSeparator => 14,
+        Category::Control => 15,
+        Category::Format => 16,
+        Category::PrivateUse => 18,
+        Category::Surrogate => 19,
+        Category::DashPunctuation => 20,
+        Category::OpenPunctuation => 21,
+        Category::ClosePunctuation => 22,
+        Category::ConnectorPunctuation => 23,
+        Category::OtherPunctuation => 24,
+        Category::MathSymbol => 25,
+        Category::CurrencySymbol => 26,
+        Category::ModifierSymbol => 27,
+        Category::OtherSymbol => 28,
+        Category::InitialPunctuation => 29,
+        Category::FinalPunctuation => 30,
+        _ => 0,
+    }
+}
+
+/// Konstanta `Character.DIRECTIONALITY_*`, kelas bidi Unicode.
+fn directionality(code: u32) -> u8 {
+    use unicode_bidi::BidiClass::*;
+    match unicode_bidi::bidi_class(char::from_u32(code).unwrap_or('a')) {
+        L => 0,
+        R => 1,
+        AL => 2,
+        EN => 3,
+        ES => 4,
+        ET => 5,
+        AN => 6,
+        CS => 7,
+        NSM => 8,
+        BN => 9,
+        B => 10,
+        S => 11,
+        WS => 12,
+        ON => 13,
+        LRE => 14,
+        LRO => 15,
+        RLE => 16,
+        RLO => 17,
+        PDF => 18,
+        LRI => 19,
+        RLI => 20,
+        FSI => 21,
+        PDI => 22,
     }
 }

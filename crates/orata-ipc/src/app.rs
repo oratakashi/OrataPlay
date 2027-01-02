@@ -16,6 +16,11 @@ pub enum AppRequest {
         component: String,
         state: ActivityState,
     },
+    /// Meminta window seukuran `width` x `height` piksel. Dibalas `u64`: handle section frame
+    /// RGBA yang sudah diduplikasi ke proses peminta. Satu window per aplikasi.
+    Window { width: u32, height: u32 },
+    /// Menampilkan isi section frame saat ini. Dibalas `()`.
+    Present,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

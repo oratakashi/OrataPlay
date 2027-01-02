@@ -2,8 +2,13 @@
 
 #![forbid(unsafe_code)]
 
+mod matrix;
+
 use std::cell::RefCell;
 
+pub use matrix::Matrix;
+
+use skia_safe::QuickReject;
 use skia_safe::{
     AlphaType, BlendMode, ClipOp, Color, ColorType, Data, FontHinting, FontMgr, ImageInfo, Paint,
     Rect, Typeface, surfaces,
@@ -14,6 +19,15 @@ pub type Argb = u32;
 
 /// Ukuran bitmap terbesar. Nilainya datang dari aplikasi.
 const LIMIT: usize = 256 << 20;
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Metrics {
+    pub top: f32,
+    pub ascent: f32,
+    pub descent: f32,
+    pub bottom: f32,
+    pub leading: f32,
+}
 
 /// Isi satu berkas font. Skia memprosesnya sekali per thread.
 pub struct Font {
@@ -55,24 +69,43 @@ impl Font {
         Some(font)
     }
 
-    /// Jarak dari garis dasar ke atas (negatif) dan ke bawah, untuk ukuran `size`.
+    /// Metrik vertikal untuk ukuran `size`, relatif terhadap garis dasar (ke atas negatif).
     ///
-    /// Dari tabel `hhea`, seperti Android. DirectWrite memberi metrik `OS/2`, yang lebih tinggi.
-    pub fn ascent_descent(&self, size: f32) -> (f32, f32) {
-        let hhea = || {
+    /// Dari tabel `hhea` dan `head`, seperti Android. DirectWrite memberi `ascent` dan
+    /// `descent` dari `OS/2`, yang lebih tinggi.
+    pub fn metrics(&self, size: f32) -> Metrics {
+        let read = || {
             let face = self.typeface()?;
             let per_em = f32::from(u16::try_from(face.units_per_em()?).ok()?);
-            let mut values = [0; 8];
-            // `ascender` dan `descender` ada di offset 4 dan 6, dua byte big-endian.
-            let tag = u32::from_be_bytes(*b"hhea");
-            if face.get_table_data(tag, &mut values) != values.len() {
+            // `hhea`: ascender, descender, lineGap di offset 4. `head`: yMin di 38, yMax di 42.
+            let mut hhea = [0; 10];
+            let mut head = [0; 44];
+            let table = |tag: &[u8; 4], into: &mut [u8]| {
+                face.get_table_data(u32::from_be_bytes(*tag), into) == into.len()
+            };
+            if !table(b"hhea", &mut hhea) || !table(b"head", &mut head) {
                 return None;
             }
-            let [_, _, _, _, a0, a1, d0, d1] = values;
-            let scaled = |high, low| f32::from(i16::from_be_bytes([high, low])) * size / per_em;
-            Some((-scaled(a0, a1), -scaled(d0, d1)))
+            let scaled = |table: &[u8], at: usize| {
+                f32::from(i16::from_be_bytes([table[at], table[at + 1]])) * size / per_em
+            };
+            Some(Metrics {
+                top: -scaled(&head, 42),
+                ascent: -scaled(&hhea, 4),
+                descent: -scaled(&hhea, 6),
+                bottom: -scaled(&head, 38),
+                leading: scaled(&hhea, 8),
+            })
         };
-        hhea().unwrap_or((0.0, 0.0))
+        read().unwrap_or_default()
+    }
+
+    /// Batas tinta `text` (kiri, atas, kanan, bawah) relatif terhadap titik awal di garis dasar.
+    pub fn ink_bounds(&self, text: &str, size: f32) -> [f32; 4] {
+        self.sized(size).map_or([0.0; 4], |font| {
+            let bounds = font.measure_str(text, None).1;
+            [bounds.left, bounds.top, bounds.right, bounds.bottom]
+        })
     }
 
     /// Lebar maju `text`. shortcut: tanpa shaping, jadi tanpa kerning dan ligatur.
@@ -80,6 +113,43 @@ impl Font {
         self.sized(size)
             .map_or(0.0, |font| font.measure_str(text, None).0)
     }
+}
+
+/// Cara sebuah bitmap digambar, dari `Paint`.
+#[derive(Debug, Clone, Copy)]
+pub struct Brush {
+    pub alpha: u8,
+    /// Warna dan mode `ColorFilter`.
+    pub filter: Option<(Argb, u32)>,
+    /// Interpolasi saat diperbesar atau diperkecil.
+    pub smooth: bool,
+}
+
+fn blend_mode(mode: u32) -> Option<BlendMode> {
+    use BlendMode::*;
+    const MODES: [BlendMode; 29] = [
+        Clear, Src, Dst, SrcOver, DstOver, SrcIn, DstIn, SrcOut, DstOut, SrcATop, DstATop, Xor,
+        Plus, Modulate, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight,
+        SoftLight, Difference, Exclusion, Multiply, Hue, Saturation, Color, Luminosity,
+    ];
+    MODES.get(mode as usize).copied()
+}
+
+/// `color` sesudah `ColorFilter` berwarna `filter`, atau `None` kalau `mode` tidak dikenal.
+///
+/// `mode` mengikuti urutan `android.graphics.BlendMode`, sama dengan urutan Skia.
+pub fn filtered(color: Argb, filter: Argb, mode: u32) -> Option<Argb> {
+    let mode = blend_mode(mode)?;
+    let filter = skia_safe::color_filters::blend(skia_safe::Color::new(filter), mode);
+    // Tanpa filter berarti mode ini tidak mengubah apa pun, misalnya `DST`.
+    Some(filter.map_or(color, |filter| {
+        let input = skia_safe::Color4f::from(skia_safe::Color::new(color));
+        let space = skia_safe::ColorSpace::new_srgb();
+        let output = filter
+            .filter_color4f(input, Some(&space), Some(&space))
+            .to_color();
+        u32::from_be_bytes([output.a(), output.r(), output.g(), output.b()])
+    }))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +177,7 @@ pub enum Op {
     /// Derajat, searah jarum jam.
     Rotate(f32),
     Skew(f32, f32),
+    Concat(Matrix),
     /// `rect` berurutan kiri, atas, kanan, bawah. `outside` menyisakan bagian di luarnya.
     Clip {
         rect: [f32; 4],
@@ -167,6 +238,9 @@ impl State {
                 Op::Skew(x, y) => {
                     canvas.skew((x, y));
                 }
+                Op::Concat(matrix) => {
+                    canvas.concat(&matrix.skia());
+                }
                 Op::Clip {
                     rect: [left, top, right, bottom],
                     outside,
@@ -211,8 +285,102 @@ impl Bitmap {
         })
     }
 
+    /// Men-decode gambar (PNG, JPEG, WebP, dan lainnya yang dikenal Skia). `None` kalau
+    /// formatnya tidak dikenal, datanya rusak, atau ukurannya melewati batas bitmap.
+    pub fn decode(data: &[u8]) -> Option<Self> {
+        let image = skia_safe::Image::from_encoded(Data::new_copy(data))?;
+        // Ukuran diperiksa sebelum piksel dialokasikan.
+        let mut bitmap = Self::new(image.width(), image.height())?;
+        let info = info(
+            (bitmap.width, bitmap.height),
+            ColorType::RGBA8888,
+            AlphaType::Premul,
+        );
+        let row = info.min_row_bytes();
+        image
+            .read_pixels(
+                &info,
+                &mut bitmap.pixels,
+                row,
+                (0, 0),
+                skia_safe::image::CachingHint::Disallow,
+            )
+            .then_some(bitmap)
+    }
+
+    /// Menggambar bagian `source` dari `bitmap` ke `target`, keduanya kiri, atas, kanan, bawah.
+    pub fn draw_bitmap(
+        &mut self,
+        state: &State,
+        bitmap: &Bitmap,
+        source: [f32; 4],
+        target: [f32; 4],
+        brush: Brush,
+    ) {
+        let data = Data::new_copy(&bitmap.pixels);
+        let info = info(
+            (bitmap.width, bitmap.height),
+            ColorType::RGBA8888,
+            AlphaType::Premul,
+        );
+        let row = info.min_row_bytes();
+        let Some(image) = skia_safe::images::raster_from_data(&info, data, row) else {
+            return;
+        };
+        let mut paint = Paint::default();
+        paint.set_alpha(brush.alpha);
+        if let Some((color, mode)) = brush.filter
+            && let Some(mode) = blend_mode(mode)
+        {
+            let color = skia_safe::Color::new(color);
+            paint.set_color_filter(skia_safe::color_filters::blend(color, mode));
+        }
+        let sampling = if brush.smooth {
+            skia_safe::FilterMode::Linear
+        } else {
+            skia_safe::FilterMode::Nearest
+        };
+        let [left, top, right, bottom] = source;
+        let source = Rect::new(left, top, right, bottom);
+        let [left, top, right, bottom] = target;
+        let target = Rect::new(left, top, right, bottom);
+        self.draw(state, |canvas| {
+            canvas.draw_image_rect_with_sampling_options(
+                &image,
+                Some((&source, skia_safe::canvas::SrcRectConstraint::Strict)),
+                target,
+                sampling,
+                &paint,
+            );
+        });
+    }
+
+    /// Salinan berukuran `width` x `height`, dengan interpolasi linear.
+    pub fn scaled(&self, width: i32, height: i32) -> Option<Self> {
+        let mut into = Self::new(width, height)?;
+        let all = |(w, h): (i32, i32)| [0.0, 0.0, w as f32, h as f32];
+        let brush = Brush {
+            alpha: 0xFF,
+            filter: None,
+            smooth: true,
+        };
+        into.draw_bitmap(
+            &State::default(),
+            self,
+            all(self.size()),
+            all((width, height)),
+            brush,
+        );
+        Some(into)
+    }
+
     pub fn size(&self) -> (i32, i32) {
         (self.width, self.height)
+    }
+
+    /// RGBA premultiplied, baris demi baris.
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
     }
 
     /// `false` kalau clip sudah tidak menyisakan apa pun.
@@ -220,6 +388,26 @@ impl Bitmap {
         let mut left = false;
         self.draw(state, |canvas| left = !canvas.is_clip_empty());
         left
+    }
+
+    /// Batas clip dalam koordinat lokal, dibulatkan, atau `None` kalau kosong.
+    pub fn clip_bounds(&mut self, state: &State) -> Option<[i32; 4]> {
+        let mut found = None;
+        self.draw(state, |canvas| {
+            found = canvas.local_clip_bounds().map(|bounds| {
+                let rounded = bounds.round();
+                [rounded.left, rounded.top, rounded.right, rounded.bottom]
+            });
+        });
+        found
+    }
+
+    /// `true` kalau `rect` seluruhnya di luar clip, jadi tidak perlu digambar.
+    pub fn rejects(&mut self, state: &State, [left, top, right, bottom]: [f32; 4]) -> bool {
+        let rect = Rect::new(left, top, right, bottom);
+        let mut outside = true;
+        self.draw(state, |canvas| outside = canvas.quick_reject(&rect));
+        outside
     }
 
     fn draw(&mut self, state: &State, draw: impl FnOnce(&skia_safe::Canvas)) {
@@ -260,6 +448,25 @@ impl Bitmap {
         let rect = Rect::new(left, top, right, bottom);
         self.draw(state, |canvas| {
             canvas.draw_rect(rect, &paint);
+        });
+    }
+
+    /// Persegi bersudut bulat dengan jari-jari `(rx, ry)`.
+    pub fn fill_round_rect(
+        &mut self,
+        state: &State,
+        [left, top, right, bottom]: [f32; 4],
+        (rx, ry): (f32, f32),
+        color: Argb,
+        smooth: bool,
+    ) {
+        let mut paint = Paint::default();
+        paint
+            .set_color(skia_safe::Color::new(color))
+            .set_anti_alias(smooth);
+        let rect = Rect::new(left, top, right, bottom);
+        self.draw(state, |canvas| {
+            canvas.draw_round_rect(rect, rx, ry, &paint);
         });
     }
 

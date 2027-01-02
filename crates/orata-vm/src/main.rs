@@ -74,6 +74,7 @@ fn main() -> ExitCode {
 /// `None` berarti argumennya salah.
 fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
     let mut options = orata_vm::Options {
+        present: None,
         heap: orata_vm::HeapConfig::default().limit,
         trace: false,
         gc_stress: false,

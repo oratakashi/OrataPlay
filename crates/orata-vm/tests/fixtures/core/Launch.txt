@@ -2,3 +2,15 @@ Application.onCreate com.contoh.app
 onCreate com.contoh.app.App
 onStart com.contoh.app/.MainActivity
 onResume
+ffffffff
+ffff0000
+ffffffff
+ff0000ff
+ffffffff
+Halo true true
+Ditekan 88x48 ff5a595b
+2x2 ffff0000 80ffffff
+ffff0000 ff00ff00 ff0000ff
+32x32
+true
+ff303030
