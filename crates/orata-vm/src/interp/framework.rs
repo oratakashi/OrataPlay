@@ -51,6 +51,17 @@ macro_rules! natives {
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
+        "Landroid/graphics/NinePatch",
+        "nativeFinalize:(J)V",
+        Nothing
+    ),
+    // shortcut: tanpa daerah transparan, jadi latarnya selalu digambar ulang.
+    (
+        "Landroid/graphics/NinePatch",
+        "nativeGetTransparentRegion:(JJLandroid/graphics/Rect;)J",
+        Nothing
+    ),
+    (
         "Ljdk/internal/misc/Unsafe",
         "unpark:(Ljava/lang/Object;)V",
         Nothing

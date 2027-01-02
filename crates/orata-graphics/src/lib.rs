@@ -3,10 +3,12 @@
 #![forbid(unsafe_code)]
 
 mod matrix;
+mod nine;
 
 use std::cell::RefCell;
 
 pub use matrix::Matrix;
+pub use nine::NinePatch;
 
 use skia_safe::QuickReject;
 use skia_safe::{
@@ -123,6 +125,35 @@ pub struct Brush {
     pub filter: Option<(Argb, u32)>,
     /// Interpolasi saat diperbesar atau diperkecil.
     pub smooth: bool,
+}
+
+/// Gambar, `Paint`, dan interpolasi Skia untuk menggambar `bitmap`.
+fn prepare(
+    bitmap: &Bitmap,
+    brush: Brush,
+) -> Option<(skia_safe::Image, Paint, skia_safe::FilterMode)> {
+    let data = Data::new_copy(&bitmap.pixels);
+    let info = info(
+        (bitmap.width, bitmap.height),
+        ColorType::RGBA8888,
+        AlphaType::Premul,
+    );
+    let row = info.min_row_bytes();
+    let image = skia_safe::images::raster_from_data(&info, data, row)?;
+    let mut paint = Paint::default();
+    paint.set_alpha(brush.alpha);
+    if let Some((color, mode)) = brush.filter
+        && let Some(mode) = blend_mode(mode)
+    {
+        let color = skia_safe::Color::new(color);
+        paint.set_color_filter(skia_safe::color_filters::blend(color, mode));
+    }
+    let sampling = if brush.smooth {
+        skia_safe::FilterMode::Linear
+    } else {
+        skia_safe::FilterMode::Nearest
+    };
+    Some((image, paint, sampling))
 }
 
 fn blend_mode(mode: u32) -> Option<BlendMode> {
@@ -317,28 +348,8 @@ impl Bitmap {
         target: [f32; 4],
         brush: Brush,
     ) {
-        let data = Data::new_copy(&bitmap.pixels);
-        let info = info(
-            (bitmap.width, bitmap.height),
-            ColorType::RGBA8888,
-            AlphaType::Premul,
-        );
-        let row = info.min_row_bytes();
-        let Some(image) = skia_safe::images::raster_from_data(&info, data, row) else {
+        let Some((image, paint, sampling)) = prepare(bitmap, brush) else {
             return;
-        };
-        let mut paint = Paint::default();
-        paint.set_alpha(brush.alpha);
-        if let Some((color, mode)) = brush.filter
-            && let Some(mode) = blend_mode(mode)
-        {
-            let color = skia_safe::Color::new(color);
-            paint.set_color_filter(skia_safe::color_filters::blend(color, mode));
-        }
-        let sampling = if brush.smooth {
-            skia_safe::FilterMode::Linear
-        } else {
-            skia_safe::FilterMode::Nearest
         };
         let [left, top, right, bottom] = source;
         let source = Rect::new(left, top, right, bottom);
@@ -352,6 +363,32 @@ impl Bitmap {
                 sampling,
                 &paint,
             );
+        });
+    }
+
+    /// Menggambar `bitmap` ke `target` dengan hanya bagian di antara pembagi `patch` yang melar.
+    pub fn draw_nine(
+        &mut self,
+        state: &State,
+        bitmap: &Bitmap,
+        patch: &NinePatch,
+        target: [f32; 4],
+        brush: Brush,
+    ) {
+        let Some((image, paint, filter)) = prepare(bitmap, brush) else {
+            return;
+        };
+        let lattice = skia_safe::canvas::lattice::Lattice {
+            x_divs: &patch.x_divs,
+            y_divs: &patch.y_divs,
+            rect_types: None,
+            bounds: None,
+            colors: None,
+        };
+        let [left, top, right, bottom] = target;
+        let target = Rect::new(left, top, right, bottom);
+        self.draw(state, |canvas| {
+            canvas.draw_image_lattice(&image, &lattice, target, filter, Some(&paint));
         });
     }
 
@@ -528,5 +565,41 @@ mod tests {
         assert_eq!(bitmap.pixel(2, 2), Some(0));
         assert!(Bitmap::new(0, 1).is_none());
         assert!(Bitmap::new(1 << 20, 1 << 20).is_none());
+    }
+
+    #[test]
+    fn a_nine_patch_keeps_its_corners() {
+        // Chunk 3x3 dengan hanya baris dan kolom tengah yang melar, padding 1.
+        let mut chunk = vec![0, 2, 2, 0];
+        for value in [0, 0, 1, 1, 1, 1, 0, 1, 2, 1, 2] {
+            chunk.extend(i32::to_be_bytes(value));
+        }
+        let patch = NinePatch::parse(&chunk).unwrap();
+        assert_eq!((patch.padding, &patch.x_divs[..]), ([1; 4], &[1, 2][..]));
+        assert_eq!(NinePatch::parse(&chunk[..chunk.len() - 1]), None);
+
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend(u32::to_be_bytes(chunk.len() as u32));
+        png.extend(b"npTc");
+        png.extend(&chunk);
+        assert_eq!(NinePatch::chunk(&png), Some(&chunk[..]));
+        assert_eq!(NinePatch::chunk(&png[..20]), None);
+
+        let state = State::default();
+        let mut source = Bitmap::new(3, 3).unwrap();
+        source.draw_color(&state, 0xFF00_00FF, Blend::SrcOver);
+        source.fill_rect(&state, [1.0, 1.0, 2.0, 2.0], 0xFFFF_0000, false);
+        let mut into = Bitmap::new(9, 9).unwrap();
+        let brush = Brush {
+            alpha: 0xFF,
+            filter: None,
+            smooth: false,
+        };
+        into.draw_nine(&state, &source, &patch, [0.0, 0.0, 9.0, 9.0], brush);
+        // Sudutnya tetap 1 piksel, tengahnya melar sampai 7.
+        assert_eq!(into.pixel(0, 0), Some(0xFF00_00FF));
+        assert_eq!(into.pixel(1, 1), Some(0xFFFF_0000));
+        assert_eq!(into.pixel(7, 7), Some(0xFFFF_0000));
+        assert_eq!(into.pixel(8, 8), Some(0xFF00_00FF));
     }
 }
