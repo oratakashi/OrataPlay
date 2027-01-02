@@ -11,6 +11,7 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-02 | [[P2-06 APK]] | Selesai |
 | 2027-01-02 | [[P2-05 Looper]] | Selesai |
 | 2027-01-02 | [[P2-04 Libcore.os file]] | Selesai |
 | 2027-01-02 | [[P2-04 Native inti]] | Berjalan |

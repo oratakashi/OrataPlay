@@ -32,6 +32,12 @@ Target ketiga, `ipc_decode`, membaca frame IPC dari byte acak lalu men-decode is
 cargo +nightly fuzz run ipc_decode -- -max_total_time=300 -timeout=10
 ```
 
+Target `apk_parse` memberi byte yang sama ke pembaca ZIP dan parser binary XML:
+
+```powershell
+cargo +nightly fuzz run apk_parse -- -max_total_time=300 -timeout=10
+```
+
 ## Kalau ada crash
 
 1. Input-nya tersimpan di `fuzz/artifacts/`.

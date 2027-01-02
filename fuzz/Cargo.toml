@@ -12,6 +12,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "=0.4.13"
+orata-apk = { path = "../crates/orata-apk" }
 orata-dex = { path = "../crates/orata-dex" }
 orata-dex-testkit = { path = "../crates/orata-dex-testkit" }
 orata-ipc = { path = "../crates/orata-ipc" }
@@ -27,6 +28,13 @@ bench = false
 [[bin]]
 name = "dex_link"
 path = "fuzz_targets/dex_link.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "apk_parse"
+path = "fuzz_targets/apk_parse.rs"
 test = false
 doc = false
 bench = false

@@ -354,7 +354,7 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 - [x] `Parcel` lengkap termasuk objek binder lokal dan file descriptor.
 
 **P2-06 Resource (L)**
-- [ ] `orata-apk`: pembaca ZIP dan binary XML (C4), dengan fuzzing.
+- [x] `orata-apk`: pembaca ZIP dan binary XML (C4), dengan fuzzing.
 - [ ] `resources.arsc`: pencarian sesuai konfigurasi, overlay tema, atribut, style, density, dan locale.
 - [ ] Resource framework dan aplikasi digabung dengan package ID yang benar.
 - **Bukti:** nilai resource dibandingkan dengan hasil `aapt2 dump`.

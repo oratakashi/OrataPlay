@@ -1,0 +1,22 @@
+N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: manifest (line=2)
+    A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)=7
+    A: http://schemas.android.com/apk/res/android:versionName(0x0101021c)="1.2 é😀" (Raw: "1.2 é😀")
+    A: http://schemas.android.com/apk/res/android:compileSdkVersion(0x01010572)=37
+    A: http://schemas.android.com/apk/res/android:compileSdkVersionCodename(0x01010573)="17" (Raw: "17")
+    A: package="com.orataplay.contoh" (Raw: "com.orataplay.contoh")
+    A: platformBuildVersionCode=37
+    A: platformBuildVersionName=17
+      E: uses-sdk (line=0)
+        A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=28
+      E: application (line=6)
+        A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f030000
+        A: http://schemas.android.com/apk/res/android:hasCode(0x0101000c)=false
+        A: http://schemas.android.com/apk/res/android:debuggable(0x0101000f)=true
+          E: activity (line=7)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".Utama" (Raw: ".Utama")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+            A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x00000480
+              E: intent-filter (line=8)
+                  E: action (line=9)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
