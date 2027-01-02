@@ -8,3 +8,4 @@ ffffffff
 ff0000ff
 ffffffff
 Halo true true
+Ditekan 88x48 ff5a595b

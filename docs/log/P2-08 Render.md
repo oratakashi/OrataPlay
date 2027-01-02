@@ -60,3 +60,17 @@ Activity contoh menyusun `ViewGroup` dengan anak berwarna, lalu `measure`, `layo
 - Ditambah: `quickReject`, `getClipBounds`, metrik font, lebar per karakter, batas tinta, serta `Character.getType` dan `getDirectionality` (crate `unicode-general-category` 1.1.0 dan `unicode-bidi` 0.3.18, versi terkunci).
 - Hyphenation, jarak huruf dan kata, shadow, serta teks kontras tinggi masih stub bernilai bawaan.
 - Belum: shaping, jadi teks Arab atau India tidak tersambung; teks banyak baris (`StaticLayout`); font selain Roboto Regular.
+
+## Irisan 5: Button dan klik, rencana (2027-01-02)
+
+Irisan 4 sudah di-commit lokal. Sebelum menulis kode.
+
+AC 1 Fase 2 meminta teks, gambar, dan tombol, dengan klik yang mengubah teks. Activity contoh menambah `Button` bertema bawaan, `performClick` mengubah teksnya, lalu tombolnya digambar. Native yang kurang diisi sejauh muat; decode gambar (`ImageView`) menyusul di irisan sendiri.
+
+### Irisan 5 selesai (2027-01-02)
+
+- `Button` bawaan digambar (88x48) dan `performClick` mengubah teksnya (tes `Launch`).
+- Ditambah: `drawRoundRect`, `ColorFilter` satu warna (`BlendModeColorFilter` dan `PorterDuffColorFilter`), `drawText` dan metrik untuk `char[]`.
+- `DisplayEventReceiver` masih stub tanpa vsync, jadi animasi ripple tidak maju sampai ada window.
+- Belum: `Paint.Style` dan lebar stroke (semua bentuk diisi penuh), shader, `ColorMatrixColorFilter`, decode gambar, dan klik dari input sungguhan (P2-09). Warna tombol belum dibandingkan dengan emulator.
+- Memori `Launch` naik dari 144 MB menjadi 150 MB private (working set 160 MB), tepat di batas PERF-02. Bitmap, paint, dan filter belum pernah dibebaskan.

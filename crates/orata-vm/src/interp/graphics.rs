@@ -39,6 +39,7 @@ pub(super) enum GraphicsCall {
     Descent,
     TextAdvances,
     DrawText,
+    DrawChars,
     Width,
     Height,
     Save,
@@ -55,6 +56,9 @@ pub(super) enum GraphicsCall {
     RunAdvance,
     FontMetricsForText,
     ClipBounds,
+    DrawRoundRect,
+    CreateColorFilter,
+    PaintColorFilter,
 }
 
 macro_rules! graphics {
@@ -100,6 +104,12 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Paint" "nGetRunCharacterAdvance:(J[CIIIIZI[FILandroid/graphics/RectF;Landroid/graphics/Paint$RunInfo;)F" => RunAdvance,
     "Paint" "nGetFontMetricsIntForText:(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => FontMetricsForText,
     "Canvas" "nGetClipBounds:(JLandroid/graphics/Rect;)Z" => ClipBounds,
+    "Paint" "nGetFontMetricsIntForText:(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => FontMetricsForText,
+    "BaseCanvas" "nDrawRoundRect:(JFFFFFFJ)V" => DrawRoundRect,
+    "BlendModeColorFilter" "native_CreateBlendModeFilter:(II)J" => CreateColorFilter,
+    "PorterDuffColorFilter" "native_CreateBlendModeFilter:(II)J" => CreateColorFilter,
+    "Paint" "nSetColorFilter:(JJ)J" => PaintColorFilter,
+    "BaseCanvas" "nDrawText:(J[CIIFFIJ)V" => DrawChars,
     "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => FontMetricsInt,
 };
 
@@ -108,12 +118,24 @@ struct Paint {
     color: u32,
     flags: u32,
     text_size: f32,
+    /// Warna dan mode `ColorFilter`.
+    filter: Option<(u32, u32)>,
+}
+
+impl Paint {
+    /// Warna yang benar-benar digambar.
+    fn shade(&self) -> u32 {
+        self.filter
+            .and_then(|(color, mode)| orata_graphics::filtered(self.color, color, mode))
+            .unwrap_or(self.color)
+    }
 }
 
 const BLACK: Paint = Paint {
     color: 0xFF00_0000,
     flags: 0,
     text_size: TEXT_SIZE,
+    filter: None,
 };
 
 /// Font semua teks. shortcut: `Typeface` di `Paint` diabaikan, sampai `fonts.rs` membaca
@@ -132,6 +154,7 @@ struct Canvas {
 #[derive(Default)]
 pub(crate) struct Graphics {
     bitmaps: Vec<Bitmap>,
+    filters: Vec<(u32, u32)>,
     canvases: Vec<Canvas>,
     paints: Vec<Paint>,
     font: Option<Font>,
@@ -206,8 +229,41 @@ impl Cx<'_, '_, '_, '_> {
                 let paint = *paint;
                 if let Some((state, bitmap)) = self.target(slot(0)) {
                     // shortcut: selalu diisi penuh; stroke dan shader belum.
-                    bitmap.fill_rect(state, rect, paint.color, paint.flags & ANTI_ALIAS != 0);
+                    bitmap.fill_rect(state, rect, paint.shade(), paint.flags & ANTI_ALIAS != 0);
                 }
+                number(0)
+            }
+            // `(canvas, kiri, atas, kanan, bawah, rx, ry, paint)`.
+            GraphicsCall::DrawRoundRect => {
+                let values = [2, 3, 4, 5, 6, 7].map(|at| f32::from_bits(word(at)));
+                let [left, top, right, bottom, rx, ry] = values;
+                let paint = *self.paint(slot(8))?;
+                if let Some((state, bitmap)) = self.target(slot(0)) {
+                    bitmap.fill_round_rect(
+                        state,
+                        [left, top, right, bottom],
+                        (rx, ry),
+                        paint.shade(),
+                        paint.flags & ANTI_ALIAS != 0,
+                    );
+                }
+                number(0)
+            }
+            GraphicsCall::CreateColorFilter => {
+                let filter = (word(0), word(1));
+                if orata_graphics::filtered(0, filter.0, filter.1).is_none() {
+                    return self.verify_error("blend mode belum didukung");
+                }
+                let filters = &mut self.vm().machine.graphics.filters;
+                filters.push(filter);
+                number(filters.len() as u64)
+            }
+            GraphicsCall::PaintColorFilter => {
+                let filter = match long(2) {
+                    0 => None,
+                    _ => self.vm().machine.graphics.filters.get(slot(2)).copied(),
+                };
+                self.paint(slot(0))?.filter = filter;
                 number(0)
             }
             GraphicsCall::PaintNew => number(self.add_paint(BLACK)),
@@ -268,8 +324,16 @@ impl Cx<'_, '_, '_, '_> {
                 number(advance.to_bits().into())
             }
             // `(canvas, teks, awal, akhir, x, y, bidi, paint)`.
-            GraphicsCall::DrawText => {
-                let text = self.substring(arguments, 2, word(3), word(4))?;
+            // `String` memberi `(awal, akhir)`, `char[]` memberi `(indeks, jumlah)`.
+            GraphicsCall::DrawText | GraphicsCall::DrawChars => {
+                let text = match native {
+                    GraphicsCall::DrawText => self.substring(arguments, 2, word(3), word(4))?,
+                    _ => {
+                        let array = arguments.get(2).map_or(ObjRef::NULL, |a| a.1);
+                        let (from, count) = (word(3) as i32, word(4) as i32);
+                        utf16(&self.array_values(array, from, Some(count))?)
+                    }
+                };
                 let at = (f32::from_bits(word(5)), f32::from_bits(word(6)));
                 let paint = *self.paint(slot(8))?;
                 let canvas = slot(0);
@@ -280,7 +344,7 @@ impl Cx<'_, '_, '_, '_> {
                 let bitmap = bitmap.and_then(|at| graphics.bitmaps.get_mut(at));
                 if let (Some(canvas), Some(bitmap), Some(font)) = (found, bitmap, &graphics.font) {
                     let size = paint.text_size;
-                    bitmap.draw_text(&canvas.state, &text, at, font, size, paint.color);
+                    bitmap.draw_text(&canvas.state, &text, at, font, size, paint.shade());
                 }
                 number(0)
             }
@@ -391,11 +455,7 @@ impl Cx<'_, '_, '_, '_> {
                     self.set_array_values(object(9), word(10) as i32, &bits)?;
                 }
                 if !object(11).is_null() {
-                    let text = units.iter().map(|&unit| unit as u16);
-                    let text: String = char::decode_utf16(text)
-                        .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
-                        .collect();
-                    let bounds = self.font()?.ink_bounds(&text, size);
+                    let bounds = self.font()?.ink_bounds(&utf16(&units), size);
                     for (name, value) in ["left", "top", "right", "bottom"].into_iter().zip(bounds)
                     {
                         let offset = self.boot_field("Landroid/graphics/RectF;", name, "F")?;
@@ -479,6 +539,13 @@ impl Cx<'_, '_, '_, '_> {
         let bitmap = graphics.bitmaps.get_mut(canvas.bitmap?)?;
         Some((&canvas.state, bitmap))
     }
+}
+
+/// Isi `char[]` sebagai teks.
+fn utf16(units: &[u64]) -> String {
+    char::decode_utf16(units.iter().map(|&unit| unit as u16))
+        .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect()
 }
 
 /// Lebar maju per satuan UTF-16. Separuh kedua pasangan surrogate bernilai 0.

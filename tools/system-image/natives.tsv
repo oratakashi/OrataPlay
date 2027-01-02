@@ -400,9 +400,9 @@ belum	-	Landroid/graphics/BaseCanvas;.nDrawPoint:(JFFJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawPoints:(J[FIIJ)V
 ada	-	Landroid/graphics/BaseCanvas;.nDrawRect:(JFFFFJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawRegion:(JJJ)V
-belum	-	Landroid/graphics/BaseCanvas;.nDrawRoundRect:(JFFFFFFJ)V
+ada	-	Landroid/graphics/BaseCanvas;.nDrawRoundRect:(JFFFFFFJ)V
 ada	-	Landroid/graphics/BaseCanvas;.nDrawText:(JLjava/lang/String;IIFFIJ)V
-belum	-	Landroid/graphics/BaseCanvas;.nDrawText:(J[CIIFFIJ)V
+ada	-	Landroid/graphics/BaseCanvas;.nDrawText:(J[CIIFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextOnPath:(JLjava/lang/String;JFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextOnPath:(J[CIIJFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextRun:(JLjava/lang/String;IIIIFFZJ)V
@@ -505,7 +505,7 @@ belum	-	Landroid/graphics/BitmapRegionDecoder;.nativeNewInstance:(Ljava/io/FileD
 belum	-	Landroid/graphics/BitmapRegionDecoder;.nativeNewInstance:(Ljava/io/InputStream;[B)Landroid/graphics/BitmapRegionDecoder;
 belum	-	Landroid/graphics/BitmapRegionDecoder;.nativeNewInstance:([BII)Landroid/graphics/BitmapRegionDecoder;
 belum	-	Landroid/graphics/BitmapShader;.nativeCreate:(JJIIIZZJ)J
-belum	-	Landroid/graphics/BlendModeColorFilter;.native_CreateBlendModeFilter:(II)J
+ada	-	Landroid/graphics/BlendModeColorFilter;.native_CreateBlendModeFilter:(II)J
 belum	-	Landroid/graphics/BlurMaskFilter;.nativeConstructor:(FI)J
 belum	-	Landroid/graphics/Camera;.dotWithNormal:(FFF)F
 belum	-	Landroid/graphics/Camera;.getLocationX:()F
@@ -560,7 +560,7 @@ belum	-	Landroid/graphics/CanvasProperty;.nCreateFloat:(F)J
 belum	-	Landroid/graphics/CanvasProperty;.nCreatePaint:(J)J
 belum	-	Landroid/graphics/Color;.nativeHSVToColor:(I[F)I
 belum	-	Landroid/graphics/Color;.nativeRGBToHSV:(III[F)V
-belum	-	Landroid/graphics/ColorFilter;.nativeGetFinalizer:()J
+ada	-	Landroid/graphics/ColorFilter;.nativeGetFinalizer:()J
 belum	-	Landroid/graphics/ColorMatrixColorFilter;.nativeColorMatrixFilter:([F)J
 belum	-	Landroid/graphics/ColorMatrixColorFilter;.nativeSetColorMatrix:(J[F)V
 ada	-	Landroid/graphics/ColorSpace$Rgb$Native;.nativeCreate:(FFFFFFF[F)J
@@ -695,7 +695,7 @@ belum	-	Landroid/graphics/HardwareRenderer;.nSetOpaque:(JZ)V
 belum	-	Landroid/graphics/HardwareRenderer;.nSetPictureCaptureCallback:(JLandroid/graphics/HardwareRenderer$PictureCapturedCallback;)V
 belum	-	Landroid/graphics/HardwareRenderer;.nSetPrepareSurfaceControlForWebviewCallback:(JLandroid/graphics/HardwareRenderer$PrepareSurfaceControlForWebviewCallback;)V
 belum	-	Landroid/graphics/HardwareRenderer;.nSetProcessStatsBuffer:(I)V
-belum	-	Landroid/graphics/HardwareRenderer;.nSetRtAnimationsEnabled:(Z)V
+ada	-	Landroid/graphics/HardwareRenderer;.nSetRtAnimationsEnabled:(Z)V
 belum	-	Landroid/graphics/HardwareRenderer;.nSetRtAnimationsEnabledForContext:(JZ)V
 belum	-	Landroid/graphics/HardwareRenderer;.nSetSdrWhitePoint:(JF)V
 belum	-	Landroid/graphics/HardwareRenderer;.nSetStopped:(JZ)V
@@ -818,7 +818,7 @@ ada	-	Landroid/graphics/Paint;.nGetFlags:(J)I
 belum	-	Landroid/graphics/Paint;.nGetFontMetrics:(JLandroid/graphics/Paint$FontMetrics;Z)F
 ada	-	Landroid/graphics/Paint;.nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I
 ada	-	Landroid/graphics/Paint;.nGetFontMetricsIntForText:(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V
-belum	-	Landroid/graphics/Paint;.nGetFontMetricsIntForText:(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V
+ada	-	Landroid/graphics/Paint;.nGetFontMetricsIntForText:(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V
 belum	-	Landroid/graphics/Paint;.nGetHinting:(J)I
 ada	-	Landroid/graphics/Paint;.nGetLetterSpacing:(J)F
 ada	-	Landroid/graphics/Paint;.nGetNativeFinalizer:()J
@@ -962,7 +962,7 @@ belum	-	Landroid/graphics/Picture;.nativeEndRecording:(J)V
 belum	-	Landroid/graphics/Picture;.nativeGetHeight:(J)I
 belum	-	Landroid/graphics/Picture;.nativeGetWidth:(J)I
 belum	-	Landroid/graphics/Picture;.nativeWriteToStream:(JLjava/io/OutputStream;[B)Z
-belum	-	Landroid/graphics/PorterDuffColorFilter;.native_CreateBlendModeFilter:(II)J
+ada	-	Landroid/graphics/PorterDuffColorFilter;.native_CreateBlendModeFilter:(II)J
 belum	-	Landroid/graphics/RadialGradient;.nativeCreate:(JFFFFFF[J[FIJ)J
 belum	-	Landroid/graphics/RecordingCanvas;.nCreateDisplayListCanvas:(JII)J
 belum	-	Landroid/graphics/RecordingCanvas;.nDrawCircle:(JJJJJ)V
@@ -4116,10 +4116,10 @@ belum	-	Landroid/view/CompositionSamplingListener;.nativeCreate:(Landroid/view/C
 belum	-	Landroid/view/CompositionSamplingListener;.nativeDestroy:(J)V
 belum	-	Landroid/view/CompositionSamplingListener;.nativeRegister:(JJIIII)V
 belum	-	Landroid/view/CompositionSamplingListener;.nativeUnregister:(J)V
-belum	-	Landroid/view/DisplayEventReceiver;.nativeGetDisplayEventReceiverFinalizer:()J
+ada	-	Landroid/view/DisplayEventReceiver;.nativeGetDisplayEventReceiverFinalizer:()J
 belum	-	Landroid/view/DisplayEventReceiver;.nativeGetLatestVsyncEventData:(J)Landroid/view/DisplayEventReceiver$VsyncEventData;
-belum	-	Landroid/view/DisplayEventReceiver;.nativeInit:(Ljava/lang/ref/WeakReference;Ljava/lang/ref/WeakReference;Landroid/os/MessageQueue;IJ)J
-belum	-	Landroid/view/DisplayEventReceiver;.nativeScheduleVsync:(J)V
+ada	-	Landroid/view/DisplayEventReceiver;.nativeInit:(Ljava/lang/ref/WeakReference;Ljava/lang/ref/WeakReference;Landroid/os/MessageQueue;IJ)J
+ada	-	Landroid/view/DisplayEventReceiver;.nativeScheduleVsync:(J)V
 belum	-	Landroid/view/InputApplicationHandle;.nativeDispose:()V
 belum	-	Landroid/view/InputChannel;.nativeDispose:(J)V
 belum	-	Landroid/view/InputChannel;.nativeDup:(J)J

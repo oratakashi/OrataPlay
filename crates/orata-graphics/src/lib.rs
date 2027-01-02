@@ -111,6 +111,29 @@ impl Font {
     }
 }
 
+/// `color` sesudah `ColorFilter` berwarna `filter`, atau `None` kalau `mode` tidak dikenal.
+///
+/// `mode` mengikuti urutan `android.graphics.BlendMode`, sama dengan urutan Skia.
+pub fn filtered(color: Argb, filter: Argb, mode: u32) -> Option<Argb> {
+    use BlendMode::*;
+    const MODES: [BlendMode; 29] = [
+        Clear, Src, Dst, SrcOver, DstOver, SrcIn, DstIn, SrcOut, DstOut, SrcATop, DstATop, Xor,
+        Plus, Modulate, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight,
+        SoftLight, Difference, Exclusion, Multiply, Hue, Saturation, Color, Luminosity,
+    ];
+    let mode = *MODES.get(mode as usize)?;
+    let filter = skia_safe::color_filters::blend(skia_safe::Color::new(filter), mode);
+    // Tanpa filter berarti mode ini tidak mengubah apa pun, misalnya `DST`.
+    Some(filter.map_or(color, |filter| {
+        let input = skia_safe::Color4f::from(skia_safe::Color::new(color));
+        let space = skia_safe::ColorSpace::new_srgb();
+        let output = filter
+            .filter_color4f(input, Some(&space), Some(&space))
+            .to_color();
+        u32::from_be_bytes([output.a(), output.r(), output.g(), output.b()])
+    }))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blend {
     Clear,
@@ -309,6 +332,25 @@ impl Bitmap {
         let rect = Rect::new(left, top, right, bottom);
         self.draw(state, |canvas| {
             canvas.draw_rect(rect, &paint);
+        });
+    }
+
+    /// Persegi bersudut bulat dengan jari-jari `(rx, ry)`.
+    pub fn fill_round_rect(
+        &mut self,
+        state: &State,
+        [left, top, right, bottom]: [f32; 4],
+        (rx, ry): (f32, f32),
+        color: Argb,
+        smooth: bool,
+    ) {
+        let mut paint = Paint::default();
+        paint
+            .set_color(skia_safe::Color::new(color))
+            .set_anti_alias(smooth);
+        let rect = Rect::new(left, top, right, bottom);
+        self.draw(state, |canvas| {
+            canvas.draw_round_rect(rect, rx, ry, &paint);
         });
     }
 

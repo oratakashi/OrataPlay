@@ -46,6 +46,32 @@ macro_rules! natives {
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetRtAnimationsEnabled:(Z)V",
+        Nothing
+    ),
+    // shortcut: belum ada sumber vsync, jadi animasi tidak pernah maju; window (P2-09) mengirimnya.
+    (
+        "Landroid/view/DisplayEventReceiver",
+        "nativeGetDisplayEventReceiverFinalizer:()J",
+        Nothing
+    ),
+    (
+        "Landroid/view/DisplayEventReceiver",
+        "nativeInit:(Ljava/lang/ref/WeakReference;Ljava/lang/ref/WeakReference;Landroid/os/MessageQueue;IJ)J",
+        One
+    ),
+    (
+        "Landroid/view/DisplayEventReceiver",
+        "nativeScheduleVsync:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/ColorFilter",
+        "nativeGetFinalizer:()J",
+        Nothing
+    ),
+    (
         "Landroid/graphics/Canvas",
         "nIsHighContrastText:(J)Z",
         Nothing
@@ -729,7 +755,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         Nothing
     ),
     ("Landroid/graphics/Paint", "nSetColor:(JJJ)V", Nothing),
-    ("Landroid/graphics/Paint", "nSetColorFilter:(JJ)J", Nothing),
     ("Landroid/graphics/Paint", "nSetDither:(JZ)V", Nothing),
     (
         "Landroid/graphics/Paint",

@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.util.TypedValue;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -31,6 +32,7 @@ public class MainActivity extends Activity {
         System.out.println("onResume");
         draw();
         drawText();
+        drawButton();
         // shortcut: window belum ada (P2-09), jadi activity selesai sebelum ditambahkan. Keluar
         // sesudah transaksinya tuntas, supaya "sudah resume" sempat dilaporkan.
         finish();
@@ -89,5 +91,27 @@ public class MainActivity extends Activity {
             }
         }
         System.out.println(label.getText() + " " + (label.getWidth() > 30) + " " + (dark > 20));
+    }
+
+    /** {@code Button} bertema bawaan: klik mengubah teksnya, lalu digambar. */
+    private void drawButton() {
+        final Button button = new Button(this);
+        button.setText("Tekan");
+        button.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                button.setText("Ditekan");
+            }
+        });
+        button.performClick();
+        int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        button.measure(any, any);
+        button.layout(0, 0, button.getMeasuredWidth(), button.getMeasuredHeight());
+        Bitmap bitmap = Bitmap.createBitmap(
+                button.getWidth(), button.getHeight(), Bitmap.Config.ARGB_8888);
+        button.draw(new Canvas(bitmap));
+        int middle = bitmap.getPixel(bitmap.getWidth() / 2, 8);
+        System.out.println(button.getText() + " " + button.getWidth() + "x" + button.getHeight()
+                + " " + Integer.toHexString(middle));
     }
 }
