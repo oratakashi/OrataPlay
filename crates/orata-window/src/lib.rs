@@ -5,6 +5,7 @@
 
 #![cfg(windows)]
 
+pub mod clipboard;
 mod frame;
 #[cfg(windows)]
 mod ime;

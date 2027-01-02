@@ -23,6 +23,7 @@ Proses aplikasi menjalankan kode tak tepercaya. Ia hanya boleh menjangkau folder
 - Mitigasi: relokasi paksa, ASLR bottom-up dan high entropy, heap rusak mengakhiri proses, handle ketat, tanpa extension point, tanpa DLL dari jaringan atau berintegritas rendah, dan System32 didahulukan.
 - Lingkungan induk tidak diteruskan. Hanya `LOCALAPPDATA`, `SystemRoot`, `TEMP`, dan `TMP`. Windows mengarahkan tiga di antaranya ke folder profil.
 - Tanpa console (`DETACHED_PROCESS`).
+- Job juga membatasi UI: baca dan tulis clipboard dilarang (ditambahkan di IN-5). AppContainer saja tidak menutupnya: program penyerang bisa membaca clipboard pengguna sebelum batas ini ada. Aplikasi hanya lewat broker, yang memeriksa fokus.
 
 **Transport IPC:** dua `std::io::pipe`, satu per arah. Ini memenuhi kebutuhan baca dan tulis bersamaan di [[0008-protokol-ipc|ADR 0008]] tanpa named pipe atau overlapped I/O. Lawan yang diam diputus dengan mematikan prosesnya.
 
@@ -42,7 +43,7 @@ Folder yang sudah ada tidak diubah ACL-nya, supaya broker tidak pernah menelusur
 - **Named pipe dengan overlapped I/O.** Lebih banyak `unsafe` untuk hasil yang sama.
 - **Satu job untuk semua aplikasi.** Mematikan satu aplikasi jadi butuh handle proses dan kode terpisah.
 - **LPAC** (lepas dari ALL APPLICATION PACKAGES). Lebih ketat, tetapi akses yang hilang harus diganti kapabilitas, yang menurut [[PRD]] bagian 2 harus ditanyakan dulu. Ditinjau lagi setelah framework berjalan.
-- **Pembatasan UI di job** (clipboard, desktop, global atom). Windows menolaknya kalau broker sendiri sudah di dalam job, seperti di sebagian terminal dan runner CI.
+- **Pembatasan UI lain di job** (desktop, global atom, dan sebagainya). Belum dipakai. Alasan lama menolak semua pembatasan UI, bahwa Windows menolaknya kalau broker sudah di dalam job, diuji di IN-5: di Windows 11 build 26300 tes penyerang lulus di dalam dua job luar tanpa batas UI. Runner CI dan Windows 10 belum diuji; kalau ditolak di sana, `spawn` gagal dan aplikasi tidak jalan.
 - **Mematikan win32k, Control Flow Guard, atau hanya DLL bertanda tangan Microsoft.** Belum diketahui dampaknya ke grafis, JIT, dan Skia atau ANGLE.
 
 ## Konsekuensi

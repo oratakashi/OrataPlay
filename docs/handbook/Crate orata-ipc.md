@@ -15,6 +15,7 @@ Protokol antara broker dan proses lain: framing, handshake versi, permintaan dan
 - `Request` dijawab dengan `reply` atau `reject`. Dibuang tanpa dijawab berarti ditolak.
 - `Message::Closed` membawa alasan sambungan berakhir, untuk log.
 - Skema pesan aplikasi ada di `AppRequest` dan `BrokerEvent`. Pengirim diisi broker, bukan aplikasi.
+- `ClipboardRead` dan `ClipboardWrite` membawa teks paling besar `CLIPBOARD_LIMIT` (512 KiB) (IN-5).
 - `encode_frame` dan `read_frame` bisa dipakai tanpa `Peer`, seperti pada pipe instance tunggal di [[Crate orata-broker]].
 
 ## Yang perlu diingat

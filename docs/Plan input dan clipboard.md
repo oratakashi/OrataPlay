@@ -75,11 +75,12 @@ Jalur sekarang sudah bekerja tanpa ini. Gunanya: batching, urutan finish event, 
 
 ### IN-5 Clipboard (M)
 
-- [ ] `AppRequest` clipboard di `orata-ipc`; broker membaca dan menulis clipboard Windows (`CF_UNICODETEXT`, lalu `CF_HTML`).
-- [ ] Broker menolak baca kalau window aplikasi itu tidak fokus (P4-06). Pemeriksaan di broker, bukan di aplikasi. Ukuran dibatasi.
-- [ ] `orata.Services`: method `IClipboard` yang sekarang lokal diteruskan ke broker, termasuk `clearPrimaryClip` dan listener perubahan.
+- [x] `AppRequest` clipboard di `orata-ipc`; broker membaca dan menulis clipboard Windows (`CF_UNICODETEXT`; `CF_HTML` belum).
+- [x] Broker menolak baca kalau window aplikasi itu tidak fokus (P4-06). Pemeriksaan di broker, bukan di aplikasi. Ukuran dibatasi.
+- [x] `orata.Services`: method `IClipboard` yang sekarang lokal diteruskan ke broker, termasuk `clearPrimaryClip` dan listener perubahan.
 - [ ] Gambar dan URI menunggu content provider.
 - **Bukti:** salin-tempel dua arah dengan Notepad; tes serangan membaca tanpa fokus.
+- Status 2027-01-02: selesai ([[IN-5 Clipboard]]), kecuali `CF_HTML` dan percobaan dengan Notepad.
 
 ### IN-6 Menu seleksi dan klik kanan (L)
 

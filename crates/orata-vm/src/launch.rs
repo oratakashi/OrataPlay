@@ -20,6 +20,16 @@ pub type HostRequests = Box<dyn Fn(orata_ipc::AppRequest) + Send>;
 /// Menampilkan satu frame RGBA: lebar, tinggi, dan pikselnya.
 pub type Presenter = Box<dyn FnMut(u32, u32, &[u8]) -> Result<(), String> + Send>;
 
+/// Satu permintaan ke clipboard host.
+pub enum ClipboardCall {
+    Read,
+    /// `None` berarti mengosongkan.
+    Write(Option<String>),
+}
+
+/// Dijawab dengan nomor urut clipboard dan, untuk `Read`, teksnya. `Err` berarti ditolak.
+pub type Clipboard = Box<dyn Fn(ClipboardCall) -> Result<(u32, Option<String>), String> + Send>;
+
 pub struct Options {
     pub heap: usize,
     pub trace: bool,
@@ -32,6 +42,8 @@ pub struct Options {
     pub apk: Option<PathBuf>,
     pub activity: Option<ActivityListener>,
     pub host: Option<HostRequests>,
+    /// Clipboard host; tanpa ini clipboard hanya di dalam aplikasi.
+    pub clipboard: Option<Clipboard>,
     /// Tujuan gambar window; tanpa ini tidak ada yang digambar.
     pub present: Option<Presenter>,
     /// Input di window; diteruskan sesudah frame pertama.
@@ -92,6 +104,9 @@ pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, St
     }
     if let Some(host) = options.host {
         vm.set_host_requests(host);
+    }
+    if let Some(clipboard) = options.clipboard {
+        vm.set_clipboard(clipboard);
     }
     if let Some(presenter) = options.present {
         vm.set_presenter(presenter);

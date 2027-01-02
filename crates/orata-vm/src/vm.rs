@@ -681,6 +681,11 @@ impl<'a> Vm<'a> {
         self.machine.host = Some(host);
     }
 
+    /// Tanpa ini clipboard hanya di dalam aplikasi.
+    pub fn set_clipboard(&mut self, clipboard: crate::Clipboard) {
+        self.machine.clipboard = Some(clipboard);
+    }
+
     pub fn set_presenter(&mut self, presenter: crate::Presenter) {
         self.machine.present = Some(presenter);
     }

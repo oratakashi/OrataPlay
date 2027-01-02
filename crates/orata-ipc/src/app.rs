@@ -33,7 +33,16 @@ pub enum AppRequest {
     },
     /// Aplikasi meminta keyboard layar ditampilkan atau disembunyikan. Balasan: `()`.
     SoftKeyboard { show: bool },
+    /// Membaca clipboard Windows. Hanya dijawab selama window pengirim fokus. Dibalas
+    /// `(u32, Option<String>)`: nomor urut clipboard, lalu teksnya kalau ada.
+    ClipboardRead,
+    /// Mengganti isi clipboard Windows, `None` berarti mengosongkan. Dibalas `u32`: nomor urut
+    /// sesudahnya.
+    ClipboardWrite { text: Option<String> },
 }
+
+/// Teks clipboard terbesar, dalam byte UTF-8. Muat di satu frame.
+pub const CLIPBOARD_LIMIT: usize = 512 << 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActivityState {

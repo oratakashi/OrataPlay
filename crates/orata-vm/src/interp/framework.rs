@@ -31,6 +31,8 @@ pub(super) enum Framework {
     Cursor,
     TextInput,
     SoftKeyboard,
+    ClipboardRead,
+    ClipboardWrite,
     NoConfigurations,
     LinearPath,
     FloatOne,
@@ -1292,6 +1294,16 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "report:(Ljava/lang/String;I)V",
         ActivityState
     ),
+    (
+        "Lorata/Services",
+        "readClipboard:()Ljava/lang/String;",
+        ClipboardRead
+    ),
+    (
+        "Lorata/Services",
+        "writeClipboard:(Ljava/lang/String;)J",
+        ClipboardWrite
+    ),
     ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
     ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
     (
@@ -1494,6 +1506,34 @@ impl Cx<'_, '_, '_, '_> {
                     host(request);
                 }
                 number(0)
+            }
+            // `<nomor urut>` atau `<nomor urut>:<teks>`, null kalau ditolak.
+            Framework::ClipboardRead => {
+                let found = match &self.vm().machine.clipboard {
+                    Some(host) => host(crate::ClipboardCall::Read).ok(),
+                    None => Some((0, None)),
+                };
+                let Some((sequence, text)) = found else {
+                    return Ok((0, ObjRef::NULL));
+                };
+                let joined = match text {
+                    Some(text) => format!("{sequence}:{text}"),
+                    None => sequence.to_string(),
+                };
+                self.string_result(&joined.encode_utf16().collect::<Vec<_>>())
+            }
+            // Nomor urut sesudah ditulis, atau -1 kalau ditolak.
+            Framework::ClipboardWrite => {
+                let text = match object(0) {
+                    text if text.is_null() => None,
+                    text => Some(String::from_utf16_lossy(&self.units(text)?)),
+                };
+                let written = match &self.vm().machine.clipboard {
+                    Some(host) => host(crate::ClipboardCall::Write(text))
+                        .map_or(-1, |(sequence, _)| i64::from(sequence)),
+                    None => 0,
+                };
+                number(written as u64)
             }
             // Daftar ukuran layar yang punya resource sendiri, hanya untuk dilaporkan ke
             // system server. shortcut: kosong, sampai ukuran window bisa berubah (P2-09).

@@ -25,6 +25,7 @@ fn start(args: &[String]) -> Result<i32, String> {
 
     use orata_ipc::{AppRequest, BrokerEvent, Message, Peer};
     use orata_sandbox::{from_arg, from_value};
+    use orata_vm::ClipboardCall;
     use orata_window::Frame;
     use windows_sys::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
 
@@ -70,6 +71,16 @@ fn start(args: &[String]) -> Result<i32, String> {
     });
 
     let peer = std::sync::Arc::new(peer);
+    let host = peer.clone();
+    let clipboard = move |call| {
+        match call {
+            ClipboardCall::Read => host.request(&AppRequest::ClipboardRead, TIMEOUT),
+            ClipboardCall::Write(text) => host
+                .request(&AppRequest::ClipboardWrite { text }, TIMEOUT)
+                .map(|sequence| (sequence, None)),
+        }
+        .map_err(text)
+    };
     let image = root.join("image");
     let window = peer.clone();
     let pointer = peer.clone();
@@ -108,6 +119,7 @@ fn start(args: &[String]) -> Result<i32, String> {
                 eprintln!("orata-runtime: permintaan window: {error}");
             }
         })),
+        clipboard: Some(Box::new(clipboard)),
         activity: Some(Box::new(move |component, state| {
             let request = AppRequest::Activity {
                 component: component.to_owned(),

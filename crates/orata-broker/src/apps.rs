@@ -17,7 +17,7 @@ use orata_ipc::{
     ActivityState, AppRequest, BrokerEvent, Input, IpcError, Message, OpenMode, Peer, Request,
 };
 use orata_sandbox::{Child, DataRoot, Profile, spawn};
-use orata_window::{Frame, Window};
+use orata_window::{Frame, Window, clipboard};
 
 use crate::files;
 use crate::log::Log;
@@ -266,6 +266,23 @@ impl Apps {
         Ok(())
     }
 
+    /// Clipboard Windows, hanya selama window `package` fokus. Diperiksa di sini, karena
+    /// aplikasi tidak dipercaya.
+    fn clipboard_read(&mut self, package: &str) -> Result<(u32, Option<String>), String> {
+        let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
+        if !app.window.as_ref().is_some_and(Window::focused) {
+            self.report(package, "clipboard_denied");
+            return Err("window aplikasi tidak fokus".into());
+        }
+        self.report(package, "clipboard_read");
+        clipboard::read().map_err(|error| error.to_string())
+    }
+
+    fn clipboard_write(&mut self, package: &str, text: Option<&str>) -> Result<u32, String> {
+        self.report(package, "clipboard_write");
+        clipboard::write(text).map_err(|error| error.to_string())
+    }
+
     /// Mencatat state activity. Log hanya sekali per state per proses, seperti [`Apps::report`].
     fn activity(
         &mut self,
@@ -402,6 +419,16 @@ impl Apps {
                 Ok(()) => request.reply(&()),
                 Err(reason) => request.reject(&reason),
             },
+            Ok(AppRequest::ClipboardRead) => match self.clipboard_read(from) {
+                Ok(clip) => request.reply(&clip),
+                Err(reason) => request.reject(&reason),
+            },
+            Ok(AppRequest::ClipboardWrite { text }) => {
+                match self.clipboard_write(from, text.as_deref()) {
+                    Ok(sequence) => request.reply(&sequence),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
             Err(_) => {
                 self.report(from, "app_request_unknown");
                 request.reject("permintaan tidak dikenal")

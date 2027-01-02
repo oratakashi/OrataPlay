@@ -232,6 +232,9 @@ final class Input {
         if (focusedRoot != null) {
             tell(focusedRoot, focused);
         }
+        if (focused) {
+            Services.clipboardFocused();
+        }
     }
 
     /** Fokus window Windows, dan window Android yang terakhir diberi tahu. */

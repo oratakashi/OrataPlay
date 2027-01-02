@@ -25,8 +25,8 @@ try {
         '--min-api', '28', '--release', '--lib', "$Sdk\platforms\android-37.0\android.jar",
         '--output', "$work\dex") + (Get-ChildItem "$work\classes" -Filter *.class).FullName)
     Copy-Item "$work\dex\classes.dex" "$PSScriptRoot\core.dex"
-    # Props, Loop, Parcels, Res, Xml, Theme, App, Services, Draw, Text, Transform, Pointer, dan Pipa memakai API Android, jawabannya ditulis tangan.
-    foreach ($source in $sources | Where-Object BaseName -notin Props, Loop, Parcels, Res, Xml, Theme, App, Services, Launch, Icu, Draw, Text, Transform, Pointer, Pipa) {
+    # Props, Loop, Parcels, Res, Xml, Theme, App, Services, Draw, Text, Transform, Pointer, Pipa, dan Clipboard memakai API Android, jawabannya ditulis tangan.
+    foreach ($source in $sources | Where-Object BaseName -notin Props, Loop, Parcels, Res, Xml, Theme, App, Services, Launch, Icu, Draw, Text, Transform, Pointer, Pipa, Clipboard) {
         Push-Location $work
         $output = & "$Jdk\bin\java.exe" '-Dstdout.encoding=UTF-8' -cp "$work\classes" $source.BaseName
         Pop-Location

@@ -15,6 +15,7 @@ Proses tepercaya: satu instance per pengguna, tabel proses aplikasi, penerusan p
 - `orata-broker.exe` belum mengenal perintah apa pun.
 - Permintaan `Activity` menyimpan activity terakhir tiap proses. `app_exit` mencatatnya, dan tiap state dicatat sekali per proses (P2-07).
 - Permintaan `Window` membuat window aplikasi lewat [[Crate orata-window]] dan menjawab dengan handle frame-nya; `Present` menggambar ulang. Permintaan `Window` berikutnya mengganti framenya sesudah resize. Input window diteruskan sebagai `BrokerEvent::Input`. Menutup window mematikan prosesnya (P2-09).
+- `ClipboardRead` hanya dijawab selama window aplikasi itu fokus menurut `GetForegroundWindow`; `ClipboardWrite` tidak butuh fokus, seperti Android. Akses pertama tiap jenis dicatat (`clipboard_read`, `clipboard_denied`, `clipboard_write`) (IN-5).
 - Permintaan `Open` dijawab dengan handle file di folder `data` milik peminta. Path-nya path Android, seperti `/data/data/<package>/x`. Aturannya di [[0011-akses-file|ADR 0011]].
 - Skema pesan aplikasi, `AppRequest` dan `BrokerEvent`, ada di [[Crate orata-ipc]].
 
