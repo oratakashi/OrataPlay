@@ -1758,6 +1758,7 @@ impl Cx<'_, '_, '_, '_> {
                 Ok((object.0.into(), object))
             }
             Framework::EmptyString => self.string_result(&[]),
+            #[cfg(windows)]
             Framework::NewBufferQueue => {
                 let graphics = &mut self.vm().machine.graphics;
                 graphics.queues += 1;
@@ -1776,10 +1777,14 @@ impl Cx<'_, '_, '_, '_> {
                 }
                 number(0)
             }
+            #[cfg(windows)]
             Framework::Layers => {
                 self.present_layers(object(0), word(1) as usize)?;
                 number(0)
             }
+            // Grafis hanya ada di Windows; tempat lain cuma membangun untuk fuzzing.
+            #[cfg(not(windows))]
+            Framework::NewBufferQueue | Framework::Layers => number(0),
             Framework::VsyncSchedule => {
                 self.vsync_schedule(u64::from(word(0)) | u64::from(word(1)) << 32);
                 number(0)
