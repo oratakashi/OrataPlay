@@ -49,7 +49,8 @@ public final class Services {
         final Binder binder = new Binder();
         InvocationHandler handler = new InvocationHandler() {
             @Override
-            public Object invoke(Object proxy, Method method, Object[] arguments) {
+            public Object invoke(Object proxy, Method method, Object[] arguments)
+                    throws Exception {
                 switch (method.getName()) {
                     case "asBinder":
                         return binder;
@@ -60,7 +61,7 @@ public final class Services {
                     case "toString":
                         return "orata:" + type.getName();
                     default:
-                        throw missing(type, method);
+                        return call(type, method, arguments);
                 }
             }
         };
@@ -68,6 +69,23 @@ public final class Services {
         // Descriptor AIDL sama dengan nama interface.
         binder.attachInterface((IInterface) proxy, type.getName());
         return binder;
+    }
+
+    /** Method yang sudah ada. Yang lain dicatat lalu melempar exception. */
+    private static Object call(Class<?> type, Method method, Object[] arguments)
+            throws Exception {
+        switch (type.getSimpleName() + "." + method.getName()) {
+            case "IActivityManager.attachApplication":
+                ActivityManager.attachApplication(arguments[0]);
+                return null;
+            case "IActivityManager.finishAttachApplication":
+                if (ActivityManager.bound != null) {
+                    ActivityManager.bound.run();
+                }
+                return null;
+            default:
+                throw missing(type, method);
+        }
     }
 
     private static UnsupportedOperationException missing(Class<?> type, Method method) {

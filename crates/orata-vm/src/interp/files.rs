@@ -295,6 +295,8 @@ pub(super) enum Fs {
     CreateDirectory,
     CreateExclusively,
     LastModified,
+    /// `UnixFileSystem.canonicalize0`.
+    Canonicalize,
     Nothing,
 }
 
@@ -397,6 +399,11 @@ pub(super) const NATIVES: &[(&str, Fs)] = natives![
         "Ljava/io/UnixFileSystem",
         "getBooleanAttributes0:(Ljava/lang/String;)I",
         Attributes
+    ),
+    (
+        "Ljava/io/UnixFileSystem",
+        "canonicalize0:(Ljava/lang/String;Z)Ljava/lang/String;",
+        Canonicalize
     ),
     (
         "Ljava/io/UnixFileSystem",
@@ -565,6 +572,12 @@ impl Cx<'_, '_, '_, '_> {
                 let path = self.file_path(object(1))?;
                 let time = self.files().status(&path).map_or(0, |found| found.modified);
                 Ok((time * 1000, ObjRef::NULL))
+            }
+            // shortcut: hanya teksnya yang dirapikan; folder data tidak memuat symlink.
+            Fs::Canonicalize => {
+                let path = self.text(object(1))?;
+                let units: Vec<u16> = canonical(&path).encode_utf16().collect();
+                self.string_result(&units)
             }
             Fs::List => {
                 let path = self.file_path(object(1))?;
@@ -766,5 +779,35 @@ mod tests {
         }
         assert_eq!(files.resolve(""), Err(ENOENT));
         assert_eq!(Files::default().resolve("a"), Err(EACCES));
+    }
+}
+
+/// Membuang `.`, `..`, dan `/` ganda. `..` di akar tetap di akar.
+fn canonical(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    let joined = parts.join("/");
+    match path.starts_with('/') {
+        true => format!("/{joined}"),
+        false => joined,
+    }
+}
+
+#[cfg(test)]
+mod canonical_tests {
+    use super::canonical;
+
+    #[test]
+    fn collapses_dots_and_slashes() {
+        assert_eq!(canonical("/a//b/./c/../d/"), "/a/b/d");
+        assert_eq!(canonical("/../.."), "/");
     }
 }

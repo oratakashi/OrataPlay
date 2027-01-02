@@ -140,6 +140,7 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `reflect.rs`: `java.lang.reflect`. Akses (`private`, `final`) tidak diperiksa.
 - `java.lang.reflect.Proxy` (P2-07): `generateProxy` menyusun kelas tanpa DEX lewat `Linker::define_proxy`, dengan konstruktor salinan dari `Proxy` dan method native yang diteruskan ke `Proxy.invoke` (`reflect.rs`). Anotasi `Throws` belum dibaca, jadi checked exception yang tidak dideklarasikan tidak dibungkus `UndeclaredThrowableException`.
 - `java/framework/java/orata/Services.java` (P2-07): mengisi cache `ServiceManager` untuk `activity`, `activity_task`, `package`, `window`, `display`, dan `input`. Tiap service adalah `Proxy` yang ditemukan lewat `queryLocalInterface`, jadi tidak ada transaksi Binder. Method yang belum ada dicatat dengan nama lengkap dan melempar `UnsupportedOperationException`.
+- `java/framework/java/orata/AppMain.java` dan `ActivityManager.java` (P2-07): proses aplikasi menjalankan langkah `ActivityThread.main`, dan `attachApplication` dibalas dengan `bindApplication` yang asli. `handleBindApplication` belum selesai: ia berhenti di `Typeface`, yang butuh data ICU dan native font.
 - `throw.rs` juga melayani `Throwable.nativeGetStackTrace`, sehingga `printStackTrace` dan `getStackTrace` jalan.
 - `platform.rs`: `Runtime`, `Thread.holdsLock`, `System.mapLibraryName`, dan `SystemProperties` (P2-04). Properti disimpan di memori: identitas `OrataPlay` dan versi Android; `build.prop` image belum dibaca.
 - `os.rs`: `VMRuntime`, identitas di `libcore.io.Linux`, dan `StringFactory`.

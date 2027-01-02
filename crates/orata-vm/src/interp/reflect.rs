@@ -889,6 +889,13 @@ impl Cx<'_, '_, '_, '_> {
         match self.boot_field(WRAPPER, "target", "Ljava/lang/Throwable;") {
             Ok(offset) => {
                 self.vm().write_raw(wrapper, offset, b'L', cause.0.into());
+                // `getCause` membaca `target`; `cause` diisi juga untuk laporan VM.
+                let field = self.vm().known.cause;
+                let _ = self.vm().scope(|vm| {
+                    let wrapper = vm.local(wrapper);
+                    let cause = vm.local(cause);
+                    vm.set_field(wrapper, field, Value::Reference(cause))
+                });
                 Unwind::Thrown
             }
             Err(unwind) => unwind,

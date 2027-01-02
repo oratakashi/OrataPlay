@@ -44,3 +44,12 @@ Irisan 3 ke atas dirinci setelah log menunjukkan apa yang dipanggil.
 - Tes `Services` (perlu `ORATA_SYSTEM`) memeriksa keenam `Stub.asInterface` dan pesan method yang belum ada.
 - **Temuan:** `WindowManagerGlobal.getWindowManagerService()` melempar `ApplicationSharedMemory not initialized`. Di Android, memori itu diberikan system server saat bind application, jadi dikerjakan di irisan 3.
 
+### Irisan 3: `ActivityThread` sampai bind application (2027-01-02), belum selesai
+
+- `orata.AppMain` menjalankan `Services.install()` lalu langkah `ActivityThread.main`. `main` asli tidak dipanggil karena `TrustedCertificateStore` memuat library TLS native (Fase 3).
+- `attachApplication` membaca paket dari manifest APK lalu memanggil `IApplicationThread.bindApplication`. Panggilan itu diterima, dan `handleBindApplication` berjalan sampai baris yang memeriksa `Typeface`.
+- Native baru diisi mengikuti log: `ApplicationSharedMemory`, `DebugStore`, `VMDebug`, `VMRuntime`, `LocaleNative`, `DdmServer`, `Canvas.nSetCompatibilityVersion`, dan `UnixFileSystem.canonicalize0`.
+- `InvocationTargetException` sekarang juga mengisi `cause`, supaya laporan VM menulis `Caused by`.
+- **Belum:** `Application.onCreate` belum tercapai. Fixture `Launch` sudah ada tetapi belum masuk daftar tes.
+- **Penghalang:** `Typeface.<clinit>` butuh data ICU (`apex/com.android.i18n/etc/icu/icudt78l.dat`, yang belum bisa dibaca proses aplikasi) dan native font, yang direncanakan di P2-08.
+

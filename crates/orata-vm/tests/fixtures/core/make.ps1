@@ -23,7 +23,7 @@ try {
         '--output', "$work\dex") + (Get-ChildItem "$work\classes" -Filter *.class).FullName)
     Copy-Item "$work\dex\classes.dex" "$PSScriptRoot\core.dex"
     # Props, Loop, Parcels, Res, Xml, Theme, App, dan Services memakai API Android, jawabannya ditulis tangan.
-    foreach ($source in $sources | Where-Object BaseName -notin Props, Loop, Parcels, Res, Xml, Theme, App, Services) {
+    foreach ($source in $sources | Where-Object BaseName -notin Props, Loop, Parcels, Res, Xml, Theme, App, Services, Launch) {
         Push-Location $work
         $output = & "$Jdk\bin\java.exe" '-Dstdout.encoding=UTF-8' -cp "$work\classes" $source.BaseName
         Pop-Location
