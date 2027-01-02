@@ -88,7 +88,7 @@ pub struct Package {
     pub types: BTreeMap<u8, Type>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Table {
     pub packages: Vec<Package>,
     data: Vec<u8>,

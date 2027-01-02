@@ -174,3 +174,19 @@ Offset dijumlahkan tanpa meluap. Tes `extreme_fields_never_panic` menimpa tiap k
 
 **Belum dikerjakan:** tema tidak pernah dibebaskan, cookie tidak dipetakan ulang saat tema disalin antar `AssetManager`, dan `resolveAttributes` serta `rebase` belum punya program uji.
 
+## Irisan 6: resource aplikasi dan `assets/`
+
+### Sebelum
+
+**Tujuan:** aplikasi membaca resource miliknya sendiri (package 0x7f, termasuk style yang parent-nya framework) dan file di `assets/`.
+
+**Rencana:** `run --apk <file>` memetakan satu APK ke `/data/app/base.apk`; path lain di luar image tetap ditolak. Native aset (`open`, `openNonAsset`, `list`, `read`, `seek`) mengikuti `android_util_AssetManager.cpp`. APK tanpa `resources.arsc` tetap bisa dibuka. Program uji `App` memakai APK contoh buatan `aapt2`.
+
+### Sesudah
+
+**Hasil:** `run --apk` jalan: string, array, dimensi, style dengan parent framework, atribut buatan aplikasi, layout, serta `open`, `list`, dan baca aset. Diuji program `App` di atas `fixtures/app/app.apk`.
+
+**Temuan:** `aapt2 -A` di Windows menulis `\` di nama entri aset, jadi fixture memasukkan aset lewat `jar`.
+
+**Belum dikerjakan:** isi aset dimuat utuh ke memori, `openFd` tidak ada, dan `run` belum memuat `classes.dex` dari APK.
+

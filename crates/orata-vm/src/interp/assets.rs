@@ -14,6 +14,7 @@ use orata_apk::xml::Block;
 use orata_apk::zip::Archive;
 
 use super::Exec;
+use super::asset_files::OpenFile;
 use super::theme::Theme;
 use super::thread::Cx;
 use super::xml_block::{self, Parser, XML_POOL};
@@ -30,28 +31,32 @@ const MAX_CHAIN: usize = 20;
 const STYLE_ENTRIES: usize = 7;
 const MAX_TABLE: usize = 256 << 20;
 const MAX_XML: usize = 16 << 20;
+const APP_APK: &str = "/data/app/base.apk";
 
 #[derive(Default)]
 pub(crate) struct Assets {
     /// Folder image; tanpa ini tidak ada APK sistem.
     pub(crate) system: Option<PathBuf>,
-    apks: Vec<Apk>,
+    /// APK aplikasi, terlihat di [`APP_APK`].
+    pub(crate) app: Option<PathBuf>,
+    pub(super) apks: Vec<Apk>,
+    pub(super) files: Vec<Option<OpenFile>>,
     managers: Vec<Manager>,
     pub(super) themes: Vec<Theme>,
     pub(super) blocks: Vec<Option<Block>>,
     pub(super) parsers: Vec<Option<Parser>>,
 }
 
-struct Apk {
+pub(super) struct Apk {
     path: String,
-    archive: Archive<File>,
+    pub(super) archive: Archive<File>,
     table: Table,
 }
 
 #[derive(Default, Clone)]
 pub(super) struct Manager {
     /// Indeks ke `Assets::apks`; cookie Java adalah posisinya ditambah satu.
-    apks: Vec<usize>,
+    pub(super) apks: Vec<usize>,
     pub(super) config: Config,
 }
 
@@ -176,8 +181,11 @@ impl Assets {
         })
     }
 
-    /// `path` milik Android menjadi file di folder image.
+    /// `path` milik Android menjadi file di folder image, atau APK aplikasi.
     fn host_path(&self, path: &str) -> Option<PathBuf> {
+        if path == APP_APK {
+            return self.app.clone();
+        }
         let relative = std::path::Path::new(path.strip_prefix('/')?);
         let safe = relative
             .components()
@@ -189,6 +197,10 @@ impl Assets {
 fn load(file: &std::path::Path) -> Result<(Archive<File>, Table), String> {
     let source = File::open(file).map_err(|error| error.to_string())?;
     let mut archive = Archive::new(source).map_err(|error| error.to_string())?;
+    // APK tanpa resource tetap boleh berisi aset.
+    if !archive.names().any(|name| name == "resources.arsc") {
+        return Ok((archive, Table::default()));
+    }
     let table = archive
         .read("resources.arsc", MAX_TABLE)
         .map_err(|error| error.to_string())?;
@@ -571,7 +583,7 @@ impl Cx<'_, '_, '_, '_> {
         }
         let loaded = match assets.host_path(&path) {
             Some(file) => load(&file),
-            None => Err("tidak ada folder image (--system)".to_owned()),
+            None => Err("di luar image (--system) dan bukan APK aplikasi (--apk)".to_owned()),
         };
         match loaded {
             Ok((archive, table)) => {
@@ -771,5 +783,12 @@ mod tests {
         );
         assert!(assets.host_path("/system/../rahasia").is_none());
         assert!(assets.host_path("relatif").is_none());
+        // Tanpa `--apk` tidak ada APK aplikasi, dan path-nya tidak jatuh ke folder image.
+        assert!(assets.host_path(APP_APK).is_none());
+        let assets = Assets {
+            app: Some("app.apk".into()),
+            ..assets
+        };
+        assert_eq!(assets.host_path(APP_APK), Some("app.apk".into()));
     }
 }

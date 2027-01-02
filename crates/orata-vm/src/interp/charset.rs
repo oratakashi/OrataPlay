@@ -464,7 +464,7 @@ impl Cx<'_, '_, '_, '_> {
         Ok(values)
     }
 
-    fn set_array_values(&mut self, array: ObjRef, from: i32, values: &[u64]) -> Exec {
+    pub(super) fn set_array_values(&mut self, array: ObjRef, from: i32, values: &[u64]) -> Exec {
         for (index, &value) in (from..).zip(values) {
             let slot = self.vm().element(array, index);
             let (at, ty) = self.check(slot)?;

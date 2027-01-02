@@ -609,6 +609,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::File(native) => result = self.file_native(native, arguments)?,
             Native::Framework(native) => result = self.framework_native(native, arguments)?,
             Native::Theme(call) => result = self.theme_native(call, arguments)?,
+            Native::AssetFile(call) => result = self.asset_file_native(call, arguments)?,
             Native::Xml(call) => result = self.xml_native(call, arguments)?,
             Native::Assets(call) => result = self.assets_native(call, arguments)?,
             Native::Parcel(call) => result = self.parcel_native(call, arguments)?,

@@ -359,7 +359,7 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 - [x] `AssetManager` membaca resource framework (`run --system`).
 - [x] `Resources.getXml` membaca XML framework (`XmlBlock`).
 - [x] Style dan tema framework (`obtainStyledAttributes`).
-- [ ] Resource framework dan aplikasi digabung dengan package ID yang benar.
+- [x] Resource framework dan aplikasi digabung dengan package ID yang benar.
 - Urutan irisan dan yang ditunda ada di [[P2-06 APK]].
 - **Bukti:** nilai resource dibandingkan dengan hasil `aapt2 dump`.
 

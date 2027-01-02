@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="greeting">Halo dari aplikasi</string>
+    <string name="ok">@android:string/ok</string>
+    <color name="accent">#ff336699</color>
+    <dimen name="gap">12dp</dimen>
+    <string-array name="fruits">
+        <item>apel</item>
+        <item>mangga</item>
+    </string-array>
+    <attr name="badge" format="string" />
+    <style name="AppTheme" parent="android:Theme.Material.Light">
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="badge">@string/greeting</item>
+    </style>
+</resources>
