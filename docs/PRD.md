@@ -12,7 +12,16 @@ tags: [produk]
 
 OrataPlay menjalankan aplikasi Android di Windows sebagai aplikasi Windows biasa: muncul di Start Menu, punya jendela dan ikon taskbar sendiri, dan terisolasi dari file pengguna. Tidak ada VM, emulator, atau launcher. OrataPlay adalah lapisan kompatibilitas yang ditulis dalam Rust di atas framework Android dari LineageOS.
 
-**Pengguna utama:** pengguna Windows yang ingin memakai aplikasi Android ringan, dan developer Android yang ingin mencoba APK dengan cepat.
+### Pengguna sasaran
+
+| Pengguna | Yang dicari | Mulai terlayani |
+| --- | --- | --- |
+| Developer Android native (Java/Kotlin) | Mencoba APK dan men-debug dari Android Studio tanpa menyalakan emulator | Fase 3; Compose mulus di Fase 5 |
+| Developer hybrid (React Native, Flutter) | Sama, untuk aplikasi yang membawa library native | Build x86\_64 di Fase 5; APK arm64 saja di Fase 6 |
+| Pengguna kasual | Memakai aplikasi Android ringan seperti aplikasi Windows | Fase 3 (aplikasi tanpa kode native), diperluas di Fase 4 sampai 6 |
+| Gamer yang lelah dengan beratnya emulator seperti BlueStacks | Memainkan game tanpa menjalankan satu mesin virtual | Fase 6 dimulai dari game 2D arm64; kontrol dan game 3D di Fase 7 |
+
+Batas yang perlu jujur disampaikan: game 3D baru dikerjakan di Fase 7 dan tidak semua game dijanjikan jalan, dan game atau aplikasi yang mensyaratkan Play Integrity bisa menolak jalan, karena OrataPlay tidak mengakalinya.
 
 **Tiga pembeda, berurutan menurut prioritas:**
 
@@ -187,6 +196,9 @@ Nama profil AppContainer adalah hash dari package name, karena panjangnya dibata
 | FR-24 | Aplikasi yang memeriksa keberadaan Google Play Services menemukan microG. API GMS yang tidak didukung dijawab dengan kode error resmi dan dicatat, sehingga aplikasi bisa memakai jalur cadangannya | 4 |
 | FR-25 | Aplikasi Android bisa meminta pemasangan aplikasi lain lewat `PackageInstaller`, misalnya klien F-Droid. Pengguna harus mengizinkan aplikasi itu lebih dulu, dan setiap pemasangan dikonfirmasi di `orata-ui` | 4 |
 | FR-26 | Google Play bisa dipasang dari dalam OrataPlay tanpa membuka browser atau memilih file: satu tombol, satu persetujuan, lalu unduhan, pemeriksaan, dan pemasangan berjalan otomatis dengan progres. Bisa dibatalkan, dilanjutkan, dan dihapus untuk kembali ke microG | 6 |
+| FR-27 | Pengguna bisa memetakan tombol keyboard dan mouse ke sentuhan dan geser, disimpan per aplikasi. Satu tombol menghasilkan satu aksi: tanpa makro, autoclicker, atau otomasi | 7 |
+| FR-28 | Gamepad yang dikenali Windows muncul di aplikasi sebagai gamepad Android, dengan tombol, stik analog, trigger, dan getar. Game yang hanya mendukung sentuhan bisa memakai pemetaan FR-27 | 7 |
+| FR-29 | Aplikasi bisa merender dengan OpenGL ES dan Vulkan memakai GPU komputer, dengan jalur mundur yang jelas kalau GPU tidak mendukung | 7 |
 
 ### Keamanan
 
@@ -384,6 +396,22 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 2. Satu aplikasi Flutter, satu React Native, dan satu game 2D arm64 bisa dipakai.
 3. Semua requirement FR, SEC, dan PERF punya status lolos atau alasan tertulis.
 4. Kalau P6-08 lanjut: dari instalasi baru, pengguna memasang Google Play lewat satu tombol, login, lalu memasang satu aplikasi gratis yang muncul di Start Menu. Paket dengan hash atau tanda tangan salah ditolak, dan microG tetap berfungsi.
+
+### Fase 7: Gaming
+
+**Tujuan:** game bisa dimainkan dengan keyboard, mouse, atau gamepad, dan game 3D merender lewat GPU.
+
+- [ ] **P7-01** Pemetaan keyboard dan mouse ke sentuhan: editor tata letak per aplikasi, dan mouse sebagai pandangan kamera.
+- [ ] **P7-02** Gamepad: XInput atau GameInput menjadi `MotionEvent` dan `KeyEvent`, lebih dari satu pengontrol, dan getar.
+- [ ] **P7-03** Vulkan lewat driver Vulkan milik Windows, termasuk `SurfaceView`.
+- [ ] **P7-04** OpenGL ES untuk game 3D: lanjutan P6-03, dengan pengukuran frame time dan pemilihan backend.
+
+**Acceptance criteria:**
+
+1. Satu game sentuhan dimainkan penuh dengan pemetaan keyboard dan mouse, dan pemetaannya bertahan setelah aplikasi dibuka lagi.
+2. Satu game dimainkan dengan gamepad, termasuk stik analog dan getar.
+3. Satu aplikasi Vulkan dan satu game 3D OpenGL ES berjalan di GPU Intel, AMD, dan NVIDIA, dengan frame time yang dilaporkan.
+4. Sandbox tidak dilonggarkan untuk akses GPU atau pengontrol.
 
 ## 6. Risiko dan keputusan terbuka
 

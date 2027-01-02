@@ -42,3 +42,4 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 | 2027-01-01 | [[P0-01 Workspace]] | Selesai |
 | 2027-01-02 | [[P2-07 Proxy service]] | Berjalan |
 | 2027-01-02 | [[P2-08 Render]] | Berjalan |
+| 2027-01-02 | [[Target pengguna]] | Selesai |

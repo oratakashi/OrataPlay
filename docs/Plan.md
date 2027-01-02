@@ -24,9 +24,10 @@ Dibuat 1 Jan 2027 berdasarkan [[PRD]]. PRD menentukan **apa** yang dibangun, dok
 10. [[#10. Fase 4 Multi-app dan integrasi Windows|Fase 4: Multi-app dan integrasi Windows]]
 11. [[#11. Fase 5 JIT dan library x86_64|Fase 5: JIT dan library x86_64]]
 12. [[#12. Fase 6 ARM64, grafis, dan media|Fase 6: ARM64, grafis, dan media]]
-13. [[#13. Pelacakan requirement|Pelacakan requirement]]
-14. [[#14. Strategi tes|Strategi tes]]
-15. [[#15. Risiko teratas|Risiko teratas]]
+13. [[#13. Fase 7 Gaming|Fase 7: Gaming]]
+14. [[#14. Pelacakan requirement|Pelacakan requirement]]
+15. [[#15. Strategi tes|Strategi tes]]
+16. [[#16. Risiko teratas|Risiko teratas]]
 
 ## 1. Cara memakai plan ini
 
@@ -53,8 +54,8 @@ AC tidak bisa dipenuhi tanpa mengubah PRD; butuh hak admin, driver kernel, atau 
 ## 2. Peta fase
 
 ```
-Fase 0          Fase 1           Fase 2              Fase 3            Fase 4          Fase 5          Fase 6
-DEX VM   ---->  Broker +  ---->  Framework +  ---->  Install +  ---->  Multi-app ----> JIT +    ---->  ARM64 +
+Fase 0          Fase 1           Fase 2              Fase 3            Fase 4          Fase 5          Fase 6          Fase 7
+DEX VM   ---->  Broker +  ---->  Framework +  ---->  Install +  ---->  Multi-app ----> JIT +    ---->  ARM64 +   ----> Gaming
                 sandbox          1 Activity          app nyata         + Windows       x86_64          media
                                      |
                                      v
@@ -70,6 +71,20 @@ DEX VM   ---->  Broker +  ---->  Framework +  ---->  Install +  ---->  Multi-app
 | 4 | 16 | Tiga aplikasi bersamaan, toast, alarm, push FCM, debug dari Android Studio, file manager dan Settings bawaan | Tinggi |
 | 5 | 7 | Aplikasi Compose mulus | **Sangat tinggi** |
 | 6 | 9 | Flutter, React Native, dan game 2D arm64 berjalan, serta Google Play kalau spike berhasil | **Sangat tinggi** |
+| 7 | 4 | Game dimainkan dengan keyboard atau gamepad, dan game 3D merender lewat OpenGL ES atau Vulkan | **Sangat tinggi** |
+
+### Siapa yang terlayani di tiap fase
+
+Pengguna sasaran ditetapkan di [[PRD#Pengguna sasaran|PRD]]. Urutan fase tidak berubah karenanya.
+
+| Fase | Pengguna sasaran yang mulai terlayani |
+| --- | --- |
+| 0 sampai 2 | Belum ada; fondasi dan pembuktian |
+| 3 | Developer Android native, dan pengguna kasual untuk aplikasi tanpa kode native |
+| 4 | Pengguna kasual: banyak aplikasi, notifikasi, dan integrasi Windows |
+| 5 | Developer hybrid dengan build x86\_64, dan aplikasi Compose |
+| 6 | APK arm64: developer hybrid, pengguna kasual, dan gamer (game 2D lebih dulu) |
+| 7 | Gamer: keymapping, gamepad, dan game 3D |
 
 Jalur kritisnya: `P0-04 → P0-06 → P2-03 → P2-04 → P2-07/P2-08 → gate Fase 2`. Hal lain di luar jalur ini tidak mempercepat jawaban atas pertanyaan terbesar proyek: apakah framework Android bisa hidup di atas VM ini.
 
@@ -739,7 +754,42 @@ Dikerjakan setelah P6-02 dan P6-05, karena paketnya arm64 dan login Google kemun
 - [ ] **AC 3:** semua FR, SEC, dan PERF berstatus lolos atau punya alasan tertulis.
 - [ ] **AC 4:** kalau P6-08 lanjut, Google Play terpasang lewat satu tombol dan satu aplikasi gratis bisa dipasang darinya. Paket yang tidak cocok ditolak tanpa merusak microG.
 
-## 13. Pelacakan requirement
+## 13. Fase 7: Gaming
+
+**Tujuan:** game bisa dimainkan dengan keyboard, mouse, atau gamepad, dan game 3D merender lewat GPU.
+**Prasyarat:** gate Fase 6. Game arm64 butuh translator (P6-02), dan OpenGL ES dasar dari P6-03.
+
+**ADR:** 0038 pemetaan input, 0039 Vulkan di dalam AppContainer.
+
+### Milestone 7A: Kontrol
+
+**P7-01 Pemetaan keyboard dan mouse (L)**
+- [ ] Tombol ke sentuh, tahan, dan geser; WASD ke joystick layar; mouse ke pandangan kamera dengan penguncian kursor dan cara keluar yang jelas.
+- [ ] Editor tata letak di atas window aplikasi, disimpan per package di broker.
+- [ ] Satu tombol fisik menghasilkan satu aksi. Tidak ada makro atau autoclicker ([[PRD]], otomasi untuk bot di luar cakupan).
+
+**P7-02 Gamepad (M)**
+- [ ] Pilih XInput atau GameInput. Pemetaan ke `KeyEvent`, sumbu `MotionEvent`, dan `InputDevice`.
+- [ ] Pasang-cabut saat aplikasi jalan, beberapa pengontrol, dan getar. Hanya window yang fokus yang menerima input.
+
+### Milestone 7B: Renderer
+
+**P7-03 Vulkan (XL)**
+- [ ] Lebih dulu buktikan driver Vulkan bisa dimuat di AppContainer tanpa kapabilitas baru. Kalau tidak, berhenti dan tanya.
+- [ ] Loader Vulkan Android di atas `vulkan-1.dll`, ekstensi `VK_KHR_android_surface` ke surface milik OrataPlay, serta `SurfaceView`.
+- [ ] Panggilan dari library arm64 lewat translator diteruskan dengan benar.
+
+**P7-04 OpenGL ES untuk 3D (L)**
+- [ ] Ukur frame time di game 3D, pilih backend ANGLE (D3D11 atau Vulkan), dan tutup celah ekstensi serta kompresi tekstur yang dipakai.
+
+### Gate Fase 7
+
+- [ ] **AC 1:** satu game sentuhan dimainkan penuh dengan pemetaan keyboard dan mouse, dan pemetaannya tersimpan.
+- [ ] **AC 2:** satu game dimainkan dengan gamepad, termasuk stik analog dan getar.
+- [ ] **AC 3:** satu aplikasi Vulkan dan satu game 3D OpenGL ES berjalan di tiga vendor GPU, frame time dilaporkan.
+- [ ] **AC 4:** sandbox tidak dilonggarkan.
+
+## 14. Pelacakan requirement
 
 ### Fungsional
 
@@ -771,6 +821,9 @@ Dikerjakan setelah P6-02 dan P6-05, karena paketnya arm64 dan login Google kemun
 | FR-24 | P4-14 | 4 |
 | FR-25 | P4-16 | 4 |
 | FR-26 | P6-08, P6-09 | 6 |
+| FR-27 | P7-01 | 7 |
+| FR-28 | P7-02 | 7 |
+| FR-29 | P6-03, P7-03, P7-04 | 7 |
 
 ### Keamanan
 
@@ -807,7 +860,7 @@ Dikerjakan setelah P6-02 dan P6-05, karena paketnya arm64 dan login Google kemun
 
 Setiap pengukuran mencatat mesin, versi, jumlah ulangan, median, dan persentil 95.
 
-## 14. Strategi tes
+## 15. Strategi tes
 
 | Lapisan | Isi | Kapan dijalankan |
 | --- | --- | --- |
@@ -821,7 +874,7 @@ Setiap pengukuran mencatat mesin, versi, jumlah ulangan, median, dan persentil 9
 
 Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler memakai nama khusus tes dan membersihkan dirinya sendiri.
 
-## 15. Risiko teratas
+## 16. Risiko teratas
 
 | Risiko | Tanda awal | Tindakan |
 | --- | --- | --- |
@@ -836,6 +889,8 @@ Pada mesin nyata, tes yang menyentuh registry, Start Menu, atau Task Scheduler m
 | Settings bawaan butuh terlalu banyak service | Inventaris awal P4-13 jauh melebihi halaman FR-22 | Sembunyikan menu lain, dan kerjakan halaman minimum saja |
 | Google mengubah atau memblokir protokol FCM tidak resmi | Check-in atau login MCS mulai ditolak | Ikuti perbaikan microG. Aplikasi tetap berjalan tanpa push |
 | GMS asli tidak berjalan atau login ditolak Google | Spike P6-08 gagal di boot atau login | Batalkan P6-09. microG dan `PackageInstaller` tetap tersedia |
+| Driver Vulkan tidak bisa dimuat di AppContainer | Uji awal P7-03 gagal | Berhenti dan tanya. Sandbox tidak dilonggarkan |
+| Anti-cheat atau Play Integrity menolak OrataPlay | Game populer keluar saat dibuka | Catat sebagai tidak didukung. Tidak diakali |
 | Lingkup melebar | Task tanpa FR, SEC, atau AC | Tolak, atau ubah PRD lebih dulu |
 
 ## Langkah berikutnya
