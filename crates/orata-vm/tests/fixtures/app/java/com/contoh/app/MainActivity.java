@@ -2,6 +2,7 @@ package com.contoh.app;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -9,6 +10,7 @@ import android.os.Handler;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -33,6 +35,8 @@ public class MainActivity extends Activity {
         draw();
         drawText();
         drawButton();
+        drawImage();
+        drawResource();
         // shortcut: window belum ada (P2-09), jadi activity selesai sebelum ditambahkan. Keluar
         // sesudah transaksinya tuntas, supaya "sudah resume" sempat dilaporkan.
         finish();
@@ -113,5 +117,47 @@ public class MainActivity extends Activity {
         int middle = bitmap.getPixel(bitmap.getWidth() / 2, 8);
         System.out.println(button.getText() + " " + button.getWidth() + "x" + button.getHeight()
                 + " " + Integer.toHexString(middle));
+    }
+
+    /** PNG 2x2 di-decode, lalu digambar {@code ImageView} dengan perbesaran 10x. */
+    private void drawImage() {
+        byte[] png = {-119, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0, 114, -74, 13, 36, 0, 0, 0, 19, 73, 68, 65, 84, 120, -100, 99, -8, -49, -64, -16, 31, 12, -127, 52, 8, 52, 0, 0, 73, 73, 9, 120, 40, -96, -37, 119, 0, 0, 0, 0, 73, 69, 78, 68, -82, 66, 96, -126};
+        Bitmap decoded = BitmapFactory.decodeByteArray(png, 0, png.length);
+        System.out.println(decoded.getWidth() + "x" + decoded.getHeight() + " "
+                + Integer.toHexString(decoded.getPixel(0, 0)) + " "
+                + Integer.toHexString(decoded.getPixel(1, 1)));
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.FIT_XY);
+        image.setImageBitmap(decoded);
+        image.measure(View.MeasureSpec.makeMeasureSpec(20, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(20, View.MeasureSpec.EXACTLY));
+        image.layout(0, 0, 20, 20);
+        Bitmap bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888);
+        image.draw(new Canvas(bitmap));
+        System.out.println(Integer.toHexString(bitmap.getPixel(1, 1)) + " "
+                + Integer.toHexString(bitmap.getPixel(18, 1)) + " "
+                + Integer.toHexString(bitmap.getPixel(1, 18)));
+    }
+
+    /** Gambar dari resource, jalur {@code android:src}. */
+    private void drawResource() {
+        ImageView image = new ImageView(this);
+        image.setImageResource(android.R.drawable.ic_dialog_info);
+        int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        image.measure(any, any);
+        System.out.println(image.getMeasuredWidth() + "x" + image.getMeasuredHeight());
+        image.layout(0, 0, image.getMeasuredWidth(), image.getMeasuredHeight());
+        Bitmap bitmap = Bitmap.createBitmap(
+                image.getWidth(), image.getHeight(), Bitmap.Config.ARGB_8888);
+        image.draw(new Canvas(bitmap));
+        int drawn = 0;
+        for (int x = 0; x < bitmap.getWidth(); x++) {
+            for (int y = 0; y < bitmap.getHeight(); y++) {
+                if (bitmap.getPixel(x, y) != 0) {
+                    drawn++;
+                }
+            }
+        }
+        System.out.println(drawn > 500);
     }
 }

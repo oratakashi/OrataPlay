@@ -2,7 +2,7 @@
 //!
 //! shortcut: tidak ada yang pernah dibebaskan; finalizer native menunggu GC yang memanggilnya.
 
-use orata_graphics::{Bitmap, Blend, Font, Op, State};
+use orata_graphics::{Bitmap, Blend, Brush, Font, Op, State};
 
 use super::Exec;
 use super::thread::Cx;
@@ -56,6 +56,13 @@ pub(super) enum GraphicsCall {
     RunAdvance,
     FontMetricsForText,
     ClipBounds,
+    Decode,
+    DrawBitmap,
+    DrawBitmapRect,
+    DecoderCreate,
+    DecoderDecode,
+    DecoderClose,
+    DecoderMimeType,
     DrawRoundRect,
     CreateColorFilter,
     PaintColorFilter,
@@ -110,6 +117,13 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "PorterDuffColorFilter" "native_CreateBlendModeFilter:(II)J" => CreateColorFilter,
     "Paint" "nSetColorFilter:(JJ)J" => PaintColorFilter,
     "BaseCanvas" "nDrawText:(J[CIIFFIJ)V" => DrawChars,
+    "BitmapFactory" "nativeDecodeByteArray:([BIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;" => Decode,
+    "BaseCanvas" "nDrawBitmap:(JJFFJIII)V" => DrawBitmap,
+    "BaseCanvas" "nDrawBitmap:(JJFFFFFFFFJII)V" => DrawBitmapRect,
+    "ImageDecoder" "nCreate:(JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;" => DecoderCreate,
+    "ImageDecoder" "nDecodeBitmap:(JLandroid/graphics/ImageDecoder;ZIILandroid/graphics/Rect;ZIZZZJZJ)Landroid/graphics/Bitmap;" => DecoderDecode,
+    "ImageDecoder" "nClose:(J)V" => DecoderClose,
+    "ImageDecoder" "nGetMimeType:(J)Ljava/lang/String;" => DecoderMimeType,
     "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => FontMetricsInt,
 };
 
@@ -141,6 +155,8 @@ const BLACK: Paint = Paint {
 /// Font semua teks. shortcut: `Typeface` di `Paint` diabaikan, sampai `fonts.rs` membaca
 /// berkas font.
 const FONT: &str = "system/fonts/Roboto-Regular.ttf";
+/// `Paint.FILTER_BITMAP_FLAG`.
+const FILTER_BITMAP: u32 = 2;
 /// `Paint` yang belum diberi ukuran.
 const TEXT_SIZE: f32 = 12.0;
 
@@ -154,6 +170,8 @@ struct Canvas {
 #[derive(Default)]
 pub(crate) struct Graphics {
     bitmaps: Vec<Bitmap>,
+    /// Gambar milik tiap `ImageDecoder`, sampai ditutup.
+    decoders: Vec<Option<(Bitmap, &'static str)>>,
     filters: Vec<(u32, u32)>,
     canvases: Vec<Canvas>,
     paints: Vec<Paint>,
@@ -180,17 +198,106 @@ impl Cx<'_, '_, '_, '_> {
                 let Some(bitmap) = Bitmap::new(width, height) else {
                     return self.verify_error("ukuran bitmap ditolak");
                 };
-                let bitmaps = &mut self.vm().machine.graphics.bitmaps;
-                bitmaps.push(bitmap);
-                let handle = bitmaps.len() as u32;
-                let class = self.boot_class("Landroid/graphics/Bitmap;")?;
-                let values = [handle, 0, width as u32, height as u32, DENSITY, 1, 0, 0];
+                self.java_bitmap(bitmap)
+            }
+            // `(data, offset, panjang, options, ...)`. Gambar yang tidak dikenal memberi `null`.
+            GraphicsCall::Decode => {
+                if !arguments.get(3).is_none_or(|a| a.1.is_null()) {
+                    return self.verify_error("BitmapFactory.Options belum didukung");
+                }
+                let array = arguments.first().map_or(ObjRef::NULL, |a| a.1);
+                let (offset, length) = (word(1) as i32, word(2) as i32);
+                let values = self.array_values(array, offset, Some(length))?;
+                let data: Vec<u8> = values.into_iter().map(|value| value as u8).collect();
+                match Bitmap::decode(&data) {
+                    Some(bitmap) => self.java_bitmap(bitmap),
+                    None => number(0),
+                }
+            }
+            // `(asset, animasi, source)`.
+            GraphicsCall::DecoderCreate => {
+                let files = &self.vm().machine.assets.files;
+                let Some(file) = files.get(slot(0)).and_then(Option::as_ref) else {
+                    return self.verify_error("handle aset tidak dikenal");
+                };
+                // shortcut: nine-patch belum; digambar biasa bingkainya akan ikut melar.
+                if file.rest().windows(4).any(|chunk| chunk == b"npTc") {
+                    return self.verify_error("gambar nine-patch belum didukung");
+                }
+                let Some(bitmap) = Bitmap::decode(file.rest()) else {
+                    let message = "format gambar tidak dikenal".to_string();
+                    return Err(self.throw("Ljava/io/IOException;", Some(message)));
+                };
+                let (width, height) = bitmap.size();
+                let mime = mime_type(file.rest());
+                let decoders = &mut self.vm().machine.graphics.decoders;
+                decoders.push(Some((bitmap, mime)));
+                let handle = decoders.len() as u32;
+                let class = self.boot_class("Landroid/graphics/ImageDecoder;")?;
+                let values = [handle, 0, width as u32, height as u32, 0, 0];
                 let object = self.construct_class(
                     class,
-                    "(JIIIZ[BLandroid/graphics/NinePatch$InsetStruct;)V",
+                    "(JIIZZ)V",
                     &values.map(|value| (value, ObjRef::NULL)),
                 )?;
                 Ok((object.0.into(), object))
+            }
+            // `(decoder, objek, postProcess, lebar, tinggi, crop, ...)`.
+            GraphicsCall::DecoderDecode => {
+                let crop = arguments.get(6).is_some_and(|a| !a.1.is_null());
+                if crop || word(3) != 0 {
+                    return self.verify_error("crop dan post processor belum didukung");
+                }
+                let (width, height) = (word(4) as i32, word(5) as i32);
+                let decoders = &self.vm().machine.graphics.decoders;
+                let scaled = match decoders.get(slot(0)).and_then(Option::as_ref) {
+                    Some((source, _)) => source.scaled(width, height),
+                    None => return self.verify_error("handle ImageDecoder tidak dikenal"),
+                };
+                match scaled {
+                    Some(bitmap) => self.java_bitmap(bitmap),
+                    None => self.verify_error("ukuran bitmap ditolak"),
+                }
+            }
+            GraphicsCall::DecoderMimeType => {
+                let decoders = &self.vm().machine.graphics.decoders;
+                let Some((_, mime)) = decoders.get(slot(0)).and_then(Option::as_ref) else {
+                    return self.verify_error("handle ImageDecoder tidak dikenal");
+                };
+                let units: Vec<u16> = mime.encode_utf16().collect();
+                self.string_result(&units)
+            }
+            GraphicsCall::DecoderClose => {
+                if let Some(decoder) = self.vm().machine.graphics.decoders.get_mut(slot(0)) {
+                    *decoder = None;
+                }
+                number(0)
+            }
+            // `(canvas, bitmap, kiri, atas, paint, ...)` dalam ukuran asli.
+            GraphicsCall::DrawBitmap => {
+                let (left, top) = (f32::from_bits(word(4)), f32::from_bits(word(5)));
+                let size = self
+                    .vm()
+                    .machine
+                    .graphics
+                    .bitmaps
+                    .get(slot(2))
+                    .map(|b| b.size());
+                let Some((width, height)) = size else {
+                    return self.verify_error("handle Bitmap tidak dikenal");
+                };
+                let (width, height) = (width as f32, height as f32);
+                let source = [0.0, 0.0, width, height];
+                let target = [left, top, left + width, top + height];
+                self.draw_bitmap(slot(0), slot(2), source, target, long(6))?;
+                number(0)
+            }
+            // `(canvas, bitmap, asal[4], tujuan[4], paint, ...)`.
+            GraphicsCall::DrawBitmapRect => {
+                let source = [4, 5, 6, 7].map(|at| f32::from_bits(word(at)));
+                let target = [8, 9, 10, 11].map(|at| f32::from_bits(word(at)));
+                self.draw_bitmap(slot(0), slot(2), source, target, long(12))?;
+                number(0)
             }
             GraphicsCall::GetPixel => {
                 let (bitmap, x, y) = (slot(0), word(2) as i32, word(3) as i32);
@@ -525,6 +632,60 @@ impl Cx<'_, '_, '_, '_> {
         Ok(&mut self.vm().machine.graphics.paints[slot])
     }
 
+    /// Mendaftarkan `bitmap` dan membuat objek `android.graphics.Bitmap` untuknya.
+    fn java_bitmap(&mut self, bitmap: Bitmap) -> Exec<(u64, ObjRef)> {
+        let (width, height) = bitmap.size();
+        let bitmaps = &mut self.vm().machine.graphics.bitmaps;
+        bitmaps.push(bitmap);
+        let handle = bitmaps.len() as u32;
+        let class = self.boot_class("Landroid/graphics/Bitmap;")?;
+        let values = [handle, 0, width as u32, height as u32, DENSITY, 1, 0, 0];
+        let object = self.construct_class(
+            class,
+            "(JIIIZ[BLandroid/graphics/NinePatch$InsetStruct;)V",
+            &values.map(|value| (value, ObjRef::NULL)),
+        )?;
+        Ok((object.0.into(), object))
+    }
+
+    /// `paint` 0 berarti tanpa `Paint`.
+    fn draw_bitmap(
+        &mut self,
+        canvas: usize,
+        bitmap: usize,
+        source: [f32; 4],
+        target: [f32; 4],
+        paint: u64,
+    ) -> Exec {
+        let brush = match paint {
+            0 => Brush {
+                alpha: 0xFF,
+                filter: None,
+                smooth: false,
+            },
+            _ => {
+                let paint = self.paint((paint as usize).wrapping_sub(1))?;
+                Brush {
+                    alpha: (paint.color >> 24) as u8,
+                    filter: paint.filter,
+                    smooth: paint.flags & FILTER_BITMAP != 0,
+                }
+            }
+        };
+        let graphics = &mut self.vm().machine.graphics;
+        let Some(canvas) = graphics.canvases.get(canvas) else {
+            return self.verify_error("handle Canvas tidak dikenal");
+        };
+        let Some(into) = canvas.bitmap else {
+            return Ok(());
+        };
+        let Ok([into, from]) = graphics.bitmaps.get_disjoint_mut([into, bitmap]) else {
+            return self.verify_error("Bitmap tidak dikenal atau digambar ke dirinya sendiri");
+        };
+        into.draw_bitmap(&canvas.state, from, source, target, brush);
+        Ok(())
+    }
+
     fn canvas(&mut self, slot: usize) -> Exec<&mut Canvas> {
         if slot >= self.vm().machine.graphics.canvases.len() {
             return self.verify_error("handle Canvas tidak dikenal");
@@ -538,6 +699,18 @@ impl Cx<'_, '_, '_, '_> {
         let canvas = graphics.canvases.get(canvas)?;
         let bitmap = graphics.bitmaps.get_mut(canvas.bitmap?)?;
         Some((&canvas.state, bitmap))
+    }
+}
+
+/// Tipe gambar dari byte pembukanya. Hanya dipanggil untuk data yang berhasil di-decode.
+fn mime_type(data: &[u8]) -> &'static str {
+    match data {
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [0xFF, 0xD8, ..] => "image/jpeg",
+        [b'G', b'I', b'F', ..] => "image/gif",
+        [b'R', b'I', b'F', b'F', ..] => "image/webp",
+        [b'B', b'M', ..] => "image/bmp",
+        _ => "image/*",
     }
 }
 

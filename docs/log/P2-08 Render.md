@@ -74,3 +74,17 @@ AC 1 Fase 2 meminta teks, gambar, dan tombol, dengan klik yang mengubah teks. Ac
 - `DisplayEventReceiver` masih stub tanpa vsync, jadi animasi ripple tidak maju sampai ada window.
 - Belum: `Paint.Style` dan lebar stroke (semua bentuk diisi penuh), shader, `ColorMatrixColorFilter`, decode gambar, dan klik dari input sungguhan (P2-09). Warna tombol belum dibandingkan dengan emulator.
 - Memori `Launch` naik dari 144 MB menjadi 150 MB private (working set 160 MB), tepat di batas PERF-02. Bitmap, paint, dan filter belum pernah dibebaskan.
+
+## Memori (2027-01-02)
+
+Irisan 5 sudah di-commit lokal. Rinciannya: DEX boot sekitar 79 MB dibaca ke memori privat. Sekarang dipetakan ([[0014-dex-boot-dipetakan|ADR 0014]]): private turun dari 150 MB ke 71 MB, working set tetap 161 MB.
+
+## Irisan 6: ImageView dan decode gambar, rencana (2027-01-02)
+
+Sebelum menulis kode. Activity contoh men-decode PNG kecil dengan `BitmapFactory`, menaruhnya di `ImageView`, lalu menggambarnya dan memeriksa pikselnya. Decode memakai Skia.
+
+### Irisan 6 selesai (2027-01-02)
+
+- `ImageView` menggambar PNG dari `BitmapFactory.decodeByteArray` (tepat per piksel) dan ikon bawaan dari resource lewat `ImageDecoder` (32x32). Tes `Launch`.
+- Gambar di-decode Skia. Ukurannya diperiksa terhadap batas bitmap sebelum piksel dialokasikan.
+- Belum: nine-patch (ditolak dengan error), `BitmapFactory.Options`, sumber `InputStream`, `ByteBuffer`, dan file, crop, post processor, serta `Matrix` (jadi `scaleType` yang memakai matriks belum tentu tepat).

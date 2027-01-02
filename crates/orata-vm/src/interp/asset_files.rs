@@ -18,6 +18,13 @@ pub(super) struct OpenFile {
     position: usize,
 }
 
+impl OpenFile {
+    /// Isi yang belum dibaca.
+    pub(super) fn rest(&self) -> &[u8] {
+        self.data.get(self.position..).unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Call {
     Open,

@@ -20,7 +20,11 @@ libc = "=0.2.192"
 [target.'cfg(windows)'.dependencies]
 orata-graphics = { path = "../orata-graphics" }
 orata-sandbox = { path = "../orata-sandbox" }
-windows-sys = { version = "=0.61.2", features = ["Win32_System_Memory"] }
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+] }
 
 [dev-dependencies]
 orata-dex-testkit.workspace = true

@@ -111,17 +111,31 @@ impl Font {
     }
 }
 
-/// `color` sesudah `ColorFilter` berwarna `filter`, atau `None` kalau `mode` tidak dikenal.
-///
-/// `mode` mengikuti urutan `android.graphics.BlendMode`, sama dengan urutan Skia.
-pub fn filtered(color: Argb, filter: Argb, mode: u32) -> Option<Argb> {
+/// Cara sebuah bitmap digambar, dari `Paint`.
+#[derive(Debug, Clone, Copy)]
+pub struct Brush {
+    pub alpha: u8,
+    /// Warna dan mode `ColorFilter`.
+    pub filter: Option<(Argb, u32)>,
+    /// Interpolasi saat diperbesar atau diperkecil.
+    pub smooth: bool,
+}
+
+fn blend_mode(mode: u32) -> Option<BlendMode> {
     use BlendMode::*;
     const MODES: [BlendMode; 29] = [
         Clear, Src, Dst, SrcOver, DstOver, SrcIn, DstIn, SrcOut, DstOut, SrcATop, DstATop, Xor,
         Plus, Modulate, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight,
         SoftLight, Difference, Exclusion, Multiply, Hue, Saturation, Color, Luminosity,
     ];
-    let mode = *MODES.get(mode as usize)?;
+    MODES.get(mode as usize).copied()
+}
+
+/// `color` sesudah `ColorFilter` berwarna `filter`, atau `None` kalau `mode` tidak dikenal.
+///
+/// `mode` mengikuti urutan `android.graphics.BlendMode`, sama dengan urutan Skia.
+pub fn filtered(color: Argb, filter: Argb, mode: u32) -> Option<Argb> {
+    let mode = blend_mode(mode)?;
     let filter = skia_safe::color_filters::blend(skia_safe::Color::new(filter), mode);
     // Tanpa filter berarti mode ini tidak mengubah apa pun, misalnya `DST`.
     Some(filter.map_or(color, |filter| {
@@ -261,6 +275,95 @@ impl Bitmap {
             height,
             pixels,
         })
+    }
+
+    /// Men-decode gambar (PNG, JPEG, WebP, dan lainnya yang dikenal Skia). `None` kalau
+    /// formatnya tidak dikenal, datanya rusak, atau ukurannya melewati batas bitmap.
+    pub fn decode(data: &[u8]) -> Option<Self> {
+        let image = skia_safe::Image::from_encoded(Data::new_copy(data))?;
+        // Ukuran diperiksa sebelum piksel dialokasikan.
+        let mut bitmap = Self::new(image.width(), image.height())?;
+        let info = info(
+            (bitmap.width, bitmap.height),
+            ColorType::RGBA8888,
+            AlphaType::Premul,
+        );
+        let row = info.min_row_bytes();
+        image
+            .read_pixels(
+                &info,
+                &mut bitmap.pixels,
+                row,
+                (0, 0),
+                skia_safe::image::CachingHint::Disallow,
+            )
+            .then_some(bitmap)
+    }
+
+    /// Menggambar bagian `source` dari `bitmap` ke `target`, keduanya kiri, atas, kanan, bawah.
+    pub fn draw_bitmap(
+        &mut self,
+        state: &State,
+        bitmap: &Bitmap,
+        source: [f32; 4],
+        target: [f32; 4],
+        brush: Brush,
+    ) {
+        let data = Data::new_copy(&bitmap.pixels);
+        let info = info(
+            (bitmap.width, bitmap.height),
+            ColorType::RGBA8888,
+            AlphaType::Premul,
+        );
+        let row = info.min_row_bytes();
+        let Some(image) = skia_safe::images::raster_from_data(&info, data, row) else {
+            return;
+        };
+        let mut paint = Paint::default();
+        paint.set_alpha(brush.alpha);
+        if let Some((color, mode)) = brush.filter
+            && let Some(mode) = blend_mode(mode)
+        {
+            let color = skia_safe::Color::new(color);
+            paint.set_color_filter(skia_safe::color_filters::blend(color, mode));
+        }
+        let sampling = if brush.smooth {
+            skia_safe::FilterMode::Linear
+        } else {
+            skia_safe::FilterMode::Nearest
+        };
+        let [left, top, right, bottom] = source;
+        let source = Rect::new(left, top, right, bottom);
+        let [left, top, right, bottom] = target;
+        let target = Rect::new(left, top, right, bottom);
+        self.draw(state, |canvas| {
+            canvas.draw_image_rect_with_sampling_options(
+                &image,
+                Some((&source, skia_safe::canvas::SrcRectConstraint::Strict)),
+                target,
+                sampling,
+                &paint,
+            );
+        });
+    }
+
+    /// Salinan berukuran `width` x `height`, dengan interpolasi linear.
+    pub fn scaled(&self, width: i32, height: i32) -> Option<Self> {
+        let mut into = Self::new(width, height)?;
+        let all = |(w, h): (i32, i32)| [0.0, 0.0, w as f32, h as f32];
+        let brush = Brush {
+            alpha: 0xFF,
+            filter: None,
+            smooth: true,
+        };
+        into.draw_bitmap(
+            &State::default(),
+            self,
+            all(self.size()),
+            all((width, height)),
+            brush,
+        );
+        Some(into)
     }
 
     pub fn size(&self) -> (i32, i32) {

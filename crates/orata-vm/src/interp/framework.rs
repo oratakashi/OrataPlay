@@ -46,6 +46,12 @@ macro_rules! natives {
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
+        "Landroid/graphics/ImageDecoder",
+        "nGetColorSpace:(J)Landroid/graphics/ColorSpace;",
+        Nothing
+    ),
+    ("Landroid/graphics/Bitmap", "nativeHasAlpha:(J)Z", One),
+    (
         "Landroid/graphics/HardwareRenderer",
         "nSetRtAnimationsEnabled:(Z)V",
         Nothing

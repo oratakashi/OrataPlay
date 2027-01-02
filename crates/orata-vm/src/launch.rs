@@ -8,6 +8,7 @@ use orata_apk::zip::Archive;
 use orata_dex::DexContainer;
 use orata_ipc::ActivityState;
 
+use crate::region::Mapped;
 use crate::{HeapConfig, Linker, RunError, Value, Vm, VmError};
 
 /// Dipanggil dengan nama component dan state barunya.
@@ -38,11 +39,11 @@ pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, St
     let parse = |data| DexContainer::parse(data).map_err(|error| error.to_string());
     let boot_data = boot_files(&options.boot)?
         .iter()
-        .map(|path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())))
+        .map(|path| Mapped::open(path).map_err(|error| format!("{}: {error}", path.display())))
         .collect::<Result<Vec<_>, _>>()?;
     let mut boot = boot_data
         .iter()
-        .map(|data| parse(data))
+        .map(|data| parse(&data[..]))
         .collect::<Result<Vec<_>, _>>()?;
     // Dipakai bersama resource sistem. Di depan, karena definisi pertama yang berlaku.
     if options.system.is_some() {

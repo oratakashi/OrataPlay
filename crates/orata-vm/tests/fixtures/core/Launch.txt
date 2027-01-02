@@ -9,3 +9,7 @@ ff0000ff
 ffffffff
 Halo true true
 Ditekan 88x48 ff5a595b
+2x2 ffff0000 80ffffff
+ffff0000 ff00ff00 ff0000ff
+32x32
+true
