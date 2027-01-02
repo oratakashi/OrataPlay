@@ -342,6 +342,7 @@ pub(crate) struct Machine<'a> {
     #[cfg(windows)]
     pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
+    pub(crate) present: Option<crate::Presenter>,
     pub(crate) regexes: regex::Regexes,
     queues: Vec<framework::Queue>,
     parcels: Vec<Option<parcel::Parcel>>,
@@ -375,6 +376,7 @@ impl Machine<'_> {
             #[cfg(windows)]
             texts: Default::default(),
             activity: None,
+            present: None,
             regexes: Default::default(),
             queues: Vec::new(),
             parcels: Vec::new(),

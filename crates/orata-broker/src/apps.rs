@@ -17,6 +17,7 @@ use orata_ipc::{
     ActivityState, AppRequest, BrokerEvent, IpcError, Message, OpenMode, Peer, Request,
 };
 use orata_sandbox::{Child, DataRoot, Profile, spawn};
+use orata_window::{Frame, Window};
 
 use crate::files;
 use crate::log::Log;
@@ -33,6 +34,8 @@ const CRASH_WINDOW: Duration = Duration::from_secs(60);
 pub(crate) enum AppEvent {
     Connected(Peer),
     Message(Message),
+    /// Pengguna menutup window-nya.
+    WindowClosed,
     /// Kode keluar, atau `None` kalau tidak bisa dibaca.
     Exited(Option<u32>),
 }
@@ -62,6 +65,7 @@ struct App {
     state: State,
     /// Activity terakhir yang dilaporkan aplikasi, beserta state-nya.
     activity: Option<(String, ActivityState)>,
+    window: Option<Window>,
     /// Jenis pesan tak dikenal yang sudah dicatat.
     reported: Vec<&'static str>,
 }
@@ -122,6 +126,7 @@ impl Apps {
                 child,
                 state: State::Starting,
                 activity: None,
+                window: None,
                 reported: Vec::new(),
             },
         );
@@ -211,6 +216,37 @@ impl Apps {
             .map_err(|error| error.to_string())
     }
 
+    /// Membuat window `package` dan memberi prosesnya handle frame-nya.
+    fn window(&mut self, package: &str, width: u32, height: u32) -> Result<u64, String> {
+        let events = self.events.clone();
+        let app = self.table.get_mut(package).ok_or("aplikasi tidak jalan")?;
+        if app.window.is_some() {
+            return Err("window sudah ada".into());
+        }
+        let failed = |error: io::Error| error.to_string();
+        let frame = Frame::create(width, height).map_err(failed)?;
+        let handle = app.child.give_section(frame.section()).map_err(failed)?;
+        let (closed, generation) = (package.to_owned(), app.generation);
+        // `try_send`: thread ini bisa sedang ditunggu thread broker.
+        let window = Window::open(package, frame, move || {
+            let _ = events.try_send(Event::App {
+                package: closed.clone(),
+                generation,
+                event: AppEvent::WindowClosed,
+            });
+        })
+        .map_err(failed)?;
+        app.window = Some(window);
+        Ok(handle)
+    }
+
+    fn present(&mut self, package: &str) -> Result<(), String> {
+        let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
+        app.window.as_ref().ok_or("window belum ada")?.present();
+        self.report(package, "window_present");
+        Ok(())
+    }
+
     /// Mencatat state activity. Log hanya sekali per state per proses, seperti [`Apps::report`].
     fn activity(
         &mut self,
@@ -250,6 +286,10 @@ impl Apps {
                 }
             }
             AppEvent::Message(Message::Request(request)) => self.request(package, request),
+            // shortcut: menutup window mematikan prosesnya. Nanti menjadi `finish` activity.
+            AppEvent::WindowClosed => {
+                let _ = self.stop(package);
+            }
             AppEvent::Message(Message::Event(_)) => self.report(package, "app_event_unknown"),
             AppEvent::Message(Message::Closed(reason)) => {
                 self.log.write(
@@ -312,6 +352,14 @@ impl Apps {
                     Err(reason) => request.reject(&reason),
                 }
             }
+            Ok(AppRequest::Window { width, height }) => match self.window(from, width, height) {
+                Ok(handle) => request.reply(&handle),
+                Err(reason) => request.reject(&reason),
+            },
+            Ok(AppRequest::Present) => match self.present(from) {
+                Ok(()) => request.reply(&()),
+                Err(reason) => request.reject(&reason),
+            },
             Err(_) => {
                 self.report(from, "app_request_unknown");
                 request.reject("permintaan tidak dikenal")

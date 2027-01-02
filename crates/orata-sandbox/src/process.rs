@@ -3,7 +3,7 @@
 use std::ffi::c_void;
 use std::fs::File;
 use std::io;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
+use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::time::Duration;
@@ -17,6 +17,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
+use windows_sys::Win32::System::Memory::{SECTION_MAP_READ, SECTION_MAP_WRITE};
 use windows_sys::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
     EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess,
@@ -75,6 +76,10 @@ impl Child {
     /// Menduplikasi `file` ke proses ini dengan hak `access` saja. Hasilnya nilai
     /// handle di proses itu, yang dibuka di sana dengan [`from_value`].
     pub fn give(&self, file: &File, access: Access) -> io::Result<u64> {
+        self.duplicate(file.as_raw_handle(), access.mask())
+    }
+
+    fn duplicate(&self, handle: HANDLE, access: u32) -> io::Result<u64> {
         let mut theirs = null_mut();
         // SAFETY: tidak ada argumen.
         let ours = unsafe { GetCurrentProcess() };
@@ -82,15 +87,23 @@ impl Child {
         check(unsafe {
             DuplicateHandle(
                 ours,
-                file.as_raw_handle(),
+                handle,
                 self.process.as_raw_handle(),
                 &mut theirs,
-                access.mask(),
+                access,
                 0,
                 0,
             )
         })?;
         Ok(theirs as usize as u64)
+    }
+
+    /// Menduplikasi `section` ke proses ini dengan hak memetakan baca dan tulis saja.
+    pub fn give_section(&self, section: BorrowedHandle<'_>) -> io::Result<u64> {
+        self.duplicate(
+            section.as_raw_handle(),
+            SECTION_MAP_READ | SECTION_MAP_WRITE,
+        )
     }
 
     pub fn kill(&self) -> io::Result<()> {

@@ -56,6 +56,7 @@ fn the_broker_sees_the_activity_resume() {
         tail.into_iter().rev().collect::<Vec<_>>().join("\n")
     );
     assert!(log.contains("activity_resumed"), "{context}");
+    assert!(log.contains("window_present"), "{context}");
     let exit = log
         .lines()
         .find(|line| line.contains("app_exit"))

@@ -21,6 +21,7 @@ const DENSITY: u32 = 160;
 pub(super) enum GraphicsCall {
     CreateBitmap,
     GetPixel,
+    Present,
     Config,
     CreateCanvas,
     DrawColor,
@@ -84,7 +85,10 @@ pub(super) enum GraphicsCall {
 
 macro_rules! graphics {
     ($($class:literal $method:literal => $call:expr,)+) => {
-        &[$((concat!("Landroid/graphics/", $class, ";.", $method), $call),)+]
+        &[
+            ("Lorata/ActivityManager;.present:(J)V", GraphicsCall::Present),
+            $((concat!("Landroid/graphics/", $class, ";.", $method), $call),)+
+        ]
     };
 }
 
@@ -373,6 +377,21 @@ impl Cx<'_, '_, '_, '_> {
                     Some(pixel) => number(pixel.into()),
                     None => self.verify_error("piksel di luar bitmap"),
                 }
+            }
+            GraphicsCall::Present => {
+                let bitmap = slot(0);
+                let machine = &mut self.vm().machine;
+                let Some(bitmap) = machine.graphics.bitmaps.get(bitmap) else {
+                    return self.verify_error("handle Bitmap tidak dikenal");
+                };
+                let (width, height) = bitmap.size();
+                // Kegagalan window tidak menghentikan aplikasinya.
+                if let Some(present) = &mut machine.present
+                    && let Err(error) = present(width as u32, height as u32, bitmap.pixels())
+                {
+                    eprintln!("orata-vm: tampilkan window: {error}");
+                }
+                number(0)
             }
             GraphicsCall::Config => number(ARGB_8888.into()),
             GraphicsCall::CreateCanvas => {

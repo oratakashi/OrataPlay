@@ -341,6 +341,7 @@ version = "0.0.0"
 dependencies = [
  "orata-ipc",
  "orata-sandbox",
+ "orata-window",
  "windows-sys",
 ]
 
@@ -378,6 +379,7 @@ dependencies = [
  "orata-ipc",
  "orata-sandbox",
  "orata-vm",
+ "orata-window",
  "windows-sys",
 ]
 
@@ -404,6 +406,13 @@ dependencies = [
  "unicode-bidi",
  "unicode-general-category",
  "unicode-linebreak",
+ "windows-sys",
+]
+
+[[package]]
+name = "orata-window"
+version = "0.0.0"
+dependencies = [
  "windows-sys",
 ]
 

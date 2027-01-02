@@ -1,22 +1,30 @@
 package orata;
 
+import android.app.Activity;
+import android.app.Application;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.content.res.XmlResourceParser;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.LocaleList;
+import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.Xml;
+import android.view.View;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -105,9 +113,100 @@ final class ActivityManager {
         add.invoke(transaction, Class.forName(items + "ResumeActivityItem")
                 .getConstructor(IBinder.class, boolean.class, boolean.class)
                 .newInstance(token, false, false));
+        watch();
         threadType.getMethod("scheduleTransaction", transactionType)
                 .invoke(applicationThread, transaction);
     }
+
+    /**
+     * shortcut: tanpa {@code ViewRootImpl}. Decor view digambar sekali sesudah resume, jadi
+     * {@code invalidate} sesudahnya belum terlihat; diganti saat input masuk (P2-09).
+     */
+    private static void watch() throws ReflectiveOperationException {
+        final Field visible = Activity.class.getDeclaredField("mVisibleFromClient");
+        visible.setAccessible(true);
+        Application running = (Application) Class.forName("android.app.ActivityThread")
+                .getMethod("currentApplication")
+                .invoke(null);
+        running.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityPreResumed(Activity activity) {
+                // `performResume` menolak activity tanpa UI yang tidak `finish`.
+                show(activity, true);
+            }
+
+            @Override
+            public void onActivityPostResumed(final Activity activity) {
+                // Dibaca `handleResumeActivity` sesudah ini: tanpa `addView`, jadi window
+                // service tidak dipakai.
+                show(activity, false);
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        draw(activity);
+                    }
+                });
+            }
+
+            private void show(Activity activity, boolean value) {
+                try {
+                    visible.setBoolean(activity, value);
+                } catch (IllegalAccessException error) {
+                    throw new AssertionError(error);
+                }
+            }
+
+            @Override
+            public void onActivityCreated(Activity activity, Bundle saved) {}
+
+            @Override
+            public void onActivityStarted(Activity activity) {}
+
+            @Override
+            public void onActivityResumed(Activity activity) {}
+
+            @Override
+            public void onActivityPaused(Activity activity) {}
+
+            @Override
+            public void onActivityStopped(Activity activity) {}
+
+            @Override
+            public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
+
+            @Override
+            public void onActivityDestroyed(Activity activity) {}
+        });
+    }
+
+    /** Gambar window yang terakhir ditampilkan. */
+    private static Bitmap frame;
+
+    private static void draw(Activity activity) {
+        // shortcut: ukuran tetap sampai resize dan configuration change ada.
+        int width = 360;
+        int height = 640;
+        View decor = activity.getWindow().getDecorView();
+        decor.setVisibility(View.VISIBLE);
+        decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, width, height);
+        // Dipakai ulang: bitmap yang dibuang belum dibebaskan VM.
+        if (frame == null) {
+            frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        }
+        decor.draw(new Canvas(frame));
+        try {
+            Field handle = Bitmap.class.getDeclaredField("mNativePtr");
+            handle.setAccessible(true);
+            present(handle.getLong(frame));
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
+    }
+
+    /** Menampilkan isi bitmap di window milik broker. */
+    private static native void present(long bitmap);
 
     /** {@code LaunchActivityItem} lewat konstruktor terlengkapnya, diisi menurut tipe. */
     private static Object launchItem(Class<?> type, IBinder token) throws Exception {

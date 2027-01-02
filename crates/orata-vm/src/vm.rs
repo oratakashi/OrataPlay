@@ -675,6 +675,11 @@ impl<'a> Vm<'a> {
         self.machine.activity = Some(listener);
     }
 
+    /// Tanpa ini gambar window dibuang.
+    pub fn set_presenter(&mut self, presenter: crate::Presenter) {
+        self.machine.present = Some(presenter);
+    }
+
     pub fn set_system_dir(&mut self, folder: std::path::PathBuf) {
         self.machine.files.image = Some(folder.clone());
         self.machine.assets.system = Some(folder);

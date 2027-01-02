@@ -24,7 +24,8 @@ fn start(args: &[String]) -> Result<i32, String> {
     use std::time::Duration;
 
     use orata_ipc::{AppRequest, Peer};
-    use orata_sandbox::from_arg;
+    use orata_sandbox::{from_arg, from_value};
+    use orata_window::Frame;
     use windows_sys::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
 
     const TIMEOUT: Duration = Duration::from_secs(10);
@@ -58,8 +59,30 @@ fn start(args: &[String]) -> Result<i32, String> {
     // shortcut: pesan dari broker belum dipakai; dibuang supaya balasan tidak tertahan.
     drop(messages);
 
+    let peer = std::sync::Arc::new(peer);
     let image = root.join("image");
+    let window = peer.clone();
+    let mut frame: Option<Frame> = None;
+    let present = move |width: u32, height: u32, pixels: &[u8]| {
+        let frame = match &mut frame {
+            Some(frame) => frame,
+            none => {
+                let request = AppRequest::Window { width, height };
+                let handle: u64 = window.request(&request, TIMEOUT).map_err(text)?;
+                // SAFETY: broker menduplikasi handle ini khusus untuk proses ini.
+                let section = unsafe { from_value(handle) }.map_err(text)?;
+                none.insert(Frame::open(section, width, height).map_err(text)?)
+            }
+        };
+        if !frame.write(pixels) {
+            return Err("ukuran frame berubah".to_string());
+        }
+        window
+            .request::<_, ()>(&AppRequest::Present, TIMEOUT)
+            .map_err(text)
+    };
     let options = orata_vm::Options {
+        present: Some(Box::new(present)),
         heap: orata_vm::HeapConfig::default().limit,
         trace: false,
         gc_stress: false,
@@ -78,6 +101,11 @@ fn start(args: &[String]) -> Result<i32, String> {
         })),
     };
     orata_vm::run(None, "orata.AppMain", options)
+}
+
+#[cfg(windows)]
+fn text(error: impl std::fmt::Display) -> String {
+    error.to_string()
 }
 
 #[cfg(not(windows))]

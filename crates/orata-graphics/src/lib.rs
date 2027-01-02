@@ -378,6 +378,11 @@ impl Bitmap {
         (self.width, self.height)
     }
 
+    /// RGBA premultiplied, baris demi baris.
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
     /// `false` kalau clip sudah tidak menyisakan apa pun.
     pub fn has_clip(&mut self, state: &State) -> bool {
         let mut left = false;

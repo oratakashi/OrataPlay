@@ -39,13 +39,18 @@ public class MainActivity extends Activity {
         drawImage();
         drawResource();
         drawScreen();
-        // shortcut: window belum ada (P2-09), jadi activity selesai sebelum ditambahkan. Keluar
-        // sesudah transaksinya tuntas, supaya "sudah resume" sempat dilaporkan.
-        finish();
-        new Handler().post(new Runnable() {
+        // Keluar sesudah transaksinya tuntas dan window digambar, supaya keduanya sempat
+        // dilaporkan: dua kali `post`, karena gambarnya antre di belakang yang pertama.
+        final Handler handler = new Handler();
+        handler.post(new Runnable() {
             @Override
             public void run() {
-                System.exit(0);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        System.exit(0);
+                    }
+                });
             }
         });
     }
