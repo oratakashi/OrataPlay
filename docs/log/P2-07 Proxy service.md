@@ -53,3 +53,53 @@ Irisan 3 ke atas dirinci setelah log menunjukkan apa yang dipanggil.
 - **Belum:** `Application.onCreate` belum tercapai. Fixture `Launch` sudah ada tetapi belum masuk daftar tes.
 - **Penghalang:** `Typeface.<clinit>` butuh data ICU (`apex/com.android.i18n/etc/icu/icudt78l.dat`, yang belum bisa dibaca proses aplikasi) dan native font, yang direncanakan di P2-08.
 
+### Irisan 3 lanjutan: data ICU (2027-01-02)
+
+Dipilih jalur asli: `handleBindApplication` dijalankan apa adanya, dan kebutuhannya dipenuhi di VM. Branch `p2-07-typeface`.
+
+- `/system` dan `/apex` dari folder `--system` terbaca oleh aplikasi, hanya baca. `ANDROID_I18N_ROOT` diisi.
+- Memori native read-only untuk `FileChannel.map`: halaman dibaca saat disentuh.
+- Tes `Icu` membaca `icudt78l.dat` lewat pemetaan dan memanggil `ULocale.addLikelySubtags`.
+- `handleBindApplication` sekarang sampai membaca `/system/etc/fonts.xml`.
+- **Penghalang berikutnya:** `java.util.regex` (dipakai `FontListParser`) belum punya native. Sesudahnya native font.
+
+### Irisan 3 selesai: sampai `Application` (2027-01-02)
+
+Fixture `Launch` lulus dan masuk daftar tes: proses aplikasi berjalan dari `ActivityThread` sampai `Application` milik `com.contoh.app` terbuat.
+
+- `java.util.regex` jalan di atas crate `fancy-regex` 0.22 (MIT, disetujui pemilik repo). Tes `Patterns` membandingkannya dengan JVM.
+- Native font hanya menyimpan susunan (bobot, gaya, keluarga). Berkas font belum dibaca (P2-08).
+- `ServiceManager` menjawab "tidak ada" untuk service di luar enam proxy. Method baru di `activity`, `package`, dan `display` diisi sesuai yang dipanggil. Semua izin ditolak sampai P4-07.
+- Satu layar tetap 1280x800 160 dpi (`orata.DisplayManager`) sampai P2-09.
+- `NetworkSecurityConfigProvider` diganti kelas kosong: TLS dan `networkSecurityConfig` dikerjakan di Fase 3.
+- `System.loadLibrary` dianggap berhasil tanpa memuat apa pun (Fase 5).
+- Folder data terlihat sebagai `/data/data/app`, bukan `/data/data/<paket>`.
+- Memori puncak `Launch` di PC pengembang: 136 MB private, 144 MB working set, 1,9 detik. Batas PERF-02 150 MB, jadi sisanya tipis.
+- **Belum:** aplikasi dengan `classes.dex` sendiri (`run` belum memuatnya), dan belum ada activity (irisan 4).
+
+### Irisan 4: activity sampai resume, rencana (2027-01-02)
+
+Sebelum menulis kode.
+
+1. `run --apk` memuat `classes*.dex` dari APK ke loader aplikasi, dan `findLoadedClass` mencarinya di sana.
+2. Fixture APK mendapat satu `Activity` (dan `Application`) berkode.
+3. `orata.ActivityManager` mengirim `ClientTransaction` berisi `LaunchActivityItem` dan `ResumeActivityItem` lewat `IApplicationThread.scheduleTransaction`, jalur yang dipakai system server.
+4. Native dan method service yang kurang diisi mengikuti log, sampai `onResume`.
+
+Window dan gambar belum: irisan 5, P2-08, dan P2-09.
+
+### Irisan 4 selesai: sampai `onResume` (2027-01-02)
+
+Fixture `Launch` sekarang mencetak `Application.onCreate`, `onCreate`, `onStart`, dan `onResume` dari kelas di dalam APK.
+
+- `run --apk` memuat `classes*.dex` ke loader aplikasi.
+- Anotasi field dan nilai default anotasi dibaca dari DEX (`annotations.rs`); `Settings` butuh keduanya.
+- `orata.ActivityManager` mengirim `LaunchActivityItem` dan `ResumeActivityItem`, dan daftar compat change yang mati dibaca dari `compatconfig`.
+- Properti `RenderNode` disimpan (`nodes.rs`) karena `View` membacanya balik. `Paint`, `Path`, `Matrix`, dan `VectorDrawable` hanya punya handle; penulisnya diabaikan.
+- `Path.approximate` selalu garis lurus, jadi kurva animasi belum benar.
+- Fixture memakai `Theme.Material.NoActionBar`. Tema dengan action bar belum dicoba sampai selesai.
+- Activity keluar di `onResume`, sebelum window ditambahkan. `IActivityClientController` menjawab kosong; state ke broker di irisan 5.
+- `extract.py` sekarang ikut menyalin `compatconfig`. Image yang sudah diekstrak perlu diekstrak ulang; skrip yang diubah sudah dicoba ke folder sementara (441 file, 22 file compat).
+- Memori puncak `Launch`: 144 MB private, 151 MB working set, 2,1 detik (PERF-02: 150 MB private).
+- `cargo test --workspace`, clippy, dan `cargo deny` lulus. Inventaris: 745 dari 6303 native ada.
+- CI `fuzz` di PR 27 gagal karena `fuzz/Cargo.lock` belum memuat `fancy-regex`. Lock diperbarui dengan versi yang sama seperti lock utama.

@@ -3,6 +3,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use orata_apk::zip::Archive;
 use orata_dex::DexContainer;
 use orata_vm::{HeapConfig, Linker, RunError, Value, Vm, VmError};
 
@@ -37,10 +38,17 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     if options.system.is_some() {
         boot.insert(0, parse(FRAMEWORK)?);
     }
-    let app = parse(&data)?;
+    let code = match &options.apk {
+        Some(file) => apk_dex(file)?,
+        None => Vec::new(),
+    };
+    let mut app = vec![parse(&data)?];
+    for data in &code {
+        app.push(parse(data)?);
+    }
     let mut linker = Linker::new(&boot).map_err(|error| error.to_string())?;
     let loader = linker
-        .add_loader(Linker::BOOT, &[app])
+        .add_loader(Linker::BOOT, &app)
         .map_err(|error| error.to_string())?;
     let config = HeapConfig {
         limit: options.heap,
@@ -81,6 +89,27 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
         }
         Err(error) => Err(error.to_string()),
     }
+}
+
+/// `classes.dex`, `classes2.dex`, dan seterusnya dari APK aplikasi.
+fn apk_dex(file: &Path) -> Result<Vec<Vec<u8>>, String> {
+    // Lebih besar dari DEX mana pun yang wajar (SEC-08).
+    const LIMIT: usize = 256 << 20;
+    let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", file.display());
+    let opened = std::fs::File::open(file).map_err(|error| failed(&error))?;
+    let mut archive = Archive::new(opened).map_err(|error| failed(&error))?;
+    let mut found = Vec::new();
+    for index in 1.. {
+        let name = match index {
+            1 => "classes.dex".to_owned(),
+            index => format!("classes{index}.dex"),
+        };
+        if !archive.names().any(|known| known == name) {
+            break;
+        }
+        found.push(archive.read(&name, LIMIT).map_err(|error| failed(&error))?);
+    }
+    Ok(found)
 }
 
 fn boot_files(given: &[PathBuf]) -> Result<Vec<PathBuf>, String> {

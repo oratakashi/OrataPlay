@@ -15,6 +15,7 @@ pub(super) enum Os {
     Number(u32),
     /// `null`, atau method `void` yang tidak perlu berbuat apa-apa.
     Nothing,
+    Getenv,
     NoProperties,
     /// Properti Java yang di ART diisi dari native.
     SystemProperties,
@@ -27,6 +28,8 @@ pub(super) enum Os {
     StringFromUtf8,
     StringFromUtf16,
 }
+
+const ENVIRONMENT: &[(&str, &str)] = &[("ANDROID_I18N_ROOT", "/apex/com.android.i18n")];
 
 pub(super) const NATIVES: &[(&str, Os)] = &[
     (
@@ -72,7 +75,7 @@ pub(super) const NATIVES: &[(&str, Os)] = &[
     ),
     (
         "Llibcore/io/Linux;.getenv:(Ljava/lang/String;)Ljava/lang/String;",
-        Os::Nothing,
+        Os::Getenv,
     ),
     (
         "Ljava/lang/StringFactory;.newStringFromBytes:([BIII)Ljava/lang/String;",
@@ -129,6 +132,16 @@ impl Cx<'_, '_, '_, '_> {
         let object = |at: usize| arguments.get(at).map_or(ObjRef::NULL, |a| a.1);
         match native {
             Os::Nothing => Ok((0, ObjRef::NULL)),
+            // Hanya variabel yang dibaca framework; lingkungan host tidak diteruskan.
+            Os::Getenv => {
+                let name = String::from_utf16_lossy(&self.units(object(1))?);
+                match ENVIRONMENT.iter().find(|(known, _)| *known == name) {
+                    Some((_, value)) => {
+                        self.string_result(&value.encode_utf16().collect::<Vec<_>>())
+                    }
+                    None => Ok((0, ObjRef::NULL)),
+                }
+            }
             Os::Number(value) => Ok((value.into(), ObjRef::NULL)),
             Os::Text(text) => self.string_result(&text.encode_utf16().collect::<Vec<_>>()),
             Os::NoProperties => {
@@ -144,9 +157,11 @@ impl Cx<'_, '_, '_, '_> {
                 let array = self.check(created)?;
                 Ok((array.0.into(), array))
             }
-            Os::SystemProperties => {
-                self.string_array(&[format!("user.dir={}", super::files::APP_DIR)])
-            }
+            Os::SystemProperties => self.string_array(&[
+                format!("user.dir={}", super::files::APP_DIR),
+                // Dibaca `LoadedApk`. shortcut: library native belum bisa dimuat (Fase 5).
+                "java.library.path=/system/lib64".to_owned(),
+            ]),
             Os::Uname => self.new_struct(
                 "Landroid/system/StructUtsname;",
                 &[

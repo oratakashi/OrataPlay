@@ -23,6 +23,9 @@ pub(super) enum Reflect {
     DeclaredFields,
     ParameterTypes,
     FieldName,
+    FieldAnnotation,
+    DefaultValue,
+    CompareParameters,
     ArtField,
     Invoke,
     DeclaredConstructors,
@@ -82,6 +85,18 @@ pub(super) const NATIVES: &[(&str, Reflect)] = &[
     (
         "Ljava/lang/reflect/Field;.getNameInternal:()Ljava/lang/String;",
         Reflect::FieldName,
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getAnnotationNative:(Ljava/lang/Class;)Ljava/lang/annotation/Annotation;",
+        Reflect::FieldAnnotation,
+    ),
+    (
+        "Ljava/lang/reflect/Method;.getDefaultValue:()Ljava/lang/Object;",
+        Reflect::DefaultValue,
+    ),
+    (
+        "Ljava/lang/reflect/Executable;.compareMethodParametersInternal:(Ljava/lang/reflect/Method;)I",
+        Reflect::CompareParameters,
     ),
     (
         "Ljava/lang/reflect/Field;.getArtField:()J",
@@ -314,7 +329,7 @@ impl Cx<'_, '_, '_, '_> {
             Reflect::MethodName => {
                 let method = self.executable_method(object(0))?;
                 let name = self.vm().linker.simple_name(method).to_owned();
-                return self.string_result(&name.encode_utf16().collect::<Vec<_>>());
+                return self.member_name(&name);
             }
             Reflect::ReturnType => {
                 let method = self.executable_method(object(0))?;
@@ -334,11 +349,26 @@ impl Cx<'_, '_, '_, '_> {
                 let class = self.represented(object(0))?;
                 self.declared_fields(class)?
             }
+            Reflect::FieldAnnotation => {
+                let offset = self.boot_field("Ljava/lang/reflect/Field;", "artFieldIndex", "I")?;
+                let field = FieldRef(self.vm().read_raw(object(0), offset, b'I') as u32);
+                self.field_annotation(field, object(1))?
+            }
+            Reflect::DefaultValue => self.default_value(object(0))?,
+            // `Proxy` mengurutkan method bernama sama; yang penting 0 hanya untuk yang sama.
+            Reflect::CompareParameters => {
+                let first = self.executable_method(object(0))?;
+                let second = self.executable_method(object(1))?;
+                let linker = &self.vm().linker;
+                let parameters = |method| linker.proto(method).split(|&b| b == b')').next();
+                let order = parameters(first).cmp(&parameters(second)) as i32;
+                return Ok((u64::from(order as u32), ObjRef::NULL));
+            }
             Reflect::FieldName => {
                 let offset = self.boot_field("Ljava/lang/reflect/Field;", "artFieldIndex", "I")?;
                 let field = FieldRef(self.vm().read_raw(object(0), offset, b'I') as u32);
                 let name = self.vm().linker.field_name(field);
-                return self.string_result(&name.encode_utf16().collect::<Vec<_>>());
+                return self.member_name(&name);
             }
             Reflect::ParameterTypes => {
                 let method = self.executable_method(object(0))?;
@@ -606,7 +636,7 @@ impl Cx<'_, '_, '_, '_> {
         Ok(array)
     }
 
-    fn store_element(&mut self, array: ObjRef, index: i32, value: ObjRef) -> Exec {
+    pub(super) fn store_element(&mut self, array: ObjRef, index: i32, value: ObjRef) -> Exec {
         let slot = self.vm().element(array, index);
         let (offset, ty) = self.check(slot)?;
         self.vm().write_raw(array, offset, ty, value.0.into());
@@ -857,7 +887,7 @@ impl Cx<'_, '_, '_, '_> {
         widen(from, wanted, bits).ok_or_else(|| self.illegal_argument("argument type mismatch"))
     }
 
-    fn boxed(&mut self, primitive: u8, bits: u64) -> Exec<ObjRef> {
+    pub(super) fn boxed(&mut self, primitive: u8, bits: u64) -> Exec<ObjRef> {
         let Some(&(_, name)) = BOXES.iter().find(|(ty, _)| *ty == primitive) else {
             return self.verify_error("tipe hasil tidak dikenal");
         };
@@ -900,6 +930,17 @@ impl Cx<'_, '_, '_, '_> {
             }
             Err(unwind) => unwind,
         }
+    }
+
+    /// Nama method atau field. Di-intern: `Method.equals` membandingkannya dengan `==`.
+    fn member_name(&mut self, name: &str) -> Exec<(u64, ObjRef)> {
+        let units: Vec<u16> = name.encode_utf16().collect();
+        let interned = self.vm().scope(|vm| {
+            let string = vm.intern_units(&units)?;
+            Ok::<_, VmError>(vm.deref(string))
+        });
+        let object = self.check(interned)?;
+        Ok((object.0.into(), object))
     }
 
     fn declared_fields(&mut self, class: ClassId) -> Exec<ObjRef> {
@@ -968,7 +1009,7 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// Method di balik sebuah objek `Constructor` atau `Method`.
-    fn executable_method(&mut self, executable: ObjRef) -> Exec<MethodRef> {
+    pub(super) fn executable_method(&mut self, executable: ObjRef) -> Exec<MethodRef> {
         let offset = self.boot_field(EXECUTABLE, "artMethod", "J")?;
         // shortcut: nilainya dipercaya; aplikasi yang mengubah `artMethod` lewat `Unsafe`
         // bisa menunjuk method lain.
