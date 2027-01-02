@@ -3,7 +3,7 @@
 use orata_dex::StringIdx;
 
 use super::thread::Cx;
-use super::{Unwind, dotted};
+use super::{Exec, Unwind, dotted};
 use crate::class::{ClassId, MethodRef};
 use crate::error::ErrorKind;
 use crate::heap::ObjRef;
@@ -108,6 +108,60 @@ impl Cx<'_, '_, '_, '_> {
         })
     }
 
+    /// `Throwable.nativeGetStackTrace`: `backtrace` menjadi `StackTraceElement[]`.
+    pub(super) fn stack_trace_elements(&mut self, backtrace: ObjRef) -> Exec<ObjRef> {
+        const ELEMENT: &str = "Ljava/lang/StackTraceElement;";
+        const STRING: &str = "Ljava/lang/String;";
+        let element = self.boot_class(ELEMENT)?;
+        self.ensure_initialized(element)?;
+        let array_class = self.boot_class("[Ljava/lang/StackTraceElement;")?;
+        let declaring = self.boot_field(ELEMENT, "declaringClass", STRING)?;
+        let name = self.boot_field(ELEMENT, "methodName", STRING)?;
+        let file = self.boot_field(ELEMENT, "fileName", STRING)?;
+        let line = self.boot_field(ELEMENT, "lineNumber", "I")?;
+        let created = self.vm().scope(|vm| {
+            if backtrace.is_null() {
+                return Ok(ObjRef::NULL);
+            }
+            let trace = vm.local(backtrace);
+            let count = vm.array_length(trace)? / 2;
+            let array = vm.new_array(array_class, count)?;
+            for index in 0..count {
+                let (Value::Int(method), Value::Int(pc)) = (
+                    vm.array_get(trace, index * 2)?,
+                    vm.array_get(trace, index * 2 + 1)?,
+                ) else {
+                    return Err(VmError::Invalid("backtrace rusak"));
+                };
+                let method = MethodRef(method as u32);
+                let class = vm.linker.method(method).class;
+                let (source, number) = location(&vm.linker, class, method, pc as u32);
+                let texts = [
+                    (declaring, Some(dotted(&vm.linker, class))),
+                    (name, Some(vm.linker.simple_name(method))),
+                    (file, source),
+                ];
+                vm.scope(|vm| {
+                    let object = vm.new_object(element)?;
+                    for (offset, text) in texts {
+                        let Some(text) = text else { continue };
+                        let units: Vec<u16> = text.encode_utf16().collect();
+                        let string = vm.new_string(&units)?;
+                        let (object, string) = (vm.deref(object), vm.deref(string));
+                        vm.write_raw(object, offset, b'L', string.0.into());
+                    }
+                    let target = vm.deref(object);
+                    let number = number.map_or(-1, |number| number as i32);
+                    vm.write_raw(target, line, b'I', number as u32 as u64);
+                    vm.array_set(array, index, Value::Reference(object))?;
+                    Ok::<_, VmError>(())
+                })?;
+            }
+            Ok::<_, VmError>(vm.deref(array))
+        });
+        self.check(created)
+    }
+
     /// `<clinit>` gagal: yang bukan `Error` dibungkus `ExceptionInInitializerError`.
     pub(super) fn initializer_error(&mut self) -> Unwind {
         let thrown = self.stack().exception;
@@ -168,11 +222,15 @@ pub(super) fn describe(vm: &mut Vm<'_>, exception: ObjRef) -> String {
                     };
                     let method = MethodRef(method as u32);
                     let class = vm.linker.method(method).class;
+                    let source = match location(&vm.linker, class, method, pc as u32) {
+                        (Some(file), Some(line)) => format!("{file}:{line}"),
+                        (Some(file), None) => file,
+                        (None, _) => "Unknown Source".to_owned(),
+                    };
                     text.push_str(&format!(
-                        "\n\tat {}.{}({})",
+                        "\n\tat {}.{}({source})",
                         dotted(&vm.linker, class),
                         vm.linker.simple_name(method),
-                        location(&vm.linker, class, method, pc as u32)
                     ));
                 }
             }
@@ -190,8 +248,13 @@ pub(super) fn describe(vm: &mut Vm<'_>, exception: ObjRef) -> String {
     })
 }
 
-/// `Main.java:12`, atau sebisanya kalau info debug tidak ada.
-fn location(linker: &Linker<'_>, class: ClassId, method: MethodRef, pc: u32) -> String {
+/// Berkas sumber dan nomor baris, sejauh info debugnya ada.
+fn location(
+    linker: &Linker<'_>,
+    class: ClassId,
+    method: MethodRef,
+    pc: u32,
+) -> (Option<String>, Option<u32>) {
     let find = || {
         let (dex, index) = linker.class(class).definition?;
         let file = &linker.dex[dex as usize];
@@ -204,10 +267,10 @@ fn location(linker: &Linker<'_>, class: ClassId, method: MethodRef, pc: u32) -> 
             .ok()
             .flatten()
             .and_then(|debug| debug.line_at(pc));
-        Some(match line {
-            Some(line) => format!("{source}:{line}"),
-            None => source,
-        })
+        Some((source, line))
     };
-    find().unwrap_or_else(|| "Unknown Source".to_owned())
+    match find() {
+        Some((source, line)) => (Some(source), line),
+        None => (None, None),
+    }
 }

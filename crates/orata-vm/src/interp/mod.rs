@@ -128,6 +128,8 @@ enum Native {
     Theme(theme::Call),
     Parcel(parcel::Call),
     Framework(framework::Framework),
+    /// Method kelas proxy; isinya method interface yang diwakili.
+    Proxy(crate::class::MethodRef),
     Os(os::Os),
     Icu(charset::Icu),
 }

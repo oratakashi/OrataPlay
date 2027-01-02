@@ -28,6 +28,7 @@ pub(super) enum Framework {
     AddressOf,
     EmptyStrings,
     NoClasses,
+    SdkFeatures,
     NewInstance,
 }
 
@@ -38,6 +39,92 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    (
+        "Lcom/android/icu/util/LocaleNative",
+        "setDefaultNative:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Canvas",
+        "nSetCompatibilityVersion:(I)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMDebug",
+        "setCurrentProcessName:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "registerSensitiveThread:()V",
+        Nothing
+    ),
+    ("Ldalvik/system/VMDebug", "setUserId:(I)V", Nothing),
+    (
+        "Ldalvik/system/VMDebug",
+        "addApplication:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/Process",
+        "setArgV0Native:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "setProcessPackageName:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "setProcessDataDirectory:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/ApplicationSharedMemory",
+        "nativeReadSystemFeaturesCache:(J)[I",
+        SdkFeatures
+    ),
+    (
+        "Lcom/android/internal/os/ApplicationSharedMemory",
+        "nativeMap:(IZ)J",
+        One
+    ),
+    (
+        "Lcom/android/internal/os/ApplicationSharedMemory",
+        "nativeUnmap:(J)V",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/ApplicationSharedMemory",
+        "nativeGetSystemNonceBlock:(J)J",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/ApplicationSharedMemory",
+        "nativeGetIsDeviceUpgrading:(J)I",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/DebugStore",
+        "recordEventNative:(Ljava/lang/String;Ljava/util/List;)V",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/DebugStore",
+        "beginEventNative:(Ljava/lang/String;Ljava/util/List;)J",
+        Nothing
+    ),
+    (
+        "Lcom/android/internal/os/DebugStore",
+        "endEventNative:(JLjava/util/List;)V",
+        Nothing
+    ),
+    (
+        "Lorg/apache/harmony/dalvik/ddmc/DdmServer",
+        "nativeSendChunk:(I[BII)V",
+        Nothing
+    ),
     ("Llibcore/io/Linux", "nativeGettid:()I", ThreadId),
     ("Llibcore/io/Linux", "nativeGetpid:()I", ProcessId),
     ("Landroid/os/Binder", "clearCallingIdentity:()J", Nothing),
@@ -179,6 +266,10 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     ),
 ];
 
+/// `PackageManager.SDK_FEATURE_COUNT` di image. Framework menolak ukuran lain dengan
+/// menyebut angka yang benar.
+const SDK_FEATURE_COUNT: i32 = 191;
+
 /// Antrean pesan native: hanya penanda bangun. Pesannya sendiri ada di Java.
 #[derive(Default)]
 pub(crate) struct Queue {
@@ -211,6 +302,18 @@ impl Cx<'_, '_, '_, '_> {
             Framework::One => number(1),
             // Tidak ada resource di dalam jar boot classpath.
             Framework::EmptyStrings => self.string_array(&[]),
+            // Semua fitur sistem "tidak ada": belum ada perangkat keras yang diumumkan.
+            Framework::SdkFeatures => {
+                let class = self.boot_class("[I")?;
+                let array = self.new_array(class, SDK_FEATURE_COUNT)?;
+                for index in 0..SDK_FEATURE_COUNT {
+                    let slot = self.vm().element(array, index);
+                    let (offset, ty) = self.check(slot)?;
+                    self.vm()
+                        .write_raw(array, offset, ty, u64::from(i32::MIN as u32));
+                }
+                Ok((array.0.into(), array))
+            }
             // shortcut: kelas anggota butuh anotasi DEX, yang belum dibaca.
             Framework::NoClasses => {
                 let class = self.boot_class("[Ljava/lang/Class;")?;

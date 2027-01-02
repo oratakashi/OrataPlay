@@ -31,6 +31,8 @@ type NameAndType = (Box<[u8]>, Box<[u8]>);
 pub struct Linker<'a> {
     pub(crate) dex: Vec<DexFile<'a>>,
     loaders: Vec<Loader<'a>>,
+    /// Method kelas `Proxy` buatan VM, ke method interface yang diwakilinya.
+    proxied: HashMap<MethodRef, MethodRef>,
     /// Hasil memuat nama dari sebuah loader, termasuk yang gagal.
     loaded: HashMap<(LoaderId, Box<[u8]>), Result<ClassId>>,
     pub(crate) classes: Vec<Class>,
@@ -97,6 +99,7 @@ impl<'a> Linker<'a> {
         let mut linker = Self {
             dex: Vec::new(),
             loaders: Vec::new(),
+            proxied: HashMap::new(),
             loaded: HashMap::new(),
             classes: Vec::new(),
             methods: Vec::new(),
@@ -145,6 +148,11 @@ impl<'a> Linker<'a> {
             definitions,
         });
         Ok(id)
+    }
+
+    /// Loader yang terakhir ditambahkan: milik aplikasi, atau boot kalau tidak ada.
+    pub(crate) fn newest_loader(&self) -> LoaderId {
+        LoaderId(self.loaders.len().saturating_sub(1) as u32)
     }
 
     pub fn class(&self, id: ClassId) -> &Class {
@@ -495,6 +503,64 @@ impl<'a> Linker<'a> {
         let id = ClassId(next_id(self.classes.len())?);
         self.link_fields(&mut class, id, dex, &data)?;
         let virtuals = self.link_methods(&mut class, id, dex, &data)?;
+        self.link_vtable(&mut class, &virtuals)?;
+        self.define(class)
+    }
+
+    /// Method interface yang diwakili `method`, kalau ia milik kelas proxy.
+    pub(crate) fn proxied(&self, method: MethodRef) -> Option<MethodRef> {
+        self.proxied.get(&method).copied()
+    }
+
+    /// Kelas `java.lang.reflect.Proxy` buatan: konstruktor induknya disalin, dan tiap
+    /// method interface menjadi method native yang diteruskan ke `InvocationHandler`.
+    /// `methods` boleh berisi tanda tangan ganda; yang pertama dipakai.
+    pub(crate) fn define_proxy(
+        &mut self,
+        loader: LoaderId,
+        name: &[u8],
+        superclass: ClassId,
+        interfaces: Vec<ClassId>,
+        constructor: MethodRef,
+        methods: &[MethodRef],
+    ) -> Result<ClassId> {
+        let mut class = empty_class(Box::from(name), loader);
+        class.access_flags = flags::PUBLIC | flags::FINAL;
+        // Dipakai kode konstruktor untuk membaca konstanta di DEX milik `Proxy`.
+        class.definition = self.class(superclass).definition;
+        class.superclass = Some(superclass);
+        class.all_interfaces = self.collect_interfaces(class.superclass, &interfaces)?;
+        class.interfaces = interfaces;
+        let id = ClassId(next_id(self.classes.len())?);
+        self.link_fields(&mut class, id, 0, &ClassData::default())?;
+
+        let mut virtuals = Vec::new();
+        for (is_virtual, &original) in std::iter::once((false, &constructor))
+            .chain(methods.iter().map(|method| (true, method)))
+        {
+            let source = self.method(original);
+            let (sig, code) = (source.sig, source.code);
+            if class.declared_methods.contains_key(&sig) {
+                continue;
+            }
+            let method = MethodRef(next_id(self.methods.len())?);
+            self.methods.push(Method {
+                class: id,
+                sig,
+                access_flags: match is_virtual {
+                    true => flags::PUBLIC | flags::FINAL | orata_dex::access::NATIVE,
+                    false => source.access_flags & !flags::PROTECTED | flags::PUBLIC,
+                },
+                code: code.filter(|_| !is_virtual),
+                vtable_index: None,
+            });
+            class.methods.push(method);
+            class.declared_methods.insert(sig, method);
+            if is_virtual {
+                self.proxied.insert(method, original);
+                virtuals.push(method);
+            }
+        }
         self.link_vtable(&mut class, &virtuals)?;
         self.define(class)
     }

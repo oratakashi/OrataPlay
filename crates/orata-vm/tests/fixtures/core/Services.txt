@@ -1,0 +1,8 @@
+orata:android.app.IActivityManager
+orata:android.app.IActivityTaskManager
+orata:android.content.pm.IPackageManager
+orata:android.view.IWindowManager
+orata:android.hardware.display.IDisplayManager
+orata:android.hardware.input.IInputManager
+orata:android.app.IActivityManager
+method service belum ada: android.app.IActivityManager.getCurrentUserId

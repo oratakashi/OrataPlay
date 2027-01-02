@@ -32,6 +32,10 @@ pub(super) enum Reflect {
     ParameterCount,
     MethodName,
     ReturnType,
+    DeclaredMethods,
+    GenerateProxy,
+    ExceptionTypes,
+    StackTrace,
     /// `Field.get*`, dengan tipe hasil yang diminta (`L` untuk `get`).
     Get(u8),
     /// `Field.set*`, dengan tipe nilai yang diberikan (`L` untuk `set`).
@@ -39,6 +43,22 @@ pub(super) enum Reflect {
 }
 
 pub(super) const NATIVES: &[(&str, Reflect)] = &[
+    (
+        "Ljava/lang/Throwable;.nativeGetStackTrace:(Ljava/lang/Object;)[Ljava/lang/StackTraceElement;",
+        Reflect::StackTrace,
+    ),
+    (
+        "Ljava/lang/reflect/Method;.getExceptionTypes:()[Ljava/lang/Class;",
+        Reflect::ExceptionTypes,
+    ),
+    (
+        "Ljava/lang/Class;.getDeclaredMethodsUnchecked:(Z)[Ljava/lang/reflect/Method;",
+        Reflect::DeclaredMethods,
+    ),
+    (
+        "Ljava/lang/reflect/Proxy;.generateProxy:(Ljava/lang/String;[Ljava/lang/Class;Ljava/lang/ClassLoader;[Ljava/lang/reflect/Method;[[Ljava/lang/Class;)Ljava/lang/Class;",
+        Reflect::GenerateProxy,
+    ),
     (
         "Ljava/lang/Class;.getDeclaredConstructorInternal:([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;",
         Reflect::DeclaredConstructor,
@@ -254,7 +274,18 @@ impl Cx<'_, '_, '_, '_> {
             Reflect::DeclaredConstructors => {
                 let class = self.represented(object(0))?;
                 let public_only = arguments.get(1).is_some_and(|a| a.0 != 0);
-                self.declared_constructors(class, public_only)?
+                self.declared_executables(class, true, public_only)?
+            }
+            Reflect::DeclaredMethods => {
+                let class = self.represented(object(0))?;
+                let public_only = arguments.get(1).is_some_and(|a| a.0 != 0);
+                self.declared_executables(class, false, public_only)?
+            }
+            // shortcut: anotasi `Throws` belum dibaca, jadi daftarnya selalu kosong.
+            Reflect::ExceptionTypes => self.class_array(&[])?,
+            Reflect::StackTrace => self.stack_trace_elements(object(0))?,
+            Reflect::GenerateProxy => {
+                self.generate_proxy(object(0), object(1), object(2), object(3))?
             }
             Reflect::PublicField => {
                 let class = self.represented(object(0))?;
@@ -535,16 +566,27 @@ impl Cx<'_, '_, '_, '_> {
         self.check(loaded)
     }
 
-    fn declared_constructors(&mut self, class: ClassId, public_only: bool) -> Exec<ObjRef> {
+    fn declared_executables(
+        &mut self,
+        class: ClassId,
+        constructors: bool,
+        public_only: bool,
+    ) -> Exec<ObjRef> {
         let linker = &self.vm().linker;
         let mut methods = linker.class(class).methods.clone();
         methods.retain(|&method| {
             let declared = linker.method(method);
+            let name = linker.simple_name(method);
             declared.class == class
-                && linker.simple_name(method) == "<init>"
+                && (name == "<init>") == constructors
+                && name != "<clinit>"
                 && (!public_only || declared.access_flags & flags::PUBLIC != 0)
         });
-        let array_class = self.boot_class("[Ljava/lang/reflect/Constructor;")?;
+        let element = match constructors {
+            true => "Ljava/lang/reflect/Constructor;",
+            false => "Ljava/lang/reflect/Method;",
+        };
+        let array_class = self.boot_class(&format!("[{element}"))?;
         let created = self.vm().scope(|vm| {
             let array = vm.new_array(array_class, methods.len() as i32)?;
             Ok::<_, VmError>(vm.deref(array))
@@ -552,7 +594,7 @@ impl Cx<'_, '_, '_, '_> {
         let array = self.check(created)?;
         self.stack().held.push(array);
         for (index, method) in (0..).zip(methods) {
-            let reflected = self.new_executable("Ljava/lang/reflect/Constructor;", method);
+            let reflected = self.new_executable(element, method);
             let stored =
                 reflected.and_then(|reflected| self.store_element(array, index, reflected));
             if let Err(unwind) = stored {
@@ -657,6 +699,149 @@ impl Cx<'_, '_, '_, '_> {
         self.throw("Ljava/lang/IllegalArgumentException;", Some(why.to_owned()))
     }
 
+    fn objects(&mut self, array: ObjRef) -> Exec<Vec<ObjRef>> {
+        let mut found = Vec::new();
+        for index in 0..self.vm().array_length_of(array) {
+            let slot = self.vm().element(array, index as i32);
+            let (offset, ty) = self.check(slot)?;
+            found.push(ObjRef(self.vm().read_raw(array, offset, ty) as u32));
+        }
+        Ok(found)
+    }
+
+    /// `Proxy.generateProxy`. Keunikan nama dan cache diurus kode Java.
+    fn generate_proxy(
+        &mut self,
+        name: ObjRef,
+        interfaces: ObjRef,
+        loader: ObjRef,
+        methods: ObjRef,
+    ) -> Exec<ObjRef> {
+        let name = String::from_utf16_lossy(&self.units(name)?);
+        let name = format!("L{};", name.replace('.', "/"));
+        let loader = match loader.is_null() {
+            true => Linker::BOOT,
+            false => self.vm().linker.newest_loader(),
+        };
+        let interfaces = self
+            .objects(interfaces)?
+            .into_iter()
+            .map(|object| self.represented(object))
+            .collect::<Exec<Vec<_>>>()?;
+        let methods = self
+            .objects(methods)?
+            .into_iter()
+            .map(|object| self.executable_method(object))
+            .collect::<Exec<Vec<_>>>()?;
+        let superclass = self.boot_class("Ljava/lang/reflect/Proxy;")?;
+        let constructor = self.vm().linker.find_method(
+            superclass,
+            superclass,
+            "<init>",
+            "(Ljava/lang/reflect/InvocationHandler;)V",
+            InvokeKind::Direct,
+        );
+        let constructor = self.check(constructor)?;
+        let defined = self.vm().linker.define_proxy(
+            loader,
+            name.as_bytes(),
+            superclass,
+            interfaces,
+            constructor,
+            &methods,
+        );
+        let class = self.check(defined)?;
+        let prepared = self.vm().prepare(class);
+        self.check(prepared)
+    }
+
+    /// Method kelas proxy: argumen dibungkus lalu diserahkan ke `Proxy.invoke`.
+    ///
+    /// shortcut: checked exception yang tidak dideklarasikan diteruskan apa adanya,
+    /// tanpa `UndeclaredThrowableException`.
+    pub(super) fn proxy_invoke(
+        &mut self,
+        original: MethodRef,
+        arguments: &[(u32, ObjRef)],
+    ) -> Exec<(u64, ObjRef)> {
+        let held = self.stack().held.len();
+        let result = self.proxy_call(original, arguments);
+        self.stack().held.truncate(held);
+        result
+    }
+
+    fn proxy_call(
+        &mut self,
+        original: MethodRef,
+        arguments: &[(u32, ObjRef)],
+    ) -> Exec<(u64, ObjRef)> {
+        let proxy = arguments.first().map_or(ObjRef::NULL, |a| a.1);
+        let proto = self.vm().linker.proto(original).to_vec();
+        let wanted = parameters(&proto);
+        let array = if wanted.is_empty() {
+            ObjRef::NULL
+        } else {
+            let class = self.boot_class("[Ljava/lang/Object;")?;
+            let count = wanted.len() as i32;
+            let created = self.vm().scope(|vm| {
+                let array = vm.new_array(class, count)?;
+                Ok::<_, VmError>(vm.deref(array))
+            });
+            let array = self.check(created)?;
+            self.stack().held.push(array);
+            let mut at = 1;
+            for (index, descriptor) in (0..).zip(&wanted) {
+                let (low, reference) = arguments.get(at).copied().unwrap_or((0, ObjRef::NULL));
+                at += 1;
+                let value = match descriptor[0] {
+                    b'L' | b'[' => reference,
+                    primitive @ (b'J' | b'D') => {
+                        let high = arguments.get(at).map_or(0, |a| a.0);
+                        at += 1;
+                        self.boxed(primitive, u64::from(low) | u64::from(high) << 32)?
+                    }
+                    primitive => self.boxed(primitive, low.into())?,
+                };
+                self.store_element(array, index, value)?;
+            }
+            array
+        };
+        let method = self.new_executable("Ljava/lang/reflect/Method;", original)?;
+        self.stack().held.push(method);
+        let class = self.boot_class("Ljava/lang/reflect/Proxy;")?;
+        let invoke = self.vm().linker.find_method(
+            class,
+            class,
+            "invoke",
+            "(Ljava/lang/reflect/Proxy;Ljava/lang/reflect/Method;[Ljava/lang/Object;)Ljava/lang/Object;",
+            InvokeKind::Static,
+        );
+        let invoke = self.check(invoke)?;
+        let words = [(proxy.0, proxy), (method.0, method), (array.0, array)];
+        self.call(invoke, &words)?;
+        let returned = self.stack().result.1;
+        let at = proto.iter().position(|&b| b == b')').map_or(0, |at| at + 1);
+        match proto.get(at) {
+            Some(b'V') | None => Ok((0, ObjRef::NULL)),
+            Some(b'L' | b'[') => {
+                if !returned.is_null() {
+                    let wanted = self.return_class(original)?;
+                    let actual = self.class_of(returned);
+                    if !self.vm().linker.is_assignable(actual, wanted) {
+                        return Err(self.throw("Ljava/lang/ClassCastException;", None));
+                    }
+                }
+                Ok((returned.0.into(), returned))
+            }
+            Some(&primitive) => {
+                if returned.is_null() {
+                    return Err(self.raise(VmError::NullPointer));
+                }
+                Ok((self.unbox(returned, primitive)?, ObjRef::NULL))
+            }
+        }
+    }
+
     fn unbox(&mut self, value: ObjRef, wanted: u8) -> Exec<u64> {
         if value.is_null() {
             return Err(self.illegal_argument("argument type mismatch"));
@@ -704,6 +889,13 @@ impl Cx<'_, '_, '_, '_> {
         match self.boot_field(WRAPPER, "target", "Ljava/lang/Throwable;") {
             Ok(offset) => {
                 self.vm().write_raw(wrapper, offset, b'L', cause.0.into());
+                // `getCause` membaca `target`; `cause` diisi juga untuk laporan VM.
+                let field = self.vm().known.cause;
+                let _ = self.vm().scope(|vm| {
+                    let wrapper = vm.local(wrapper);
+                    let cause = vm.local(cause);
+                    vm.set_field(wrapper, field, Value::Reference(cause))
+                });
                 Unwind::Thrown
             }
             Err(unwind) => unwind,

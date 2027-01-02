@@ -1,0 +1,11 @@
+5
+2199023255552
+ab1.5
+[7]
+run true
+kalkulator 42
+hasil null untuk boolean
+gagal
+true true
+true
+Proxies.main Proxies.java true
