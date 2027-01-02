@@ -5,7 +5,8 @@ Jalankan di Linux/WSL:
     python3 extract.py ~/android/lineage/out/target/product/emu64x ~/android/orata-image
 
 Hasil: file dengan tata letak seperti di perangkat, FILES.txt, bootclasspath.txt,
-NOTICE.txt, dan LISENSI.md.
+boot/ (DEX boot classpath berurutan, untuk `orata-vm run --boot`), NOTICE.txt, dan
+LISENSI.md.
 """
 
 import glob
@@ -16,6 +17,7 @@ import re
 import shutil
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 
 # Aplikasi yang boleh ikut. Selain ini tidak ada APK aplikasi di hasil.
 APPS = [
@@ -94,6 +96,24 @@ def boot_jars(product):
     jars = list(dict.fromkeys(found))
     assert jars, "boot classpath kosong"
     return sorted(jars, key=lambda j: 0 if j.startswith("/apex/com.android.art/") else 1)
+
+
+def write_boot(out, jars):
+    """DEX tiap boot jar ke boot/, dinomori supaya urut nama sama dengan urutan classpath."""
+    os.makedirs(f"{out}/boot")
+    written = []
+    for at, jar in enumerate(jars):
+        name = os.path.basename(jar)[:-4]
+        with zipfile.ZipFile(f"{out}{jar}") as z:
+            dex = [n for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n)]
+            dex.sort(key=lambda n: int(n[7:-4] or 1))
+            for part, entry in enumerate(dex):
+                target = f"boot/{at:03}-{name}-{part:02}.dex"
+                with open(f"{out}/{target}", "wb") as f:
+                    f.write(z.read(entry))
+                written.append(target)
+    assert written, "tidak ada DEX di boot classpath"
+    return written
 
 
 def source_path(product, device_path):
@@ -226,6 +246,12 @@ def main(product, out):
         size = os.path.getsize(target)
         total += size
         listing.append(f"{digest}  {size:>10}  {dest}")
+
+    for dest in write_boot(out, jars):
+        with open(f"{out}/{dest}", "rb") as f:
+            data = f.read()
+        total += len(data)
+        listing.append(f"{hashlib.sha256(data).hexdigest()}  {len(data):>10}  {dest}")
 
     kinds, unknown = write_licenses(product, files, out)
 
