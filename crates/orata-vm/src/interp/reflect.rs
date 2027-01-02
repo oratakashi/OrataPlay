@@ -35,6 +35,7 @@ pub(super) enum Reflect {
     DeclaredMethods,
     GenerateProxy,
     ExceptionTypes,
+    StackTrace,
     /// `Field.get*`, dengan tipe hasil yang diminta (`L` untuk `get`).
     Get(u8),
     /// `Field.set*`, dengan tipe nilai yang diberikan (`L` untuk `set`).
@@ -42,6 +43,10 @@ pub(super) enum Reflect {
 }
 
 pub(super) const NATIVES: &[(&str, Reflect)] = &[
+    (
+        "Ljava/lang/Throwable;.nativeGetStackTrace:(Ljava/lang/Object;)[Ljava/lang/StackTraceElement;",
+        Reflect::StackTrace,
+    ),
     (
         "Ljava/lang/reflect/Method;.getExceptionTypes:()[Ljava/lang/Class;",
         Reflect::ExceptionTypes,
@@ -278,6 +283,7 @@ impl Cx<'_, '_, '_, '_> {
             }
             // shortcut: anotasi `Throws` belum dibaca, jadi daftarnya selalu kosong.
             Reflect::ExceptionTypes => self.class_array(&[])?,
+            Reflect::StackTrace => self.stack_trace_elements(object(0))?,
             Reflect::GenerateProxy => {
                 self.generate_proxy(object(0), object(1), object(2), object(3))?
             }

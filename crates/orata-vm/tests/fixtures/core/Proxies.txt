@@ -8,3 +8,4 @@ hasil null untuk boolean
 gagal
 true true
 true
+Proxies.main Proxies.java true

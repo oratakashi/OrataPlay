@@ -147,8 +147,8 @@ fn platform_programs_on_core_oj() {
     let mut classes = vec!["Platform", "Props", "Files", "Loop", "Parcels", "Proxies"];
     match std::env::var_os("ORATA_SYSTEM") {
         // `run` membaca `ORATA_SYSTEM` sendiri.
-        Some(_) => classes.extend(["Res", "Xml", "Theme", "App"]),
-        None => eprintln!("Res, Xml, Theme, dan App dilewati: ORATA_SYSTEM tidak diisi"),
+        Some(_) => classes.extend(["Res", "Xml", "Theme", "App", "Services"]),
+        None => eprintln!("Res, Xml, Theme, App, dan Services dilewati: ORATA_SYSTEM tidak diisi"),
     }
     for class in classes {
         let _ = std::fs::remove_dir_all(&data);

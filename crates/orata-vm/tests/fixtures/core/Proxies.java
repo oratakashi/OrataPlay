@@ -73,5 +73,10 @@ public class Proxies {
         Object again = Proxy.newProxyInstance(Proxies.class.getClassLoader(),
                 new Class<?>[] {Calculator.class, Runnable.class}, handler);
         System.out.println(again.getClass() == proxy.getClass());
+
+        // Stack trace dibaca sebagai objek, bukan hanya ditulis VM.
+        StackTraceElement top = new RuntimeException().getStackTrace()[0];
+        System.out.println(top.getClassName() + "." + top.getMethodName() + " "
+                + top.getFileName() + " " + (top.getLineNumber() > 0));
     }
 }

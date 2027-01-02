@@ -37,3 +37,10 @@ Irisan 3 ke atas dirinci setelah log menunjukkan apa yang dipanggil.
 - Tes `Proxies` membandingkan hasilnya dengan JVM.
 - Belum: `UndeclaredThrowableException`, karena anotasi belum dibaca.
 
+### Irisan 2: service proxy di `java/framework` (2027-01-02)
+
+- `orata.Services.install()` mengisi cache `ServiceManager` dengan enam proxy. Irisan 3 memanggilnya saat proses aplikasi mulai.
+- `Throwable.nativeGetStackTrace` ditambahkan, karena `printStackTrace` gagal tanpanya.
+- Tes `Services` (perlu `ORATA_SYSTEM`) memeriksa keenam `Stub.asInterface` dan pesan method yang belum ada.
+- **Temuan:** `WindowManagerGlobal.getWindowManagerService()` melempar `ApplicationSharedMemory not initialized`. Di Android, memori itu diberikan system server saat bind application, jadi dikerjakan di irisan 3.
+
