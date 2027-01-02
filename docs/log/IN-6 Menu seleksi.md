@@ -40,3 +40,8 @@ status: selesai
 - `saveLayer` mengabaikan alpha, jadi menu tidak memudar.
 - `Region` hanya stub: daerah sentuh toolbar tidak dipakai.
 - Dialog dan `PopupWindow` aplikasi belum dicoba; perbandingan dengan emulator belum.
+
+**Perbaikan CI (PR 33):**
+
+- Sebelum: job `fuzz` gagal membangun `orata-vm` di Linux, karena dua cabang baru memakai modul grafis yang hanya ada di Windows.
+- Sesudah: cabangnya diberi `cfg(windows)`. `cargo check -p orata-vm --target aarch64-linux-android` dan clippy Windows lulus; build Linux x86-64 hanya diperiksa CI. Catatan ini ditulis sesudah perbaikannya.
