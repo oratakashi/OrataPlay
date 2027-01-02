@@ -67,6 +67,9 @@ pub enum Input {
     Scroll { x: i32, y: i32, delta: i32 },
     /// Window mendapat atau kehilangan fokus keyboard.
     Focus(bool),
+    /// Ukuran client area berubah, dalam piksel frame. Aplikasi lalu meminta window lagi
+    /// dengan ukuran itu.
+    Resize { width: u32, height: u32 },
 }
 
 /// Urutannya sama dengan `MotionEvent.ACTION_*`.

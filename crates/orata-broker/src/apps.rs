@@ -222,13 +222,15 @@ impl Apps {
     fn window(&mut self, package: &str, width: u32, height: u32) -> Result<u64, String> {
         let events = self.events.clone();
         let app = self.table.get_mut(package).ok_or("aplikasi tidak jalan")?;
-        if app.window.is_some() {
-            return Err("window sudah ada".into());
-        }
         let failed = |error: io::Error| error.to_string();
         let frame = Frame::create(width, height).map_err(failed)?;
         let handle = app.child.give_section(frame.section()).map_err(failed)?;
         let (closed, generation) = (package.to_owned(), app.generation);
+        // Sesudah ukurannya berubah, aplikasi meminta lagi: window-nya sama, framenya baru.
+        if let Some(window) = app.window.as_mut() {
+            window.resize(frame);
+            return Ok(handle);
+        }
         // `try_send`: thread ini bisa sedang ditunggu thread broker.
         // shortcut: antrean penuh membuang kejadiannya, termasuk lepas tombol mouse.
         let send = move |event| {

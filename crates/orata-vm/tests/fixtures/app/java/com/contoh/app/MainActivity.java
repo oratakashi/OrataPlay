@@ -22,7 +22,17 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         System.out.println("onCreate " + getApplication().getClass().getName());
+        restored = saved != null && saved.getInt("tanda") == 7;
         setContentView(getResources().getIdentifier("screen", "layout", getPackageName()));
+    }
+
+    /** Dibuat ulang sesudah ukuran window berubah, dengan state dari instance sebelumnya. */
+    private boolean restored;
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("tanda", 7);
     }
 
     @Override
@@ -53,16 +63,17 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        // Klik tombolnya mengakhiri proses: status 0 kalau ketikan dan gulirannya sampai, 4
-        // kalau tidak. Tanpa klik prosesnya berhenti sendiri dengan status 3.
+        // Klik tombolnya mengakhiri proses: status 0 kalau activity sudah dibuat ulang karena
+        // resize dan ketikan serta gulirannya sampai, 4 kalau tidak. Tanpa klik prosesnya berhenti sendiri dengan status 3.
         findViewById(getResources().getIdentifier("press", "id", getPackageName()))
                 .setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
                         ((Button) view).setText("Ditekan");
                         android.util.Log.i("uji", "teks [" + field.getText() + "] guliran " + scrolled[0]);
-                        final boolean received =
-                                field.getText().toString().equals("a")
+                        final boolean received = restored
+                                && getResources().getConfiguration().screenHeightDp == 720
+                                && field.getText().toString().equals("a")
                                         // Layout ikut tersusun ulang, jadi hurufnya tergambar.
                                         && field.getLayout().getLineEnd(0) == 1
                                         && scrolled[0] == -1;
@@ -80,7 +91,7 @@ public class MainActivity extends Activity {
             public void run() {
                 System.exit(3);
             }
-        }, 15000);
+        }, 30000);
     }
 
     /** Hierarki {@code View} asli digambar ke bitmap, tanpa window (P2-08). */

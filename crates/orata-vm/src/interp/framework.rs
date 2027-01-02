@@ -51,6 +51,21 @@ macro_rules! natives {
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
+        "Landroid/app/ActivityThread",
+        "nPurgePendingResources:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/InputEventReceiver",
+        "nativeDispose:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeDestroy:(J)V",
+        Nothing
+    ),
+    (
         "Landroid/graphics/NinePatch",
         "nativeFinalize:(J)V",
         Nothing

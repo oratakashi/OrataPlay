@@ -60,6 +60,13 @@ final class Input {
                 0, 0, InputDevice.SOURCE_MOUSE, 0));
     }
 
+    /** Ukuran window berubah: layar ikut, lalu aplikasi diberi tahu. */
+    static void resize(int width, int height) throws ReflectiveOperationException {
+        DisplayManager.width = width;
+        DisplayManager.height = height;
+        ActivityManager.configurationChanged();
+    }
+
     /** Tanpa fokus window, {@code ViewRootImpl} membuang tombol keyboard. */
     static void focus(boolean focused) throws ReflectiveOperationException {
         Object root = root();

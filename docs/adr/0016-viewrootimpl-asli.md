@@ -20,6 +20,8 @@ View yang tidak menempel ke window tidak menjalankan `post`, sedangkan klik, ani
 - Input dari broker dikirim sebagai `BrokerEvent::Input`, lalu `orata.Input` membuat `MotionEvent` atau `KeyEvent` dan memberikannya ke `ViewRootImpl.enqueueInputEvent`. `InputChannel` tidak dipakai.
 - Tombol dan karakter dikirim terpisah. Karakter mengikuti layout keyboard Windows dan datang sebagai teks; `KeyCharacterMap` keyboard virtualnya kosong supaya tombolnya tidak menyisipkan huruf kedua kali.
 
+- Resize ditangani seperti `system_server`: konfigurasi baru, lalu relaunch activity kecuali manifestnya menangani perubahan itu. Framenya diganti dengan section baru.
+
 ## Alternatif
 
 - **Meneruskan `MotionEvent` ke decor view tanpa window.** `performClick` dikirim lewat `post`, jadi klik tidak pernah terjadi, dan `invalidate` tidak menggambar ulang.

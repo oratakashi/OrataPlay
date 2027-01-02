@@ -31,6 +31,8 @@ final class ActivityManager {
     /** APK aplikasi, seperti yang dilihat proses aplikasi. */
     private static final String APK = "/data/app/base.apk";
 
+    private static final String ITEMS = "android.app.servertransaction.";
+
     /** Aplikasi proses ini, sesudah manifestnya dibaca. */
     static ApplicationInfo application;
 
@@ -39,6 +41,11 @@ final class ActivityManager {
 
     /** {@code IApplicationThread} proses ini. */
     private static Object applicationThread;
+
+    /** Token activity yang berjalan, dan konfigurasi yang terakhir diterimanya. */
+    private static IBinder activity;
+
+    private static Configuration current;
 
     private ActivityManager() {}
 
@@ -94,18 +101,73 @@ final class ActivityManager {
         if (launcher == null) {
             return;
         }
+        IBinder token = new Binder();
+        activity = token;
+        current = configuration();
+        schedule(
+                launchItem(Class.forName(ITEMS + "LaunchActivityItem"), token),
+                resumeItem(token));
+    }
+
+    /**
+     * Seperti system server sesudah layar berubah: konfigurasi proses, lalu activity
+     * dihancurkan dan dibuat ulang dengan state tersimpan, kecuali manifestnya menangani
+     * perubahan itu sendiri.
+     */
+    static void configurationChanged() throws ReflectiveOperationException {
+        if (activity == null) {
+            return;
+        }
+        Configuration next = configuration();
+        int changes = current.diff(next);
+        if (changes == 0) {
+            return;
+        }
+        current = next;
+        Object process = Class.forName(ITEMS + "ConfigurationChangeItem")
+                .getConstructor(Configuration.class, int.class)
+                .newInstance(next, 0);
+        Class<?> windowType = Class.forName("android.window.ActivityWindowInfo");
+        Object window = windowType.getConstructor().newInstance();
+        Object change;
+        boolean relaunch = (changes & ~launcher.configChanges) != 0;
+        if (!relaunch) {
+            change = Class.forName(ITEMS + "ActivityConfigurationChangeItem")
+                    .getConstructor(IBinder.class, Configuration.class, windowType, int.class)
+                    .newInstance(activity, next, window, 0);
+        } else {
+            Class<?> mergedType = Class.forName("android.util.MergedConfiguration");
+            Object merged = mergedType
+                    .getConstructor(Configuration.class, Configuration.class)
+                    .newInstance(next, new Configuration());
+            change = Class.forName(ITEMS + "ActivityRelaunchItem")
+                    .getConstructor(IBinder.class, List.class, List.class, int.class, mergedType,
+                            boolean.class, windowType, int.class)
+                    .newInstance(activity, null, null, changes, merged, false, window, 0);
+        }
+        if (relaunch) {
+            schedule(process, change, resumeItem(activity));
+        } else {
+            schedule(process, change);
+        }
+    }
+
+    private static Object resumeItem(IBinder token) throws ReflectiveOperationException {
+        return Class.forName(ITEMS + "ResumeActivityItem")
+                .getConstructor(IBinder.class, boolean.class, boolean.class)
+                .newInstance(token, false, false);
+    }
+
+    private static void schedule(Object... steps) throws ReflectiveOperationException {
         Class<?> threadType = Class.forName("android.app.IApplicationThread");
-        String items = "android.app.servertransaction.";
-        Class<?> transactionType = Class.forName(items + "ClientTransaction");
-        Class<?> itemType = Class.forName(items + "ClientTransactionItem");
+        Class<?> transactionType = Class.forName(ITEMS + "ClientTransaction");
         Object transaction =
                 transactionType.getConstructor(threadType).newInstance(applicationThread);
-        Method add = transactionType.getMethod("addTransactionItem", itemType);
-        IBinder token = new Binder();
-        add.invoke(transaction, launchItem(Class.forName(items + "LaunchActivityItem"), token));
-        add.invoke(transaction, Class.forName(items + "ResumeActivityItem")
-                .getConstructor(IBinder.class, boolean.class, boolean.class)
-                .newInstance(token, false, false));
+        Method add = transactionType.getMethod(
+                "addTransactionItem", Class.forName(ITEMS + "ClientTransactionItem"));
+        for (Object step : steps) {
+            add.invoke(transaction, step);
+        }
         threadType.getMethod("scheduleTransaction", transactionType)
                 .invoke(applicationThread, transaction);
     }
@@ -197,13 +259,17 @@ final class ActivityManager {
         configuration.setLocales(new LocaleList(Locale.getDefault()));
         // shortcut: skala 100%. Ukuran dan kepadatan layar datang dari window (P2-09).
         configuration.densityDpi = DisplayMetrics.DENSITY_DEFAULT;
-        configuration.screenWidthDp = DisplayManager.WIDTH;
-        configuration.screenHeightDp = DisplayManager.HEIGHT;
-        configuration.smallestScreenWidthDp = DisplayManager.WIDTH;
-        configuration.orientation = Configuration.ORIENTATION_PORTRAIT;
+        int width = DisplayManager.width;
+        int height = DisplayManager.height;
+        configuration.screenWidthDp = width;
+        configuration.screenHeightDp = height;
+        configuration.smallestScreenWidthDp = Math.min(width, height);
+        configuration.orientation = width > height
+                ? Configuration.ORIENTATION_LANDSCAPE
+                : Configuration.ORIENTATION_PORTRAIT;
         // `ViewRootImpl` mengukur window dari batas ini.
         Object window = Configuration.class.getField("windowConfiguration").get(configuration);
-        Rect bounds = new Rect(0, 0, DisplayManager.WIDTH, DisplayManager.HEIGHT);
+        Rect bounds = new Rect(0, 0, width, height);
         for (String name : new String[] {"setBounds", "setAppBounds", "setMaxBounds"}) {
             window.getClass().getMethod(name, Rect.class).invoke(window, bounds);
         }
@@ -276,6 +342,8 @@ final class ActivityManager {
                 launcher = new ActivityInfo();
                 launcher.name = className(parser, info.packageName);
                 launcher.theme = theme(parser);
+                launcher.configChanges = parser.getAttributeIntValue(
+                        "http://schemas.android.com/apk/res/android", "configChanges", 0);
             }
         }
         parser.close();

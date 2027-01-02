@@ -60,6 +60,7 @@ impl Cx<'_, '_, '_, '_> {
             Input::Text(typed) => ("text", "(I)V", vec![typed.into()]),
             Input::Scroll { x, y, delta } => ("scroll", "(III)V", vec![int(x), int(y), int(delta)]),
             Input::Focus(focused) => ("focus", "(Z)V", vec![focused.into()]),
+            Input::Resize { width, height } => ("resize", "(II)V", vec![width, height]),
         };
         let found = self
             .vm()

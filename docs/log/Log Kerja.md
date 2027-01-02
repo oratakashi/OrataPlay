@@ -46,3 +46,4 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 | 2027-01-02 | [[P2-09 Window]] | Irisan 1 di-merge (PR 30) |
 | 2027-01-02 | [[P2-09 Input]] | Mouse, keyboard, scroll selesai |
 | 2027-01-02 | [[P2-09 Nine-patch]] | Selesai |
+| 2027-01-02 | [[P2-09 Resize]] | Selesai |

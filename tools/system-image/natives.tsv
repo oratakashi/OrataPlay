@@ -12,7 +12,7 @@ belum	-	Landroid/animation/PropertyValuesHolder;.nGetMultipleFloatMethod:(Ljava/
 belum	-	Landroid/animation/PropertyValuesHolder;.nGetMultipleIntMethod:(Ljava/lang/Class;Ljava/lang/String;I)J
 belum	-	Landroid/app/Activity;.getDlWarning:()Ljava/lang/String;
 belum	-	Landroid/app/ActivityThread;.nInitZygoteChildHeapProfiling:()V
-belum	-	Landroid/app/ActivityThread;.nPurgePendingResources:()V
+ada	-	Landroid/app/ActivityThread;.nPurgePendingResources:()V
 belum	-	Landroid/app/NativeActivity;.getDlError:()Ljava/lang/String;
 belum	-	Landroid/app/NativeActivity;.loadNativeCode:(Ljava/lang/String;Ljava/lang/String;Landroid/os/MessageQueue;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILandroid/content/res/AssetManager;[BLjava/lang/ClassLoader;Ljava/lang/String;)J
 belum	-	Landroid/app/NativeActivity;.onConfigurationChangedNative:(J)V
@@ -364,7 +364,7 @@ belum	-	Landroid/filterfw/core/VertexFrame;.setNativeInts:([I)Z
 belum	-	Landroid/graphics/BLASTBufferQueue;.nativeApplyPendingTransactions:(JJ)V
 belum	-	Landroid/graphics/BLASTBufferQueue;.nativeClearSyncTransaction:(J)V
 ada	-	Landroid/graphics/BLASTBufferQueue;.nativeCreate:(Ljava/lang/String;Z)J
-belum	-	Landroid/graphics/BLASTBufferQueue;.nativeDestroy:(J)V
+ada	-	Landroid/graphics/BLASTBufferQueue;.nativeDestroy:(J)V
 belum	-	Landroid/graphics/BLASTBufferQueue;.nativeGatherPendingTransactions:(JJ)Landroid/view/SurfaceControl$Transaction;
 belum	-	Landroid/graphics/BLASTBufferQueue;.nativeGetLastAcquiredFrameNum:(J)J
 ada	-	Landroid/graphics/BLASTBufferQueue;.nativeGetSurface:(JZ)Landroid/view/Surface;
@@ -4131,7 +4131,7 @@ belum	-	Landroid/view/InputChannel;.nativeOpenInputChannelPair:(Ljava/lang/Strin
 belum	-	Landroid/view/InputChannel;.nativeReadFromParcel:(Landroid/os/Parcel;)J
 belum	-	Landroid/view/InputChannel;.nativeWriteToParcel:(Landroid/os/Parcel;J)V
 belum	-	Landroid/view/InputEventReceiver;.nativeConsumeBatchedInputEvents:(JJ)Z
-belum	-	Landroid/view/InputEventReceiver;.nativeDispose:(J)V
+ada	-	Landroid/view/InputEventReceiver;.nativeDispose:(J)V
 belum	-	Landroid/view/InputEventReceiver;.nativeDump:(JLjava/lang/String;)Ljava/lang/String;
 belum	-	Landroid/view/InputEventReceiver;.nativeFinishInputEvent:(JIZ)V
 belum	-	Landroid/view/InputEventReceiver;.nativeGetFrameMetricsObserver:(J)J

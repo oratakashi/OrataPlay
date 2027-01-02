@@ -15,6 +15,6 @@ Window Win32 milik broker dan memori frame yang dibagi dengan aplikasi (P2-09).
 
 ## Yang perlu diingat
 
-- Ukuran window tetap. Di skala selain 100% gambarnya diregangkan, menurut monitor utama.
+- Window bisa di-resize. Ukuran baru dilaporkan sebagai `Input::Resize` sesudah tepinya dilepas, lalu `resize` mengganti framenya. Di skala selain 100% gambarnya diregangkan, menurut monitor utama; pindah monitor belum ditangani.
 - Input lewat `on_input`: tombol kiri mouse dan roda (piksel frame), tombol keyboard sebagai keycode Android (`keys.rs`), karakter yang diketik sebagai teks, dan fokus window. Tombol mouse lain, roda horizontal, dan IME belum ada.
 - Membuka window butuh desktop interaktif. Tes `Window` ada di `crates/orata-runtime/tests/launch.rs`, yang dilewati CI.
