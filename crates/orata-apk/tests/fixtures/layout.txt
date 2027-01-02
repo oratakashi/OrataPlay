@@ -1,0 +1,18 @@
+N: android=http://schemas.android.com/apk/res/android (line=2)
+  N: app=http://schemas.android.com/apk/res-auto (line=2)
+    E: LinearLayout (line=2)
+      A: http://schemas.android.com/apk/res/android:theme(0x01010000)=?0x01010433
+      A: http://schemas.android.com/apk/res/android:background(0x010100d4)=#80ff0000
+      A: http://schemas.android.com/apk/res/android:padding(0x010100d5)=16.500000dp
+      A: http://schemas.android.com/apk/res/android:layout_width(0x010100f4)=-1
+      A: http://schemas.android.com/apk/res/android:layout_height(0x010100f5)=1.000000px
+      A: http://schemas.android.com/apk/res/android:weightSum(0x01010128)=3
+      A: http://schemas.android.com/apk/res/android:alpha(0x0101031f)=0.5
+      A: http://schemas.android.com/apk/res-auto:bebas(0x7f020000)="teks bebas" (Raw: "teks bebas")
+      A: style=@0x01030012
+        E: TextView (line=13)
+          A: http://schemas.android.com/apk/res/android:textSize(0x01010095)=2.250000mm
+          A: http://schemas.android.com/apk/res/android:layout_width(0x010100f4)=-2
+          A: http://schemas.android.com/apk/res/android:layout_height(0x010100f5)=12.000000sp
+          A: http://schemas.android.com/apk/res/android:text(0x0101014f)="halo" (Raw: "halo")
+          A: http://schemas.android.com/apk/res/android:pivotX(0x010101b5)=0.500000%p

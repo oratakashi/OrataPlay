@@ -13,6 +13,7 @@ use std::time::UNIX_EPOCH;
 use super::thread::Cx;
 use super::{Exec, Unwind};
 use crate::InvokeKind;
+use crate::class::ClassId;
 use crate::heap::ObjRef;
 use crate::vm::VmError;
 
@@ -647,6 +648,16 @@ impl Cx<'_, '_, '_, '_> {
     /// `new class(arguments)`. Referensi di `arguments` harus sudah menjadi root.
     fn construct(&mut self, class: &str, proto: &str, arguments: &[(u32, ObjRef)]) -> Exec<ObjRef> {
         let id = self.boot_class(class)?;
+        self.construct_class(id, proto, arguments)
+    }
+
+    /// Objek baru dari `id`, dengan constructor ber-prototipe `proto`.
+    pub(super) fn construct_class(
+        &mut self,
+        id: ClassId,
+        proto: &str,
+        arguments: &[(u32, ObjRef)],
+    ) -> Exec<ObjRef> {
         self.ensure_initialized(id)?;
         let found = self
             .vm()

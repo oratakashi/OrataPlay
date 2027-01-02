@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 const USAGE: &str = "pemakaian:
-  orata-vm run [--heap-mb N] [--gc-stress] [--trace] --boot <dex|folder>... [--data <folder>] <file.dex> <Class>
+  orata-vm run [--heap-mb N] [--gc-stress] [--trace] --boot <dex|folder>... [--data <folder>] [--system <folder>] <file.dex> <Class>
                                jalankan main; --gc-stress: GC di setiap alokasi
                                tanpa --boot dipakai ORATA_BOOT
   orata-vm disasm <file.dex>   tampilkan bytecode semua method
@@ -80,6 +80,7 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
         gc_stress: false,
         boot: Vec::new(),
         data: None,
+        system: None,
     };
     loop {
         match arguments {
@@ -99,6 +100,10 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
                 options.data = Some(value.into());
                 arguments = rest;
             }
+            [flag, value, rest @ ..] if flag == "--system" => {
+                options.system = Some(value.into());
+                arguments = rest;
+            }
             [flag, value, rest @ ..] if flag == "--heap-mb" => {
                 let megabytes: usize = value.to_str()?.parse().ok()?;
                 options.heap = megabytes.checked_mul(1 << 20)?;
@@ -109,6 +114,9 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
                     options
                         .boot
                         .extend(std::env::var_os("ORATA_BOOT").map(Into::into));
+                }
+                if options.system.is_none() {
+                    options.system = std::env::var_os("ORATA_SYSTEM").map(Into::into);
                 }
                 return Some(run::run(path.as_ref(), class.to_str()?, &options));
             }

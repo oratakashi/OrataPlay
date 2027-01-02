@@ -1,0 +1,37 @@
+buka TextView 1 17
+  textAppearance 1010034 ?16843679
+  gravity 10100af 0x10
+  id 10100d0 @16908308
+  layout_width 10100f4 -1
+  layout_height 10100f5 -2
+  minHeight 1010140 ?16843655
+  paddingStart 10103b3 ?16843709
+  paddingEnd 10103b4 ?16843710
+  0 16908308
+tutup TextView
+buka TwoLineListItem 1 17
+  layout_width 10100f4 -1
+  layout_height 10100f5 -2
+  minHeight 1010140 ?16842829
+  mode 101017e 3
+  paddingStart 10103b3 ?16843709
+  paddingEnd 10103b4 ?16843710
+  0 0
+buka TextView 2 25
+  textAppearance 1010034 ?16843678
+  id 10100d0 @16908308
+  layout_width 10100f4 -1
+  layout_height 10100f5 -2
+  layout_marginTop 10100f8 8.0dip
+  0 16908308
+tutup TextView
+buka TextView 2 31
+  textAppearance 1010034 ?16843826
+  id 10100d0 @16908309
+  layout_width 10100f4 -1
+  layout_height 10100f5 -2
+  layout_below 1010185 @16908308
+  layout_alignStart 10103b9 @16908308
+  0 16908309
+tutup TextView
+tutup TwoLineListItem

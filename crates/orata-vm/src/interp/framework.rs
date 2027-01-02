@@ -24,6 +24,10 @@ pub(super) enum Framework {
     ProcessId,
     Nothing,
     One,
+    UnpaddedArray,
+    EmptyStrings,
+    NoClasses,
+    NewInstance,
 }
 
 macro_rules! natives {
@@ -39,6 +43,11 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     ("Landroid/os/Binder", "restoreCallingIdentity:(J)V", Nothing),
     ("Ldalvik/system/VMRuntime", "is64Bit:()Z", One),
     (
+        "Ldalvik/system/VMRuntime",
+        "newUnpaddedArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
+        UnpaddedArray
+    ),
+    (
         "Landroid/os/Process",
         "setThreadPriorityNative:(II)V",
         Nothing
@@ -51,6 +60,31 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     ),
     ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
     ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
+    (
+        "Landroid/content/res/AssetManager",
+        "nativeGetThemeFreeFunction:()J",
+        One
+    ),
+    (
+        "Ljava/lang/VMClassLoader",
+        "getBootClassPathEntries:()[Ljava/lang/String;",
+        EmptyStrings
+    ),
+    (
+        "Ljava/lang/VMClassLoader",
+        "findLoadedClass:(Ljava/lang/ClassLoader;Ljava/lang/String;)Ljava/lang/Class;",
+        Nothing
+    ),
+    (
+        "Ljava/lang/Class",
+        "getDeclaredClasses:()[Ljava/lang/Class;",
+        NoClasses
+    ),
+    (
+        "Ljava/lang/Class",
+        "newInstance:()Ljava/lang/Object;",
+        NewInstance
+    ),
     ("Landroid/os/MessageQueue", "nativeInit:()J", QueueInit),
     (
         "Landroid/os/MessageQueue",
@@ -164,6 +198,24 @@ impl Cx<'_, '_, '_, '_> {
         match native {
             Framework::Nothing => number(0),
             Framework::One => number(1),
+            // Tidak ada resource di dalam jar boot classpath.
+            Framework::EmptyStrings => self.string_array(&[]),
+            // shortcut: kelas anggota butuh anotasi DEX, yang belum dibaca.
+            Framework::NoClasses => {
+                let class = self.boot_class("[Ljava/lang/Class;")?;
+                let array = self.new_array(class, 0)?;
+                Ok((array.0.into(), array))
+            }
+            // shortcut: akses constructor dan kelas abstrak tidak diperiksa.
+            Framework::NewInstance => {
+                let class = self.represented(object(0))?;
+                let created = self.construct_class(class, "()V", &[])?;
+                Ok((created.0.into(), created))
+            }
+            // `this`, kelas komponen, lalu panjang; panjangnya tidak dibulatkan.
+            Framework::UnpaddedArray => {
+                self.lang_native(super::lang::Lang::NewArray, &arguments[1..])
+            }
             Framework::ThreadId => number(self.tid.into()),
             Framework::ProcessId => number(std::process::id().into()),
             Framework::QueueInit => {

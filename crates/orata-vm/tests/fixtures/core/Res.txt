@@ -1,0 +1,8 @@
+OK Cancel
+-13388315
+48.0 200
+[Home, Work, Other, Custom]
+android:string/ok
+true
+true
+tidak ada

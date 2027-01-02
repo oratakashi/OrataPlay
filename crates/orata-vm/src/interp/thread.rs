@@ -608,6 +608,8 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Os(native) => result = self.os_native(native, arguments)?,
             Native::File(native) => result = self.file_native(native, arguments)?,
             Native::Framework(native) => result = self.framework_native(native, arguments)?,
+            Native::Xml(call) => result = self.xml_native(call, arguments)?,
+            Native::Assets(call) => result = self.assets_native(call, arguments)?,
             Native::Parcel(call) => result = self.parcel_native(call, arguments)?,
             Native::Platform(native) => result = self.platform_native(native, arguments)?,
             Native::Icu(native) => result = self.icu_native(native, arguments)?,
