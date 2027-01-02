@@ -21,15 +21,18 @@ use windows_sys::Win32::UI::HiDpi::{
     SetThreadDpiAwarenessContext,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetCapture, GetKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_MENU, VK_SHIFT,
+    GetCapture, GetKeyState, ReleaseCapture, SetCapture, VK_CAPITAL, VK_CONTROL, VK_F4,
+    VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_NUMLOCK, VK_RCONTROL, VK_RMENU,
+    VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SHIFT, VK_SPACE,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
-    GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW,
-    PostQuitMessage, RegisterClassW, SIZE_MINIMIZED, SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow,
-    TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
-    WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_PAINT, WM_SETFOCUS, WM_SIZE, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PM_NOREMOVE,
+    PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, SIZE_MINIMIZED,
+    SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow, TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE,
+    WM_DESTROY, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETFOCUS, WM_SIZE,
+    WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSW, WS_OVERLAPPEDWINDOW,
 };
 
 use crate::Frame;
@@ -284,13 +287,22 @@ unsafe extern "system" fn procedure(
             0
         }
         (WM_KEYDOWN, Some(state)) => {
-            key(state, true, wparam);
+            key(window, state, true, wparam, lparam);
             0
         }
         (WM_KEYUP, Some(state)) => {
-            key(state, false, wparam);
+            key(window, state, false, wparam, lparam);
             0
         }
+        // Alt dan kombinasinya. Yang bawaan Windows (Alt+F4, Alt+Spasi) tetap diteruskan.
+        (WM_SYSKEYDOWN | WM_SYSKEYUP, Some(state))
+            if ![VK_F4, VK_SPACE].contains(&(wparam as u16)) =>
+        {
+            key(window, state, message == WM_SYSKEYDOWN, wparam, lparam);
+            0
+        }
+        // Tanpa menu, Windows hanya berbunyi untuk Alt+huruf.
+        (WM_SYSCHAR, _) if wparam != usize::from(b' ') => 0,
         (WM_CHAR, Some(state)) => {
             text(state, wparam as u16);
             0
@@ -377,18 +389,82 @@ fn position(window: HWND, state: &State, lparam: LPARAM) -> (i32, i32) {
     )
 }
 
-fn key(state: &State, down: bool, virtual_key: WPARAM) {
-    let Some(code) = crate::keys::android(virtual_key as u16) else {
+fn key(window: HWND, state: &State, down: bool, virtual_key: WPARAM, lparam: LPARAM) {
+    let scan = (lparam >> 16) as u16 & 0xFF;
+    let extended = lparam & (1 << 24) != 0;
+    let Some(code) = crate::keys::android(virtual_key as u16, scan, extended) else {
         return;
     };
-    // `KeyEvent.META_*`: shift, ctrl, dan alt beserta sisi kirinya.
-    let modifiers = [(VK_SHIFT, 0x41), (VK_CONTROL, 0x3000), (VK_MENU, 0x12)];
-    let meta = modifiers
-        .iter()
-        // SAFETY: hanya membaca keadaan keyboard thread ini.
-        .filter(|(key, _)| unsafe { GetKeyState(i32::from(*key)) } < 0)
-        .fold(0, |meta, (_, bit)| meta | bit);
-    (state.on_input)(Input::Key { down, code, meta });
+    let mut meta = meta_state();
+    let typed = if down { typed(window) } else { None };
+    // AltGr datang sebagai Ctrl+Alt. Kalau menghasilkan huruf, ia bukan pintasan.
+    if typed.is_some() && meta & 0x1000 != 0 && meta & 0x02 != 0 {
+        meta &= !(0x7000 | 0x32);
+    }
+    (state.on_input)(Input::Key {
+        down,
+        code,
+        meta,
+        scan,
+        // Bit 30: tombolnya sudah tertekan sebelum pesan ini.
+        repeat: down && lparam & (1 << 30) != 0,
+        typed,
+    });
+}
+
+/// `KeyEvent.META_*` dari keadaan keyboard saat ini.
+fn meta_state() -> i32 {
+    // SAFETY: hanya membaca keadaan keyboard thread ini.
+    let state = |key: u16| unsafe { GetKeyState(i32::from(key)) };
+    let held = |key: u16| state(key) < 0;
+    let mut meta = 0;
+    // (tombol umum, kiri, kanan, bit umum, bit kiri, bit kanan)
+    for (any, left, right, on, left_on, right_on) in [
+        (VK_SHIFT, VK_LSHIFT, VK_RSHIFT, 0x1, 0x40, 0x80),
+        (VK_CONTROL, VK_LCONTROL, VK_RCONTROL, 0x1000, 0x2000, 0x4000),
+        (VK_MENU, VK_LMENU, VK_RMENU, 0x2, 0x10, 0x20),
+        (VK_LWIN, VK_LWIN, VK_RWIN, 0x1_0000, 0x2_0000, 0x4_0000),
+    ] {
+        if held(any) || held(right) {
+            meta |= on;
+            meta |= if held(right) { right_on } else { 0 };
+            meta |= if held(left) || !held(right) {
+                left_on
+            } else {
+                0
+            };
+        }
+    }
+    for (key, on) in [
+        (VK_CAPITAL, 0x10_0000),
+        (VK_NUMLOCK, 0x20_0000),
+        (VK_SCROLL, 0x40_0000),
+    ] {
+        // Bit terendah: kunci sedang menyala.
+        if state(key) & 1 != 0 {
+            meta |= on;
+        }
+    }
+    meta
+}
+
+/// Huruf dari `WM_CHAR` yang dibuat `TranslateMessage` untuk tombol ini. Diambil dari antrean
+/// supaya tidak sampai dua kali. Dead key menghasilkan `WM_DEADCHAR`, jadi `None`.
+fn typed(window: HWND) -> Option<char> {
+    // SAFETY: struktur C yang sah kalau semua byte-nya nol.
+    let mut message: MSG = unsafe { std::mem::zeroed() };
+    for range in [WM_CHAR, WM_SYSCHAR] {
+        // SAFETY: `message` tempat hasil yang sah.
+        if unsafe { PeekMessageW(&mut message, window, range, range, PM_NOREMOVE) } == 0 {
+            continue;
+        }
+        // Surrogate dan karakter kontrol tetap di antrean, untuk `WM_CHAR`.
+        let found = char::from_u32(message.wParam as u32).filter(|c| !c.is_control())?;
+        // SAFETY: sama seperti di atas.
+        unsafe { PeekMessageW(&mut message, window, range, range, PM_REMOVE) };
+        return Some(found);
+    }
+    None
 }
 
 /// `WM_CHAR` berisi satu unit UTF-16. Karakter kontrol sudah dikirim sebagai tombol.

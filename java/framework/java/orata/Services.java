@@ -95,8 +95,8 @@ public final class Services {
 
     /** Method yang sudah ada. Yang lain dicatat lalu melempar exception. */
     /**
-     * Keyboard virtual untuk {@code KeyEvent}. Peta karakternya kosong: karakter yang diketik
-     * datang terpisah sebagai teks, jadi tombolnya sendiri tidak boleh menghasilkan karakter.
+     * Keyboard virtual untuk {@code KeyEvent}. Peta karakternya ada di VM ({@code
+     * keyboard.rs}), jadi handle-nya tidak dipakai.
      */
     private static InputDevice keyboard() throws ReflectiveOperationException {
         Constructor<KeyCharacterMap> map =

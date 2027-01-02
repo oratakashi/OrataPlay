@@ -146,7 +146,10 @@ fn click_the_button() -> bool {
             (WM_LBUTTONUP, 0, field - 90),
             (WM_CHAR, usize::from(b'a'), 0),
             // Sesudah menimpa seleksi, kursor ada di belakangnya: "b" menambah, bukan menimpa.
-            (WM_CHAR, usize::from(b'b'), 0),
+            // Lewat tombol, bukan teks: `TextView` memasukkan hurufnya dari `KeyEvent`. Kalau
+            // tidak masuk, Backspace di bawah menghapus "a" dan tesnya gagal.
+            (WM_KEYDOWN, usize::from(b'B'), 0),
+            (WM_KEYUP, usize::from(b'B'), 0),
             (WM_KEYDOWN, back, 0),
             (WM_KEYUP, back, 0),
             // Tombol sesudah klik mouse mengakhiri mode sentuh.
@@ -164,6 +167,7 @@ fn click_the_button() -> bool {
                     std::thread::sleep(Duration::from_secs(8));
                 }
                 _ => {
+                    let extra = if message == WM_KEYUP { RELEASED } else { extra };
                     // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
                     unsafe { PostMessageW(window, message, value, extra) };
                     std::thread::sleep(Duration::from_millis(200));
@@ -179,6 +183,8 @@ fn click_the_button() -> bool {
 const RESIZE: u32 = 0;
 const SELECT_ALL: u32 = u32::MAX;
 const CTRL: u32 = u32::MAX - 1;
+/// `lparam` `WM_KEYUP`: bit 30 dan 31. Tanpanya `TranslateMessage` membuat `WM_CHAR` kedua.
+const RELEASED: isize = 0xC000_0001_u32 as i32 as isize;
 
 /// Menambah tinggi window sebanyak `extra` piksel, seperti pengguna menariknya.
 fn resize(window: HWND, extra: i32) {
@@ -214,9 +220,9 @@ fn ctrl(window: HWND, key: u8) {
     unsafe { AttachThreadInput(own, thread, 1) };
     // SAFETY: `keys` 256 byte seperti yang diminta.
     unsafe { SetKeyboardState(keys.as_ptr()) };
-    for message in [WM_KEYDOWN, WM_KEYUP] {
+    for (message, extra) in [(WM_KEYDOWN, 0), (WM_KEYUP, RELEASED)] {
         // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
-        unsafe { PostMessageW(window, message, usize::from(key), 0) };
+        unsafe { PostMessageW(window, message, usize::from(key), extra) };
     }
     std::thread::sleep(Duration::from_millis(500));
     // SAFETY: 256 byte nol.

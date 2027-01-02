@@ -54,8 +54,25 @@ impl Cx<'_, '_, '_, '_> {
             Input::Pointer { action, x, y } => {
                 ("pointer", "(III)V", vec![action as u32, int(x), int(y)])
             }
-            Input::Key { down, code, meta } => {
-                ("key", "(ZII)V", vec![down.into(), int(code), int(meta)])
+            Input::Key {
+                down,
+                code,
+                meta,
+                scan,
+                repeat,
+                typed,
+            } => {
+                if down {
+                    self.vm().machine.keyboard.learn(code, meta, typed);
+                }
+                let values = [
+                    down.into(),
+                    int(code),
+                    int(meta),
+                    scan.into(),
+                    repeat.into(),
+                ];
+                ("key", "(ZIIIZ)V", values.to_vec())
             }
             Input::Text(typed) => ("text", "(I)V", vec![typed.into()]),
             Input::Scroll { x, y, delta } => ("scroll", "(III)V", vec![int(x), int(y), int(delta)]),

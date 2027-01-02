@@ -63,46 +63,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     ),
     ("Landroid/widget/Editor", "startDragAndDrop:()V", Nothing),
     (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetEvents:(J[C)[Landroid/view/KeyEvent;",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetFallbackAction:(JIILandroid/view/KeyCharacterMap$FallbackAction;)Z",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetMappedKey:(JI)I",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetMatch:(JI[CI)C",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetNumber:(JI)C",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetDisplayLabel:(JI)C",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeDispose:(J)V",
-        Nothing
-    ),
-    (
-        "Landroid/view/KeyEvent",
-        "nativeKeyCodeToString:(I)Ljava/lang/String;",
-        Nothing
-    ),
-    (
         "Landroid/graphics/BLASTBufferQueue",
         "nativeIsSameSurfaceControl:(JJ)Z",
         Nothing
@@ -149,17 +109,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nativeGetToken:(J)Landroid/os/IBinder;",
         Nothing
     ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetKeyboardType:(J)I",
-        One
-    ),
-    (
-        "Landroid/view/KeyCharacterMap",
-        "nativeGetCharacter:(JII)C",
-        Nothing
-    ),
-    ("Landroid/view/KeyEvent", "nativeNextId:()I", One),
     ("Landroid/graphics/Path", "nSetFillType:(JI)V", Nothing),
     ("Landroid/graphics/Path", "nGetFillType:(J)I", Nothing),
     // shortcut: kotaknya dibiarkan kosong; ukur sungguhan kalau ada yang memakainya.

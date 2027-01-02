@@ -38,11 +38,12 @@ Satu task satu branch. Tiap task selesai kalau tesnya lulus, inventaris diperbar
 
 ### IN-1 Keyboard fisik (M)
 
-- [ ] `KeyCharacterMap`: 14 native. Peta US bawaan di VM untuk `getCharacter`, `getDisplayLabel`, `getNumber`, `getMatch`, `getEvents`; sisanya (parcel, overlay, equals) sesuai satu peta itu.
-- [ ] Karakter untuk `KeyEvent.getUnicodeChar` mengikuti layout Windows yang aktif: host mengirim karakter bersama tombolnya. Sekarang view tanpa `InputConnection` dan game yang memakai `onKeyDown` tidak mendapat huruf.
-- [ ] `KeyEvent`: `nativeKeyCodeFromString`, `nativeKeyCodeToString`, `nativeNextId` yang unik.
-- [ ] `keys.rs`: tanda baca, numpad, Insert, Win, media. `WM_SYSKEYDOWN` supaya Alt sampai. Meta Caps/Num Lock dan sisi kanan, scan code, dan hitungan tombol berulang.
+- [x] `KeyCharacterMap`: 14 native. Peta US bawaan di VM untuk `getCharacter`, `getDisplayLabel`, `getNumber`, `getMatch`, `getEvents`; sisanya (parcel, overlay, equals) sesuai satu peta itu.
+- [x] Karakter untuk `KeyEvent.getUnicodeChar` mengikuti layout Windows yang aktif: host mengirim karakter bersama tombolnya. Sekarang view tanpa `InputConnection` dan game yang memakai `onKeyDown` tidak mendapat huruf.
+- [x] `KeyEvent`: `nativeKeyCodeFromString`, `nativeKeyCodeToString`, `nativeNextId` yang unik.
+- [x] `keys.rs`: tanda baca, numpad, Insert, Win, media. `WM_SYSKEYDOWN` supaya Alt sampai. Meta Caps/Num Lock dan sisi kanan, scan code, dan hitungan tombol berulang.
 - **Bukti:** tabel tombol ke keycode dan karakter dibandingkan dengan emulator API 37.
+- Status 2027-01-02: selesai ([[IN-1 Keyboard]]), kecuali pembandingan dengan emulator.
 
 ### IN-2 Mouse (M)
 

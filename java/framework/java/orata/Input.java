@@ -36,11 +36,26 @@ final class Input {
         send(mouse(downTime, now, action, x, y, buttons, 0));
     }
 
+    /** Tombol yang terakhir ditekan, untuk waktu tekan dan hitungan pengulangannya. */
+    private static int heldCode;
+
+    private static long heldSince;
+    private static int repeats;
+
     /** {@code code} dan {@code meta} milik {@code KeyEvent}. */
-    static void key(boolean down, int code, int meta) throws ReflectiveOperationException {
+    static void key(boolean down, int code, int meta, int scan, boolean repeat)
+            throws ReflectiveOperationException {
         long now = SystemClock.uptimeMillis();
+        if (down && repeat && code == heldCode) {
+            repeats++;
+        } else if (down) {
+            heldCode = code;
+            heldSince = now;
+            repeats = 0;
+        }
         int action = down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP;
-        send(new KeyEvent(now, now, action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
+        send(new KeyEvent(code == heldCode ? heldSince : now, now, action, code,
+                down ? repeats : 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, scan, 0,
                 InputDevice.SOURCE_KEYBOARD));
     }
 

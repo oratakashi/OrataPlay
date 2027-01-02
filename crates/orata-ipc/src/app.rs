@@ -60,7 +60,18 @@ pub enum Input {
         y: i32,
     },
     /// `code` dan `meta` memakai nilai `KeyEvent`.
-    Key { down: bool, code: i32, meta: i32 },
+    Key {
+        down: bool,
+        code: i32,
+        meta: i32,
+        /// Scan code perangkat keras.
+        scan: u16,
+        /// Tombol yang ditahan mengirim `down` lagi.
+        repeat: bool,
+        /// Huruf yang dihasilkan tombol ini menurut layout keyboard host. Tombol yang
+        /// dikirim dengan hurufnya tidak disusul [`Input::Text`].
+        typed: Option<char>,
+    },
     /// Satu karakter yang diketik, sesuai layout keyboard host.
     Text(char),
     /// Roda mouse di posisi `x`, `y`; 120 satu takik, positif menjauhi pengguna.
