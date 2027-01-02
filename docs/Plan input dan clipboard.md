@@ -84,7 +84,10 @@ Jalur sekarang sudah bekerja tanpa ini. Gunanya: batching, urutan finish event, 
 
 ### IN-6 Menu seleksi dan klik kanan (L)
 
-- [ ] Menu salin/tempel melayang dan seret-pindah teks, yang sekarang dimatikan. Butuh penggambaran window tumpuk dan drawable vektor.
+- [x] Menu salin/tempel melayang dan menu klik kanan, dengan window yang menumpuk.
+- [ ] Seret-pindah teks (`performDrag` dan `DragEvent`).
+- [ ] Drawable vektor digambar; sekarang ikonnya kosong.
+- Status 2027-01-03: menu selesai ([[IN-6 Menu seleksi]]); dua butir di atas belum.
 
 ## Saran urutan
 

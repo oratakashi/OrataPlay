@@ -25,6 +25,27 @@ pub use process::{Child, from_arg, from_value, spawn};
 pub use profile::Profile;
 pub use security::user_sid;
 
+/// Byte acak kriptografis dari OS.
+pub fn random(bytes: &mut [u8]) -> io::Result<()> {
+    use windows_sys::Win32::Security::Cryptography::{
+        BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
+    };
+    let length = u32::try_from(bytes.len()).map_err(|_| invalid("terlalu panjang"))?;
+    // SAFETY: buffer sepanjang `length`.
+    let status = unsafe {
+        BCryptGenRandom(
+            std::ptr::null_mut(),
+            bytes.as_mut_ptr(),
+            length,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+    match status >= 0 {
+        true => Ok(()),
+        false => Err(io::Error::other("BCryptGenRandom gagal")),
+    }
+}
+
 /// UTF-16 diakhiri nol. Nol di tengah ditolak, karena akan memotong teks diam-diam.
 fn wide(text: impl AsRef<OsStr>) -> io::Result<Vec<u16>> {
     let mut wide: Vec<u16> = text.as_ref().encode_wide().collect();

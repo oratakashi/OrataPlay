@@ -7,6 +7,8 @@ import android.graphics.ColorSpace;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.IInterface;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Display;
 import android.view.inputmethod.EditorInfo;
 import android.view.InputDevice;
@@ -347,6 +349,24 @@ public final class Services {
                 return false;
             default:
                 if (type.getSimpleName().equals("IWindowSession")) {
+                    if (method.getName().equals("remove")) {
+                        // Sesudah window-nya lepas dari daftar.
+                        new Handler(Looper.getMainLooper()).post(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    Input.compose();
+                                } catch (ReflectiveOperationException e) {
+                                    throw new IllegalStateException(e);
+                                }
+                            }
+                        });
+                    }
+                    // Transisi popup membandingkan identitas window.
+                    if (method.getName().equals("getWindowId")) {
+                        Class<?> id = Class.forName("android.view.IWindowId");
+                        return stub(id).queryLocalInterface(id.getName());
+                    }
                     Object result = WindowSession.call(method, arguments);
                     // Method `void` yang lain diabaikan: tidak ada window manager di luar proses.
                     if (result != null || method.getReturnType() == void.class) {

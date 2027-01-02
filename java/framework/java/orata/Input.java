@@ -3,6 +3,7 @@ package orata;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.View;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.text.InputType;
 import android.text.Layout;
@@ -35,29 +36,98 @@ final class Input {
     static void pointer(int action, int x, int y, int button, int buttons, int meta)
             throws ReflectiveOperationException {
         long now = SystemClock.uptimeMillis();
+        // Selama tombol ditekan, semuanya milik window tempat tekanannya mulai.
+        if (action == MotionEvent.ACTION_DOWN && buttons == button
+                || action != MotionEvent.ACTION_UP && buttons == 0) {
+            target = at(x, y);
+        }
+        if (target != null) {
+            Rect frame = (Rect) field(target, "mWinFrame");
+            x -= frame.left;
+            y -= frame.top;
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             // Tombol tambahan selagi yang lain ditekan hanya menjadi BUTTON_PRESS.
             if (buttons == button) {
                 downTime = now;
-                send(mouse(downTime, now, action, x, y, buttons, meta, 0, 0));
+                send(target, mouse(downTime, now, action, x, y, buttons, meta, 0, 0));
             }
             press(MotionEvent.ACTION_BUTTON_PRESS, x, y, button, buttons, meta, now);
         } else if (action == MotionEvent.ACTION_UP) {
             press(MotionEvent.ACTION_BUTTON_RELEASE, x, y, button, buttons, meta, now);
             if (buttons == 0) {
-                send(mouse(downTime, now, action, x, y, buttons, meta, 0, 0));
+                send(target, mouse(downTime, now, action, x, y, buttons, meta, 0, 0));
             }
         } else {
             long down = buttons == 0 ? now : downTime;
-            send(mouse(down, now, action, x, y, buttons, meta, 0, 0));
+            send(target, mouse(down, now, action, x, y, buttons, meta, 0, 0));
         }
+    }
+
+    /** Window yang menerima pointer selama tombolnya ditekan. */
+    private static Object target;
+
+    /**
+     * Window teratas di bawah titik itu. Window yang modal terhadap sentuhan (dialog, menu
+     * fokus) juga menerima klik di luarnya, supaya bisa menutup diri.
+     */
+    private static Object at(int x, int y) throws ReflectiveOperationException {
+        List<?> roots = roots();
+        for (int i = roots.size() - 1; i >= 0; i--) {
+            Object root = roots.get(i);
+            int flags = ((WindowManager.LayoutParams) field(root, "mWindowAttributes")).flags;
+            if ((flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0) {
+                continue;
+            }
+            int modeless = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+            if (((Rect) field(root, "mWinFrame")).contains(x, y) || (flags & modeless) == 0) {
+                return root;
+            }
+        }
+        return null;
     }
 
     private static void press(int action, int x, int y, int button, int buttons, int meta,
             long now) throws ReflectiveOperationException {
         MotionEvent event = mouse(downTime, now, action, x, y, buttons, meta, 0, 0);
         MotionEvent.class.getMethod("setActionButton", int.class).invoke(event, button);
-        send(event);
+        send(target, event);
+    }
+
+    /** Menyusun semua window yang terlihat menjadi satu frame, yang terbawah dulu. */
+    static void compose() throws ReflectiveOperationException {
+        List<?> roots = roots();
+        int[] layers = new int[roots.size() * 3];
+        int count = 0;
+        for (Object root : roots) {
+            View view = (View) field(root, "mView");
+            if (view == null || view.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            Object surface = field(root, "mSurface");
+            Rect frame = (Rect) field(root, "mWinFrame");
+            // Surface popup lebih besar daripada window-nya, untuk bayangan.
+            Rect insets = (Rect) field(field(root, "mWindowAttributes"), "surfaceInsets");
+            layers[count * 3] = (int) (long) (Long) field(surface, "mNativeObject");
+            layers[count * 3 + 1] = frame.left - insets.left;
+            layers[count * 3 + 2] = frame.top - insets.top;
+            count++;
+        }
+        layers(layers, count);
+    }
+
+    private static native void layers(int[] layers, int count);
+
+    private static Object field(Object object, String name) throws ReflectiveOperationException {
+        Field field = object.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(object);
+    }
+
+    private static List<?> roots() throws ReflectiveOperationException {
+        Class<?> type = Class.forName("android.view.WindowManagerGlobal");
+        return (List<?>) field(type.getMethod("getInstance").invoke(null), "mRoots");
     }
 
     /** Bentuk kursor window host, nomor {@code PointerIcon.TYPE_*}. */
@@ -199,7 +269,13 @@ final class Input {
             throws ReflectiveOperationException {
         long now = SystemClock.uptimeMillis();
         float notches = delta / 120f;
-        send(mouse(now, now, MotionEvent.ACTION_SCROLL, x, y, 0, meta,
+        Object under = at(x, y);
+        if (under != null) {
+            Rect frame = (Rect) field(under, "mWinFrame");
+            x -= frame.left;
+            y -= frame.top;
+        }
+        send(under, mouse(now, now, MotionEvent.ACTION_SCROLL, x, y, 0, meta,
                 horizontal ? 0 : notches, horizontal ? notches : 0));
     }
 
@@ -270,13 +346,18 @@ final class Input {
     }
 
     private static void send(InputEvent event) throws ReflectiveOperationException {
-        Object root = root();
+        send(root(), event);
+    }
+
+    /** {@code root} null: tidak ada window yang menerimanya. */
+    private static void send(Object root, InputEvent event) throws ReflectiveOperationException {
+        // Activity yang dibuat ulang membawa window baru, yang belum tahu ia difokus.
+        Object keyboard = root();
+        if (hasFocus && keyboard != null && keyboard != focusedRoot) {
+            focusedRoot = keyboard;
+            tell(keyboard, true);
+        }
         if (root != null) {
-            // Activity yang dibuat ulang membawa window baru, yang belum tahu ia difokus.
-            if (hasFocus && root != focusedRoot) {
-                focusedRoot = root;
-                tell(root, true);
-            }
             // Diproses seketika: teks tidak lewat antrean ini, jadi urutannya harus dijaga.
             Method enqueue = root.getClass().getDeclaredMethod("enqueueInputEvent",
                     InputEvent.class, Class.forName("android.view.InputEventReceiver"),

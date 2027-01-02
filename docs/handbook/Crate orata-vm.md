@@ -161,7 +161,8 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `input_channel.rs`: `InputChannel`, `InputEventSender`, `InputEventReceiver`, dan `InputQueue` (IN-3). Sepasang channel adalah dua antrean di dalam VM, dikirim dari `nativePollOnce` penerima. Tanpa batching, dan jalur input window tidak lewat sini.
 - `motion.rs`: native `MotionEvent`, satu pointer tanpa riwayat.
 - `Class.isInstance` dan `isAssignableFrom` milik `core-oj` diganti native VM di `linker.rs`: badan aslinya membaca `ifTable`, yang tidak diisi.
-- `linker.rs` juga mengganti `Editor.startSelectionActionModeAsync`, `startInsertionActionMode`, dan `startDragAndDrop` dengan native kosong: menu seleksi melayang dan seret-pindah teks butuh window yang menumpuk, yang belum ada.
+- `linker.rs` juga mengganti `Editor.startDragAndDrop` dengan native kosong: seret-pindah teks butuh `performDrag` dan `DragEvent`, yang belum ada.
+- Tiap window punya bitmap sendiri (menurut nomor `BLASTBufferQueue`). Sesudah satu window menggambar, `orata.Input.compose` mengirim posisi semua window yang terlihat, dan `graphics.rs` menumpuknya menjadi satu frame.
 - Mouse sampai ke aplikasi sebagai `SOURCE_MOUSE`, dan teks yang diketik lewat `InputConnection.commitText`. Toast diabaikan. Teks clipboard dibagi dengan Windows lewat `Options::clipboard`; isi lain tinggal di aplikasi, dan tanpa host (`orata-vm run`) semuanya di dalam aplikasi (`orata.Services`, IN-5). Perubahan dari luar baru diberitahukan ke listener saat window mendapat fokus lagi.
 - `Unsafe.park` bangun sendiri tiap 1 ms; `unpark` tidak berbuat apa-apa.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.

@@ -140,11 +140,12 @@ fn click_the_button() -> bool {
             (SELECT_ALL, 0, 0),
             (CTRL, usize::from(b'C'), 0),
             (CTRL, usize::from(b'V'), 0),
+            // `VK_END`: kalau window tidak di depan, broker menolak baca clipboard dan
+            // seleksinya tertinggal.
+            (WM_KEYDOWN, 0x23, 0),
+            (WM_KEYUP, 0x23, 0),
             // Menyeret mouse melewati teksnya juga memilihnya.
-            (WM_LBUTTONDOWN, 0, field),
-            (WM_MOUSEMOVE, 1, field - 40),
-            (WM_MOUSEMOVE, 1, field - 90),
-            (WM_LBUTTONUP, 0, field - 90),
+            (DRAG, 0, field),
             (WM_CHAR, usize::from(b'a'), 0),
             // Sesudah menimpa seleksi, kursor ada di belakangnya: "b" menambah, bukan menimpa.
             // Lewat tombol, bukan teks: `TextView` memasukkan hurufnya dari `KeyEvent`. Kalau
@@ -170,6 +171,20 @@ fn click_the_button() -> bool {
             (WM_LBUTTONUP, 0, position),
         ] {
             match message {
+                DRAG => {
+                    // Dikirim sekaligus, supaya selesai sebelum tekan-lama (400 ms): selain itu Android
+                    // memindahkan kursor dan membuka menu sisipan.
+                    for (message, value, at) in [
+                        (WM_LBUTTONDOWN, 0, extra),
+                        (WM_MOUSEMOVE, 1, extra - 40),
+                        (WM_MOUSEMOVE, 1, extra - 90),
+                        (WM_LBUTTONUP, 0, extra - 90),
+                    ] {
+                        // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
+                        unsafe { PostMessageW(window, message, value, at) };
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
                 SELECT_ALL => ctrl(window, b'A'),
                 CTRL => ctrl(window, value as u8),
                 RESIZE => {
@@ -193,6 +208,7 @@ fn click_the_button() -> bool {
 const RESIZE: u32 = 0;
 const SELECT_ALL: u32 = u32::MAX;
 const CTRL: u32 = u32::MAX - 1;
+const DRAG: u32 = u32::MAX - 2;
 /// `lparam` `WM_KEYUP`: bit 30 dan 31. Tanpanya `TranslateMessage` membuat `WM_CHAR` kedua.
 const RELEASED: isize = 0xC000_0001_u32 as i32 as isize;
 

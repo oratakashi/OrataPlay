@@ -53,3 +53,4 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 | 2027-01-02 | [[IN-3 Pipa event]] | Selesai |
 | 2027-01-02 | [[IN-4 IME]] | Selesai |
 | 2027-01-02 | [[IN-5 Clipboard]] | Selesai |
+| 2027-01-02 | [[IN-6 Menu seleksi]] | Selesai |

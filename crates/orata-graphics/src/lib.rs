@@ -341,6 +341,28 @@ impl Bitmap {
             .then_some(bitmap)
     }
 
+    /// Menumpuk `layer` di atas bitmap ini dengan pojok kirinya di `(x, y)`; bagian yang di
+    /// luar dibuang. Keduanya premultiplied.
+    pub fn compose(&mut self, layer: &Bitmap, x: i32, y: i32) {
+        let (width, height) = (i64::from(self.width), i64::from(self.height));
+        for row in 0..i64::from(layer.height) {
+            for column in 0..i64::from(layer.width) {
+                let (to_x, to_y) = (column + i64::from(x), row + i64::from(y));
+                if to_x < 0 || to_y < 0 || to_x >= width || to_y >= height {
+                    continue;
+                }
+                let from = ((row * i64::from(layer.width) + column) * 4) as usize;
+                let to = ((to_y * width + to_x) * 4) as usize;
+                let rest = 255 - u32::from(layer.pixels[from + 3]);
+                for channel in 0..4 {
+                    let below = u32::from(self.pixels[to + channel]) * rest / 255;
+                    let above = u32::from(layer.pixels[from + channel]);
+                    self.pixels[to + channel] = (above + below).min(255) as u8;
+                }
+            }
+        }
+    }
+
     /// Menggambar bagian `source` dari `bitmap` ke `target`, keduanya kiri, atas, kanan, bawah.
     pub fn draw_bitmap(
         &mut self,
