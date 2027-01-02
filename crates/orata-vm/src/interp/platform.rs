@@ -106,9 +106,9 @@ impl Default for Properties {
         };
         // shortcut: hanya identitas dan versi; `build.prop` image belum dibaca.
         for (name, value) in [
-            ("ro.product.brand", "OrataPlay"),
-            ("ro.product.manufacturer", "OrataPlay"),
-            ("ro.product.model", "OrataPlay"),
+            ("ro.product.brand", "orata.id"),
+            ("ro.product.manufacturer", "orata.id"),
+            ("ro.product.model", "OrataPlay by Oratakashi"),
             ("ro.product.name", "orataplay"),
             ("ro.product.device", "orataplay"),
             ("ro.product.cpu.abi", "x86_64"),
