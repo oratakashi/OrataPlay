@@ -16,6 +16,7 @@ mod os;
 mod parcel;
 mod platform;
 mod reflect;
+mod theme;
 mod thread;
 mod throw;
 mod xml_block;
@@ -122,6 +123,7 @@ enum Native {
     File(files::Fs),
     Assets(assets::Call),
     Xml(xml_block::Call),
+    Theme(theme::Call),
     Parcel(parcel::Call),
     Framework(framework::Framework),
     Os(os::Os),
@@ -247,6 +249,9 @@ fn natives() -> NativeRegistry<Native> {
     }
     for (name, native) in parcel::NATIVES {
         registry.register(*name, Native::Parcel(*native));
+    }
+    for (name, native) in theme::NATIVES {
+        registry.register(*name, Native::Theme(*native));
     }
     for (name, native) in xml_block::NATIVES {
         registry.register(*name, Native::Xml(*native));

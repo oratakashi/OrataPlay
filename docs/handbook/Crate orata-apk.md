@@ -22,6 +22,6 @@ Membaca isi APK. Semua isinya tidak tepercaya, dan crate ini `#![forbid(unsafe_c
 
 ## Belum ada
 
-- Penggabungan style dan tema, serta resource aplikasi (sisa P2-06). Native-nya ada di [[Crate orata-vm]].
+- Resource aplikasi (sisa P2-06). Native-nya ada di [[Crate orata-vm]].
 - Chunk resource di balik feature flag, dan package dinamis.
 - Signature, split APK, dan ekstraksi ke disk beserta pemeriksaan path-nya (P3-01). `names` mengembalikan nama apa adanya.

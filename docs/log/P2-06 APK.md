@@ -156,3 +156,21 @@ Job `fuzz` gagal: `attempt to add with overflow` di `table.rs`, dari offset tipe
 
 Offset dijumlahkan tanpa meluap. Tes `extreme_fields_never_panic` menimpa tiap kata 32-bit dengan nilai ekstrem; tes itu mereproduksi panic-nya sebelum diperbaiki.
 
+## Irisan 5: style dan tema
+
+### Sebelum
+
+**Tujuan:** `obtainStyledAttributes` dan tema framework jalan, jadi atribut layout seperti `?android:attr/textColorPrimary` teresolusi.
+
+**Rencana:** bag digabung dengan parent-nya, native tema (`ApplyStyle`, `GetAttribute`, `Copy`, `Rebase`), lalu `nativeApplyStyle`, `nativeResolveAttrs`, dan `nativeRetrieveAttributes` dengan urutan pencarian `AttributeResolution.cpp`: atribut XML, style dari XML, style bawaan, lalu tema. Program uji `Theme` dicocokkan dengan `aapt2 dump resources`. Branch `p2-06-tema`, dari `main` setelah PR 24.
+
+### Sesudah
+
+**Hasil:** tema framework jalan: `resolveAttribute`, `obtainStyledAttributes` dari style, dari XML, dan dari style bawaan, `obtainAttributes`, serta salin tema. Nilai program `Theme` cocok dengan `aapt2 dump resources`. Bag sekarang digabung dengan parent-nya.
+
+**Ikut ditambah:** `VMRuntime.newNonMovableArray` dan `addressOf`, yang dipakai `TypedArray`. Alamat yang diterima balik diperiksa: harus `int[]` hidup.
+
+**Ukuran:** program `Theme` 122 MB puncak (working set), 0,52 detik.
+
+**Belum dikerjakan:** tema tidak pernah dibebaskan, cookie tidak dipetakan ulang saat tema disalin antar `AssetManager`, dan `resolveAttributes` serta `rebase` belum punya program uji.
+

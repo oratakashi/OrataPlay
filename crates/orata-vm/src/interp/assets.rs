@@ -14,6 +14,7 @@ use orata_apk::xml::Block;
 use orata_apk::zip::Archive;
 
 use super::Exec;
+use super::theme::Theme;
 use super::thread::Cx;
 use super::xml_block::{self, Parser, XML_POOL};
 use crate::InvokeKind;
@@ -36,6 +37,7 @@ pub(crate) struct Assets {
     pub(crate) system: Option<PathBuf>,
     apks: Vec<Apk>,
     managers: Vec<Manager>,
+    pub(super) themes: Vec<Theme>,
     pub(super) blocks: Vec<Option<Block>>,
     pub(super) parsers: Vec<Option<Parser>>,
 }
@@ -47,24 +49,29 @@ struct Apk {
 }
 
 #[derive(Default, Clone)]
-struct Manager {
+pub(super) struct Manager {
     /// Indeks ke `Assets::apks`; cookie Java adalah posisinya ditambah satu.
     apks: Vec<usize>,
-    config: Config,
+    pub(super) config: Config,
 }
 
 /// Sebuah nilai beserta asalnya.
 #[derive(Clone, Copy)]
-struct Found {
-    cookie: i32,
-    raw: Raw,
-    id: u32,
-    density: u16,
+pub(super) struct Found {
+    pub(super) cookie: i32,
+    pub(super) raw: Raw,
+    pub(super) id: u32,
+    pub(super) density: u16,
 }
 
 impl Assets {
     /// Entri terbaik di semua APK; kalau sama baik, yang dimuat belakangan menang.
-    fn entry(&self, manager: &Manager, id: u32, config: &Config) -> Option<(i32, Config, Entry)> {
+    pub(super) fn entry(
+        &self,
+        manager: &Manager,
+        id: u32,
+        config: &Config,
+    ) -> Option<(i32, Config, Entry)> {
         let mut best: Option<(i32, Config, Entry)> = None;
         for (cookie, &apk) in (1..).zip(&manager.apks) {
             let Some((found, entry)) = self.apks.get(apk).and_then(|a| a.table.get(id, config))
@@ -82,7 +89,7 @@ impl Assets {
     }
 
     /// Mengikuti referensi dari `found`. Referensi ke bag atau ke yang tidak ada dibiarkan.
-    fn follow(&self, manager: &Manager, mut found: Found, config: &Config) -> Found {
+    pub(super) fn follow(&self, manager: &Manager, mut found: Found, config: &Config) -> Found {
         for _ in 0..MAX_CHAIN {
             let raw = found.raw;
             if !matches!(raw.kind, REFERENCE | DYNAMIC_REFERENCE) || raw.data == 0 {
@@ -122,21 +129,12 @@ impl Assets {
         })
     }
 
-    /// Isi bag, setiap nilai sudah mengikuti referensinya.
+    /// Isi bag beserta parent-nya, setiap nilai sudah mengikuti referensinya.
     fn bag(&self, manager: &Manager, id: u32) -> Option<Vec<(u32, Found)>> {
-        let (cookie, best, entry) = self.entry(manager, id, &manager.config)?;
-        let Data::Bag { items, .. } = entry.data else {
-            return None;
-        };
-        let items = items.into_iter().map(|(key, raw)| {
-            let found = Found {
-                cookie,
-                raw,
-                id: 0,
-                density: best.density,
-            };
-            (key, self.follow(manager, found, &manager.config))
-        });
+        let items = self
+            .style(manager, id)?
+            .into_iter()
+            .map(|(key, (found, _))| (key, self.follow(manager, found, &manager.config)));
         Some(items.collect())
     }
 
@@ -623,14 +621,14 @@ impl Cx<'_, '_, '_, '_> {
         Ok(&self.vm().machine.assets.apks[handle - 1])
     }
 
-    fn manager(&mut self, handle: usize) -> Exec<&mut Manager> {
+    pub(super) fn manager(&mut self, handle: usize) -> Exec<&mut Manager> {
         if handle == 0 || handle > self.vm().machine.assets.managers.len() {
             return Err(self.raise(crate::vm::VmError::NullPointer));
         }
         Ok(&mut self.vm().machine.assets.managers[handle - 1])
     }
 
-    fn present(&mut self, object: ObjRef) -> Exec<ObjRef> {
+    pub(super) fn present(&mut self, object: ObjRef) -> Exec<ObjRef> {
         match object.is_null() {
             true => Err(self.raise(crate::vm::VmError::NullPointer)),
             false => Ok(object),
@@ -678,7 +676,7 @@ impl Cx<'_, '_, '_, '_> {
         Ok((array.0.into(), array))
     }
 
-    fn set_int(&mut self, array: ObjRef, index: usize, value: u32) -> Exec<()> {
+    pub(super) fn set_int(&mut self, array: ObjRef, index: usize, value: u32) -> Exec<()> {
         let slot = self.vm().element(array, index as i32);
         let (at, ty) = self.check(slot)?;
         self.vm().write_raw(array, at, ty, value.into());
@@ -695,7 +693,11 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// Mengisi `TypedValue` lewat `setFields`-nya, dan mengembalikan cookie (-1 kalau tidak ada).
-    fn typed_value(&mut self, target: ObjRef, found: Option<Found>) -> Exec<(u64, ObjRef)> {
+    pub(super) fn typed_value(
+        &mut self,
+        target: ObjRef,
+        found: Option<Found>,
+    ) -> Exec<(u64, ObjRef)> {
         let Some(found) = found else {
             return Ok((u64::from(u32::MAX), ObjRef::NULL));
         };

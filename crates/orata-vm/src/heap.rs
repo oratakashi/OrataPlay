@@ -197,6 +197,11 @@ impl Heap {
         }
     }
 
+    /// `true` kalau ada objek hidup yang dimulai tepat di `object`.
+    pub(crate) fn is_object(&self, object: ObjRef) -> bool {
+        self.locate(object).is_some()
+    }
+
     /// `true` kalau objek ini baru ditandai. Referensi yang bukan objek diabaikan.
     pub(crate) fn mark(&mut self, object: ObjRef) -> bool {
         let Some((page, slot)) = self.locate(object) else {
