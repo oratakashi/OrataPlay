@@ -659,6 +659,11 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
+    /// Folder host yang menjadi folder data aplikasi. Tanpa ini semua akses file ditolak.
+    pub fn set_data_dir(&mut self, folder: std::path::PathBuf) {
+        self.machine.files.root = Some(folder);
+    }
+
     /// Menulis setiap method yang dipanggil ke stderr.
     pub fn set_trace(&mut self, trace: bool) {
         self.trace = trace;

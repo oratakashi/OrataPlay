@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -141,9 +142,13 @@ fn platform_programs_on_core_oj() {
         return;
     };
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/core");
-    for class in ["Platform", "Props"] {
+    let data = Path::new(env!("CARGO_TARGET_TMPDIR")).join("data");
+    for class in ["Platform", "Props", "Files"] {
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(&data).unwrap();
         let output = Command::new(env!("CARGO_BIN_EXE_orata-vm"))
-            .args(["run", "--boot", &boot])
+            .args(["run", "--boot", &boot, "--data"])
+            .arg(&data)
             .args([&format!("{folder}/core.dex"), class])
             .output()
             .expect("orata-vm bisa dijalankan");

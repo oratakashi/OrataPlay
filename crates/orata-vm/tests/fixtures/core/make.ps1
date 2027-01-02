@@ -24,7 +24,9 @@ try {
     Copy-Item "$work\dex\classes.dex" "$PSScriptRoot\core.dex"
     # Props memakai API Android, jawabannya ditulis tangan.
     foreach ($source in $sources | Where-Object BaseName -ne Props) {
+        Push-Location $work
         $output = & "$Jdk\bin\java.exe" '-Dstdout.encoding=UTF-8' -cp "$work\classes" $source.BaseName
+        Pop-Location
         if ($LASTEXITCODE -ne 0) { throw "$($source.BaseName) gagal di JVM" }
         [IO.File]::WriteAllText("$PSScriptRoot\$($source.BaseName).txt", ($output -join "`n") + "`n", $utf8)
     }

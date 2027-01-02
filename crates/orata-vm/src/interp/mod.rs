@@ -6,6 +6,7 @@
 mod arith;
 mod charset;
 mod core;
+mod files;
 mod handles;
 mod lang;
 mod monitor;
@@ -114,6 +115,7 @@ enum Native {
     Core(core::Core),
     Reflect(reflect::Reflect),
     Platform(platform::Platform),
+    File(files::Fs),
     Os(os::Os),
     Icu(charset::Icu),
 }
@@ -232,6 +234,9 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in [platform::NATIVES, platform::PROPERTIES].concat() {
         registry.register(name, Native::Platform(native));
     }
+    for (name, native) in files::NATIVES {
+        registry.register(*name, Native::File(*native));
+    }
     for (name, native) in os::NATIVES {
         registry.register(*name, Native::Os(*native));
     }
@@ -260,6 +265,7 @@ pub(crate) struct Machine<'a> {
     registry: NativeRegistry<Native>,
     converters: Vec<charset::Converter>,
     properties: platform::Properties,
+    pub(crate) files: files::Files,
 }
 
 impl Machine<'_> {
@@ -280,6 +286,7 @@ impl Machine<'_> {
             registry: natives(),
             converters: Vec::new(),
             properties: Default::default(),
+            files: Default::default(),
         }
     }
 

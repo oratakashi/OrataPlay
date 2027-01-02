@@ -12,6 +12,8 @@ pub struct Options {
     pub gc_stress: bool,
     /// DEX boot classpath, berurutan. Folder berarti semua `.dex` di dalamnya, urut nama.
     pub boot: Vec<PathBuf>,
+    /// Folder data aplikasi.
+    pub data: Option<PathBuf>,
 }
 
 /// `Ok` berisi exit code program.
@@ -37,6 +39,9 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     };
     let mut vm = Vm::new(linker, config).map_err(|error| error.to_string())?;
     vm.set_trace(options.trace);
+    if let Some(folder) = &options.data {
+        vm.set_data_dir(folder.clone());
+    }
 
     let descriptor = format!("L{};", class.replace('.', "/"));
     let main = vm

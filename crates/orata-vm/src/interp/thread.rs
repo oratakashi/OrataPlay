@@ -606,6 +606,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Core(native) => result = self.core_native(native, arguments)?,
             Native::Reflect(native) => result = self.reflect_native(native, arguments)?,
             Native::Os(native) => result = self.os_native(native, arguments)?,
+            Native::File(native) => result = self.file_native(native, arguments)?,
             Native::Platform(native) => result = self.platform_native(native, arguments)?,
             Native::Icu(native) => result = self.icu_native(native, arguments)?,
             Native::Lookup => result = object(self.new_lookup()?),

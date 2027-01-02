@@ -3,8 +3,6 @@
 //! shortcut: hanya yang dipakai saat boot dan untuk stdin/stdout/stderr; file sungguhan
 //! butuh pemetaan path di sandbox.
 
-use std::io::Write;
-
 use super::Exec;
 use super::thread::Cx;
 use crate::heap::ObjRef;
@@ -18,9 +16,10 @@ pub(super) enum Os {
     /// `null`, atau method `void` yang tidak perlu berbuat apa-apa.
     Nothing,
     NoProperties,
+    /// Properti Java yang di ART diisi dari native.
+    SystemProperties,
     Uname,
     Passwd,
-    Write,
     Log,
     StringFromBytes,
     StringFromChars,
@@ -52,7 +51,7 @@ pub(super) const NATIVES: &[(&str, Os)] = &[
     ),
     (
         "Ljava/lang/System;.specialProperties:()[Ljava/lang/String;",
-        Os::NoProperties,
+        Os::SystemProperties,
     ),
     (
         "Ljava/lang/System;.log:(CLjava/lang/String;Ljava/lang/Throwable;)V",
@@ -114,10 +113,6 @@ pub(super) const NATIVES: &[(&str, Os)] = &[
         "Llibcore/io/Linux;.uname:()Landroid/system/StructUtsname;",
         Os::Uname,
     ),
-    (
-        "Llibcore/io/Linux;.writeBytes:(Ljava/io/FileDescriptor;Ljava/lang/Object;II)I",
-        Os::Write,
-    ),
     // shortcut: semua `sysconf` menjawab 1 karena konstantanya masih 0. Jawaban itu benar
     // untuk jumlah prosesor (VM menjalankan satu thread pada satu waktu), satu-satunya yang
     // dipanggil saat boot.
@@ -149,6 +144,9 @@ impl Cx<'_, '_, '_, '_> {
                 let array = self.check(created)?;
                 Ok((array.0.into(), array))
             }
+            Os::SystemProperties => {
+                self.string_array(&[format!("user.dir={}", super::files::APP_DIR)])
+            }
             Os::Uname => self.new_struct(
                 "Landroid/system/StructUtsname;",
                 &[
@@ -160,21 +158,6 @@ impl Cx<'_, '_, '_, '_> {
                 ],
             ),
             Os::Passwd => self.new_struct("Landroid/system/StructPasswd;", &[("pw_name", "u0_a0")]),
-            // Argumen: 0 `Linux`, 1 `FileDescriptor`, 2 buffer, 3 offset, 4 jumlah.
-            Os::Write => {
-                let bytes = self.byte_range(object(2), word(3) as i32, word(4) as i32)?;
-                let field = self.boot_field("Ljava/io/FileDescriptor;", "descriptor", "I")?;
-                if object(1).is_null() {
-                    return Err(self.raise(VmError::NullPointer));
-                }
-                // Pipa yang ditutup pembaca bukan kesalahan program.
-                let _ = match self.vm().read_raw(object(1), field, b'I') {
-                    1 => std::io::stdout().write_all(&bytes),
-                    2 => std::io::stderr().write_all(&bytes),
-                    _ => return Err(self.throw("Ljava/lang/UnsupportedOperationException;", None)),
-                };
-                Ok((bytes.len() as u64, ObjRef::NULL))
-            }
             // Keduanya static: argumennya mulai dari posisi 0.
             Os::StringFromBytes => {
                 let bytes = self.byte_range(object(0), word(2) as i32, word(3) as i32)?;
@@ -231,7 +214,7 @@ impl Cx<'_, '_, '_, '_> {
     /// Isi `byte[]` dari `offset` sebanyak `count`.
     ///
     /// shortcut: `ByteBuffer` langsung belum didukung.
-    fn byte_range(&mut self, array: ObjRef, offset: i32, count: i32) -> Exec<Vec<u8>> {
+    pub(super) fn byte_range(&mut self, array: ObjRef, offset: i32, count: i32) -> Exec<Vec<u8>> {
         if array.is_null() {
             return Err(self.raise(VmError::NullPointer));
         }

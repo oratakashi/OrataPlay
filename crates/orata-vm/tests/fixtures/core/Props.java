@@ -23,6 +23,18 @@ public class Props {
         call("set", String.class, "orata.uji", "on");
         System.out.println(call("getBoolean", boolean.class, "orata.uji", false));
         unsafeBounds();
+        errno();
+    }
+
+    /** Pesan errno seperti di Android, dan path di luar folder data ditolak. */
+    static void errno() {
+        for (String path : new String[] {"tidak-ada", "/etc/hosts", "../luar", "."}) {
+            try {
+                new java.io.FileInputStream(path).close();
+            } catch (java.io.IOException error) {
+                System.out.println(error.getMessage());
+            }
+        }
     }
 
     /** ART tidak memeriksa batas; VM ini melempar exception. */
