@@ -130,3 +130,19 @@ Rencana di atas disetujui user.
 
 **Belum dikerjakan:** bag belum digabung dengan parent-nya, span teks diabaikan, dan locale selain bawaan belum diuji lewat `AssetManager`.
 
+## Irisan 4: XML
+
+### Sebelum
+
+**Tujuan:** `Resources.getXml` dan layout framework bisa dibaca lewat `XmlResourceParser`.
+
+**Rencana:** parser binary XML di `orata-apk` dipecah menjadi deret event yang menyimpan indeks string (yang diminta `XmlBlock`), pohon `Document` dibangun di atasnya, lalu native `XmlBlock`, `nativeOpenXmlAsset`, dan `nativeOpenXml`. Perilakunya mengikuti `android_util_XmlBlock.cpp` dan `ResXMLParser`. Program uji `Xml` mencetak event sebuah layout, dicocokkan dengan `aapt2 dump xmltree`.
+
+### Sesudah
+
+**Hasil:** `Resources.getXml` jalan: nama, kedalaman, nomor baris, dan atribut `simple_list_item_1` dan `simple_list_item_2` cocok dengan `aapt2 dump xmltree`.
+
+**Ikut berubah:** `zip::Archive` sekarang membaca lewat seek (`Archive::new`), karena `nativeOpenXml` membuka entri setelah APK dimuat dan menyimpan 38 MB per APK tidak masuk akal.
+
+**Belum dikerjakan:** feature flag di XML diabaikan. `XmlBlock` dari byte array (`nativeCreate`) dan atribut `class`/`style` belum punya program uji.
+

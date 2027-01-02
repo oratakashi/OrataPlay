@@ -18,6 +18,7 @@ mod platform;
 mod reflect;
 mod thread;
 mod throw;
+mod xml_block;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -120,6 +121,7 @@ enum Native {
     Platform(platform::Platform),
     File(files::Fs),
     Assets(assets::Call),
+    Xml(xml_block::Call),
     Parcel(parcel::Call),
     Framework(framework::Framework),
     Os(os::Os),
@@ -245,6 +247,9 @@ fn natives() -> NativeRegistry<Native> {
     }
     for (name, native) in parcel::NATIVES {
         registry.register(*name, Native::Parcel(*native));
+    }
+    for (name, native) in xml_block::NATIVES {
+        registry.register(*name, Native::Xml(*native));
     }
     for (name, native) in assets::NATIVES {
         registry.register(*name, Native::Assets(*native));

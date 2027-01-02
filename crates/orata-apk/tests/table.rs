@@ -1,6 +1,7 @@
 //! `resources.arsc` milik `contoh.apk`, dibandingkan dengan `aapt2 dump resources`.
 
 use std::fmt::Write;
+use std::io::Cursor;
 
 use orata_apk::config::Config;
 use orata_apk::table::{Data, Table};
@@ -8,7 +9,8 @@ use orata_apk::xml::Value;
 use orata_apk::zip::Archive;
 
 fn table_bytes() -> Vec<u8> {
-    let archive = Archive::parse(include_bytes!("fixtures/contoh.apk")).unwrap();
+    let apk = Cursor::new(include_bytes!("fixtures/contoh.apk"));
+    let mut archive = Archive::new(apk).unwrap();
     archive.read("resources.arsc", 1 << 20).unwrap()
 }
 

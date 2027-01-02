@@ -5,11 +5,13 @@ use orata_apk::config::Config;
 use orata_apk::table::Table;
 use orata_apk::xml::Document;
 use orata_apk::zip::Archive;
+use std::io::Cursor;
 
 fuzz_target!(|data: &[u8]| {
-    if let Ok(archive) = Archive::parse(data) {
-        for name in archive.names() {
-            let _ = archive.read(name, 1 << 20);
+    if let Ok(mut archive) = Archive::new(Cursor::new(data)) {
+        let names: Vec<String> = archive.names().map(str::to_owned).collect();
+        for name in names {
+            let _ = archive.read(&name, 1 << 20);
         }
     }
     if let Ok(table) = Table::parse(data.to_vec()) {

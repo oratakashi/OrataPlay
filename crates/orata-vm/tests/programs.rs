@@ -134,7 +134,7 @@ fn programs_match_the_jvm_under_gc_stress() {
 }
 
 /// API platform yang tidak ada di core library mini. Jawaban `Platform` dari JVM
-/// (`core/make.ps1`), jawaban `Props`, `Loop`, `Parcels`, dan `Res` ditulis tangan. `Res` butuh `ORATA_SYSTEM`: folder
+/// (`core/make.ps1`), jawaban `Props`, `Loop`, `Parcels`, `Res`, dan `Xml` ditulis tangan. Dua yang terakhir butuh `ORATA_SYSTEM`: folder
 /// image berisi `system/framework`.
 #[test]
 fn platform_programs_on_core_oj() {
@@ -147,8 +147,8 @@ fn platform_programs_on_core_oj() {
     let mut classes = vec!["Platform", "Props", "Files", "Loop", "Parcels"];
     match std::env::var_os("ORATA_SYSTEM") {
         // `run` membaca `ORATA_SYSTEM` sendiri.
-        Some(_) => classes.push("Res"),
-        None => eprintln!("Res dilewati: ORATA_SYSTEM tidak diisi"),
+        Some(_) => classes.extend(["Res", "Xml"]),
+        None => eprintln!("Res dan Xml dilewati: ORATA_SYSTEM tidak diisi"),
     }
     for class in classes {
         let _ = std::fs::remove_dir_all(&data);

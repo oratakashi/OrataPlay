@@ -2,12 +2,13 @@
 
 use orata_apk::xml::{Document, Value};
 use orata_apk::zip::Archive;
+use std::io::Cursor;
 
 const APK: &[u8] = include_bytes!("fixtures/contoh.apk");
 const LIMIT: usize = 1 << 20;
 
 fn document(name: &str) -> Document {
-    let archive = Archive::parse(APK).unwrap();
+    let mut archive = Archive::new(Cursor::new(APK)).unwrap();
     Document::parse(&archive.read(name, LIMIT).unwrap()).unwrap()
 }
 
@@ -27,7 +28,7 @@ fn matches_aapt2_dump() {
 
 #[test]
 fn reads_the_archive() {
-    let archive = Archive::parse(APK).unwrap();
+    let mut archive = Archive::new(Cursor::new(APK)).unwrap();
     assert_eq!(
         archive.names().collect::<Vec<_>>(),
         [
@@ -47,11 +48,11 @@ fn reads_the_archive() {
 /// File rusak harus ditolak, bukan membuat panic.
 #[test]
 fn damaged_input_never_panics() {
-    let archive = Archive::parse(APK).unwrap();
+    let mut archive = Archive::new(Cursor::new(APK)).unwrap();
     let manifest = archive.read("AndroidManifest.xml", LIMIT).unwrap();
     for data in [APK, &manifest] {
         for length in 0..data.len() {
-            let _ = Archive::parse(&data[..length]);
+            let _ = Archive::new(Cursor::new(&data[..length]));
             let _ = Document::parse(&data[..length]);
         }
         for at in 0..data.len() {
@@ -59,9 +60,10 @@ fn damaged_input_never_panics() {
                 let mut damaged = data.to_vec();
                 damaged[at] = value;
                 let _ = Document::parse(&damaged).map(|d| d.to_string());
-                if let Ok(archive) = Archive::parse(&damaged) {
-                    for name in archive.names().collect::<Vec<_>>() {
-                        let _ = archive.read(name, LIMIT);
+                if let Ok(mut archive) = Archive::new(Cursor::new(&damaged)) {
+                    let names: Vec<String> = archive.names().map(str::to_owned).collect();
+                    for name in names {
+                        let _ = archive.read(&name, LIMIT);
                     }
                 }
             }

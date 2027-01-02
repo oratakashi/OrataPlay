@@ -10,7 +10,9 @@ use crate::{Error, Result, SHORT, slice, u16_at, u32_at};
 
 /// Kedalaman elemen dan namespace, supaya pohonnya aman dijelajahi dengan rekursi.
 const MAX_DEPTH: usize = 128;
-const NO_STRING: u32 = u32::MAX;
+/// Indeks string "tidak ada".
+pub const NO_STRING: u32 = u32::MAX;
+const STRING_VALUE: u8 = 0x03;
 
 const STRING_POOL: u16 = 0x0001;
 const DOCUMENT: u16 = 0x0003;
@@ -77,18 +79,62 @@ pub struct Document {
     pub nodes: Vec<Node>,
 }
 
-impl Document {
+/// Atribut apa adanya; semua `u32` selain `data` adalah indeks string.
+#[derive(Debug, Clone, Copy)]
+pub struct RawAttribute {
+    pub namespace: u32,
+    pub name: u32,
+    pub raw: u32,
+    pub kind: u8,
+    pub data: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct Tag {
+    pub namespace: u32,
+    pub name: u32,
+    pub attributes: Vec<RawAttribute>,
+    /// Posisi atribut `id`, `class`, dan `style` ditambah satu; 0 kalau tidak ada.
+    pub id: u16,
+    pub class: u16,
+    pub style: u16,
+}
+
+#[derive(Debug, Clone)]
+pub enum Kind {
+    StartNamespace { prefix: u32, uri: u32 },
+    EndNamespace,
+    Start(Tag),
+    End { namespace: u32, name: u32 },
+    Text(u32),
+}
+
+#[derive(Debug, Clone)]
+pub struct Event {
+    pub line: u32,
+    pub kind: Kind,
+}
+
+/// Binary XML sebagai deret event. Indeks string yang bukan [`NO_STRING`] sudah diperiksa,
+/// dan pembuka selalu berpasangan dengan penutup.
+#[derive(Debug, Clone, Default)]
+pub struct Block {
+    pub strings: Vec<Arc<str>>,
+    /// ID resource untuk nama atribut, menurut indeks string.
+    ids: Vec<u32>,
+    pub events: Vec<Event>,
+}
+
+impl Block {
     pub fn parse(data: &[u8]) -> Result<Self> {
         if u16_at(data, 0)? != DOCUMENT {
             return Err(Error("bukan binary XML"));
         }
         let end = (u32_at(data, 4)? as usize).min(data.len());
         let mut at = usize::from(u16_at(data, 2)?);
-        let mut strings = Vec::new();
-        let mut ids = Vec::new();
-        // Yang belum ditutup, masing-masing dengan anaknya. Dasar tumpukan adalah dokumen.
-        let mut open: Vec<Node> = Vec::new();
-        let mut nodes = Vec::new();
+        let mut block = Self::default();
+        // Jenis yang belum ditutup.
+        let mut open = Vec::new();
         while at < end {
             let kind = u16_at(data, at)?;
             let header = usize::from(u16_at(data, at + 2)?);
@@ -98,84 +144,160 @@ impl Document {
             }
             let chunk = slice(data, at, size)?;
             at += size;
-            let line = || u32_at(chunk, 8);
-            let string = |index: u32| -> Result<Arc<str>> {
-                let found = strings.get(index as usize);
-                found.cloned().ok_or(Error("indeks string di luar pool"))
+            let count = block.strings.len();
+            let required = |at: usize| -> Result<u32> {
+                let index = u32_at(chunk, at)?;
+                match (index as usize) < count {
+                    true => Ok(index),
+                    false => Err(Error("indeks string di luar pool")),
+                }
             };
-            let optional = |index: u32| -> Result<Option<Arc<str>>> {
-                (index != NO_STRING).then(|| string(index)).transpose()
+            let optional = |at: usize| match u32_at(chunk, at)? {
+                NO_STRING => Ok(NO_STRING),
+                _ => required(at),
             };
-            match kind {
-                STRING_POOL => strings = string_pool(chunk)?,
+            let event = match kind {
+                STRING_POOL => {
+                    // Indeks yang sudah diperiksa menunjuk pool ini.
+                    if !block.events.is_empty() {
+                        return Err(Error("pool string terlambat"));
+                    }
+                    block.strings = string_pool(chunk)?;
+                    continue;
+                }
                 RESOURCE_MAP => {
-                    ids = (header..size - 3)
+                    block.ids = (header..size - 3)
                         .step_by(4)
                         .map(|at| u32_at(chunk, at))
                         .collect::<Result<_>>()?;
+                    continue;
                 }
                 START_NAMESPACE | START_ELEMENT if open.len() >= MAX_DEPTH => {
                     return Err(Error("XML terlalu dalam"));
                 }
-                START_NAMESPACE => open.push(Node::Namespace {
-                    prefix: string(u32_at(chunk, header)?)?,
-                    uri: string(u32_at(chunk, header + 4)?)?,
-                    line: line()?,
-                    children: Vec::new(),
-                }),
+                START_NAMESPACE => {
+                    open.push(END_NAMESPACE);
+                    Kind::StartNamespace {
+                        prefix: required(header)?,
+                        uri: required(header + 4)?,
+                    }
+                }
                 START_ELEMENT => {
-                    let name = string(u32_at(chunk, header + 4)?)?;
+                    open.push(END_ELEMENT);
                     let start = header + usize::from(u16_at(chunk, header + 8)?);
                     let stride = usize::from(u16_at(chunk, header + 10)?);
-                    let count = usize::from(u16_at(chunk, header + 12)?);
-                    if stride < 20 && count > 0 {
+                    let attributes = usize::from(u16_at(chunk, header + 12)?);
+                    if stride < 20 && attributes > 0 {
                         return Err(Error("ukuran atribut rusak"));
                     }
-                    let mut attributes = Vec::new();
-                    for index in 0..count {
-                        let at = start + index * stride;
-                        let name_index = u32_at(chunk, at + 4)?;
-                        let data_type = slice(chunk, at + 15, 1)?[0];
-                        let value = u32_at(chunk, at + 16)?;
-                        attributes.push(Attribute {
-                            namespace: optional(u32_at(chunk, at)?)?,
-                            name: string(name_index)?,
-                            resource_id: ids
-                                .get(name_index as usize)
-                                .copied()
-                                .filter(|&id| id != 0),
-                            raw: optional(u32_at(chunk, at + 8)?)?,
-                            value: typed(data_type, value, string)?,
-                        });
-                    }
-                    open.push(Node::Element(Element {
-                        name,
-                        line: line()?,
+                    let attributes = (0..attributes)
+                        .map(|index| {
+                            let at = start + index * stride;
+                            let attribute = RawAttribute {
+                                namespace: optional(at)?,
+                                name: required(at + 4)?,
+                                raw: optional(at + 8)?,
+                                kind: slice(chunk, at + 15, 1)?[0],
+                                data: u32_at(chunk, at + 16)?,
+                            };
+                            if attribute.kind == STRING_VALUE && attribute.data as usize >= count {
+                                return Err(Error("indeks string di luar pool"));
+                            }
+                            Ok(attribute)
+                        })
+                        .collect::<Result<_>>()?;
+                    Kind::Start(Tag {
+                        namespace: optional(header)?,
+                        name: required(header + 4)?,
                         attributes,
-                        children: Vec::new(),
-                    }));
+                        id: u16_at(chunk, header + 14)?,
+                        class: u16_at(chunk, header + 16)?,
+                        style: u16_at(chunk, header + 18)?,
+                    })
                 }
                 END_NAMESPACE | END_ELEMENT => {
-                    let node = open.pop();
-                    let matches = matches!(
-                        (&node, kind),
-                        (Some(Node::Namespace { .. }), END_NAMESPACE)
-                            | (Some(Node::Element(_)), END_ELEMENT)
-                    );
-                    let Some(node) = node.filter(|_| matches) else {
+                    if open.pop() != Some(kind) {
                         return Err(Error("penutup tidak cocok"));
-                    };
-                    children(&mut open, &mut nodes).push(node);
+                    }
+                    match kind {
+                        END_NAMESPACE => Kind::EndNamespace,
+                        _ => Kind::End {
+                            namespace: optional(header)?,
+                            name: required(header + 4)?,
+                        },
+                    }
                 }
-                TEXT => {
-                    let text = Node::Text(string(u32_at(chunk, header)?)?);
-                    children(&mut open, &mut nodes).push(text);
-                }
-                _ => {}
-            }
+                TEXT => Kind::Text(required(header)?),
+                _ => continue,
+            };
+            block.events.push(Event {
+                line: u32_at(chunk, 8)?,
+                kind: event,
+            });
         }
         if !open.is_empty() {
             return Err(Error("XML terpotong"));
+        }
+        Ok(block)
+    }
+
+    /// `None` untuk [`NO_STRING`].
+    pub fn string(&self, index: u32) -> Option<&Arc<str>> {
+        self.strings.get(index as usize)
+    }
+
+    /// ID resource atribut bernama `name`.
+    pub fn resource_id(&self, name: u32) -> Option<u32> {
+        self.ids.get(name as usize).copied().filter(|&id| id != 0)
+    }
+}
+
+impl Document {
+    pub fn parse(data: &[u8]) -> Result<Self> {
+        let block = Block::parse(data)?;
+        // Indeks sudah diperiksa `Block::parse`.
+        let text = |index: u32| block.string(index).cloned().unwrap_or_default();
+        let optional = |index: u32| block.string(index).cloned();
+        let mut open: Vec<Node> = Vec::new();
+        let mut nodes = Vec::new();
+        for event in &block.events {
+            let line = event.line;
+            match &event.kind {
+                Kind::StartNamespace { prefix, uri } => open.push(Node::Namespace {
+                    prefix: text(*prefix),
+                    uri: text(*uri),
+                    line,
+                    children: Vec::new(),
+                }),
+                Kind::Start(tag) => {
+                    let attributes = tag.attributes.iter().map(|attribute| {
+                        let string =
+                            |index| optional(index).ok_or(Error("indeks string di luar pool"));
+                        Ok(Attribute {
+                            namespace: optional(attribute.namespace),
+                            name: text(attribute.name),
+                            resource_id: block.resource_id(attribute.name),
+                            raw: optional(attribute.raw),
+                            value: typed(attribute.kind, attribute.data, string)?,
+                        })
+                    });
+                    open.push(Node::Element(Element {
+                        name: text(tag.name),
+                        line,
+                        attributes: attributes.collect::<Result<_>>()?,
+                        children: Vec::new(),
+                    }));
+                }
+                Kind::EndNamespace | Kind::End { .. } => {
+                    if let Some(node) = open.pop() {
+                        children(&mut open, &mut nodes).push(node);
+                    }
+                }
+                Kind::Text(index) => {
+                    let node = Node::Text(text(*index));
+                    children(&mut open, &mut nodes).push(node);
+                }
+            }
         }
         Ok(Self { nodes })
     }

@@ -31,11 +31,13 @@ fn write_apk_corpus(root: &Path) -> std::io::Result<()> {
     let corpus = root.join("corpus/apk_parse");
     fs::create_dir_all(&corpus)?;
     let apk = fs::read(root.join("../crates/orata-apk/tests/fixtures/contoh.apk"))?;
-    let archive = orata_apk::zip::Archive::parse(&apk).expect("contoh.apk");
-    for (index, name) in archive.names().enumerate() {
+    let mut archive = orata_apk::zip::Archive::new(std::io::Cursor::new(&apk)).expect("contoh.apk");
+    let names: Vec<String> = archive.names().map(str::to_owned).collect();
+    for (index, name) in names.iter().enumerate() {
         let content = archive.read(name, 1 << 20).expect("entri contoh.apk");
         fs::write(corpus.join(format!("entri-{index}")), content)?;
     }
+    drop(archive);
     fs::write(corpus.join("contoh.apk"), apk)
 }
 

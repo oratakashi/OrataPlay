@@ -1,8 +1,11 @@
 //! Central directory ZIP, entri `stored` dan `deflate`.
 //!
+//! Arsip dibaca lewat seek, jadi APK besar tidak perlu dimuat utuh.
+//!
 //! shortcut: ZIP64 ditolak; APK di atas 4 GiB atau 65535 entri belum ada.
 
 use std::collections::BTreeMap;
+use std::io::{Read, Seek, SeekFrom};
 
 use crate::{Error, Result, slice, u16_at, u32_at};
 
@@ -22,69 +25,105 @@ struct Entry {
 }
 
 #[derive(Debug)]
-pub struct Archive<'a> {
-    data: &'a [u8],
-    entries: BTreeMap<&'a str, Entry>,
+pub struct Archive<R> {
+    source: R,
+    length: u64,
+    entries: BTreeMap<String, Entry>,
 }
 
-impl<'a> Archive<'a> {
-    pub fn parse(data: &'a [u8]) -> Result<Self> {
-        let end = find_end(data)?;
-        let count = u16_at(data, end + 10)?;
-        let mut at = u32_at(data, end + 16)? as usize;
-        if count == u16::MAX || at == u32::MAX as usize {
+const IO: Error = Error("arsip tidak bisa dibaca");
+
+/// `length` byte mulai `offset`; ditolak sebelum dialokasikan kalau melewati akhir.
+fn fetch<R: Read + Seek>(source: &mut R, size: u64, offset: u64, length: usize) -> Result<Vec<u8>> {
+    let end = offset.checked_add(length as u64);
+    if end.is_none_or(|end| end > size) {
+        return Err(Error("data terpotong"));
+    }
+    source.seek(SeekFrom::Start(offset)).map_err(|_| IO)?;
+    let mut data = vec![0; length];
+    source.read_exact(&mut data).map_err(|_| IO)?;
+    Ok(data)
+}
+
+impl<R: Read + Seek> Archive<R> {
+    pub fn new(mut source: R) -> Result<Self> {
+        let length = source.seek(SeekFrom::End(0)).map_err(|_| IO)?;
+        // Catatan akhir ada di ekor, di depan komentar sepanjang paling banyak 64 KiB.
+        let size = length.min((END_SIZE + usize::from(u16::MAX)) as u64);
+        let tail = fetch(&mut source, length, length - size, size as usize)?;
+        let end = find_end(&tail)?;
+        let count = u16_at(&tail, end + 10)?;
+        let directory_size = u32_at(&tail, end + 12)?;
+        let directory = u32_at(&tail, end + 16)?;
+        if count == u16::MAX || directory == u32::MAX {
             return Err(Error("ZIP64 belum didukung"));
         }
+        let data = fetch(
+            &mut source,
+            length,
+            directory.into(),
+            directory_size as usize,
+        )?;
+        let mut at = 0;
         let mut entries = BTreeMap::new();
         for _ in 0..count {
-            if u32_at(data, at)? != CENTRAL {
+            if u32_at(&data, at)? != CENTRAL {
                 return Err(Error("central directory rusak"));
             }
-            if u16_at(data, at + 8)? & 1 != 0 {
+            if u16_at(&data, at + 8)? & 1 != 0 {
                 return Err(Error("entri terenkripsi"));
             }
             let entry = Entry {
-                method: u16_at(data, at + 10)?,
-                crc: u32_at(data, at + 16)?,
-                compressed: u32_at(data, at + 20)?,
-                size: u32_at(data, at + 24)?,
-                header: u32_at(data, at + 42)?,
+                method: u16_at(&data, at + 10)?,
+                crc: u32_at(&data, at + 16)?,
+                compressed: u32_at(&data, at + 20)?,
+                size: u32_at(&data, at + 24)?,
+                header: u32_at(&data, at + 42)?,
             };
-            let name_length = usize::from(u16_at(data, at + 28)?);
-            let skip = usize::from(u16_at(data, at + 30)?) + usize::from(u16_at(data, at + 32)?);
-            let name = slice(data, at + 46, name_length)?;
+            let name_length = usize::from(u16_at(&data, at + 28)?);
+            let skip = usize::from(u16_at(&data, at + 30)?) + usize::from(u16_at(&data, at + 32)?);
+            let name = slice(&data, at + 46, name_length)?;
             let name = std::str::from_utf8(name).map_err(|_| Error("nama entri bukan UTF-8"))?;
             // Dua entri bernama sama bisa dibaca berbeda oleh pemeriksa dan pemakai (SEC-08).
-            if entries.insert(name, entry).is_some() {
+            if entries.insert(name.to_owned(), entry).is_some() {
                 return Err(Error("nama entri ganda"));
             }
             at += 46 + name_length + skip;
         }
-        Ok(Self { data, entries })
+        Ok(Self {
+            source,
+            length,
+            entries,
+        })
     }
 
     /// Nama semua entri, terurut. Belum diperiksa sebagai path.
-    pub fn names(&self) -> impl Iterator<Item = &'a str> + '_ {
-        self.entries.keys().copied()
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.entries.keys().map(String::as_str)
     }
 
     /// Isi entri. Yang lebih besar dari `limit` byte ditolak sebelum dibuka.
-    pub fn read(&self, name: &str, limit: usize) -> Result<Vec<u8>> {
-        let entry = self.entries.get(name).ok_or(Error("entri tidak ada"))?;
+    pub fn read(&mut self, name: &str, limit: usize) -> Result<Vec<u8>> {
+        let entry = *self.entries.get(name).ok_or(Error("entri tidak ada"))?;
         let size = entry.size as usize;
         if size > limit {
             return Err(Error("entri melewati batas ukuran"));
         }
-        let header = entry.header as usize;
-        if u32_at(self.data, header)? != LOCAL {
+        let header = u64::from(entry.header);
+        let local = fetch(&mut self.source, self.length, header, 30)?;
+        if u32_at(&local, 0)? != LOCAL {
             return Err(Error("local header rusak"));
         }
-        let skip = usize::from(u16_at(self.data, header + 26)?)
-            + usize::from(u16_at(self.data, header + 28)?);
-        let stored = slice(self.data, header + 30 + skip, entry.compressed as usize)?;
+        let skip = u64::from(u16_at(&local, 26)?) + u64::from(u16_at(&local, 28)?);
+        let stored = fetch(
+            &mut self.source,
+            self.length,
+            header + 30 + skip,
+            entry.compressed as usize,
+        )?;
         let content = match entry.method {
-            0 => stored.to_vec(),
-            8 => miniz_oxide::inflate::decompress_to_vec_with_limit(stored, size)
+            0 => stored,
+            8 => miniz_oxide::inflate::decompress_to_vec_with_limit(&stored, size)
                 .map_err(|_| Error("deflate rusak"))?,
             _ => return Err(Error("metode kompresi tidak dikenal")),
         };

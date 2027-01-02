@@ -4,15 +4,18 @@
 //! shortcut: file APK dibuka VM sendiri (lihat `files.rs`), tabel dibaca seluruhnya, dan
 //! bag belum digabung dengan parent-nya (irisan style).
 
+use std::fs::File;
 use std::path::{Component, PathBuf};
 use std::sync::Arc;
 
 use orata_apk::config::Config;
 use orata_apk::table::{Data, Entry, Raw, Table};
+use orata_apk::xml::Block;
 use orata_apk::zip::Archive;
 
 use super::Exec;
 use super::thread::Cx;
+use super::xml_block::{self, Parser, XML_POOL};
 use crate::InvokeKind;
 use crate::heap::ObjRef;
 use crate::vm::Value;
@@ -25,6 +28,7 @@ const MAX_CHAIN: usize = 20;
 /// Jumlah `int` per elemen di `TypedArray`.
 const STYLE_ENTRIES: usize = 7;
 const MAX_TABLE: usize = 256 << 20;
+const MAX_XML: usize = 16 << 20;
 
 #[derive(Default)]
 pub(crate) struct Assets {
@@ -32,10 +36,13 @@ pub(crate) struct Assets {
     pub(crate) system: Option<PathBuf>,
     apks: Vec<Apk>,
     managers: Vec<Manager>,
+    pub(super) blocks: Vec<Option<Block>>,
+    pub(super) parsers: Vec<Option<Parser>>,
 }
 
 struct Apk {
     path: String,
+    archive: Archive<File>,
     table: Table,
 }
 
@@ -181,13 +188,14 @@ impl Assets {
     }
 }
 
-fn load(file: &std::path::Path) -> Result<Table, String> {
-    let data = std::fs::read(file).map_err(|error| error.to_string())?;
-    let archive = Archive::parse(&data).map_err(|error| error.to_string())?;
+fn load(file: &std::path::Path) -> Result<(Archive<File>, Table), String> {
+    let source = File::open(file).map_err(|error| error.to_string())?;
+    let mut archive = Archive::new(source).map_err(|error| error.to_string())?;
     let table = archive
         .read("resources.arsc", MAX_TABLE)
         .map_err(|error| error.to_string())?;
-    Table::parse(table).map_err(|error| error.to_string())
+    let table = Table::parse(table).map_err(|error| error.to_string())?;
+    Ok((archive, table))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -215,6 +223,8 @@ pub(super) enum Call {
     TypeName,
     EntryName,
     Identifier,
+    OpenXml,
+    OpenXmlAsset,
 }
 
 macro_rules! natives {
@@ -223,7 +233,7 @@ macro_rules! natives {
     };
 }
 
-const APK_NATIVES: [(&str, Call); 6] = natives![
+const APK_NATIVES: [(&str, Call); 7] = natives![
     "ApkAssets",
     (
         "nativeLoad:(ILjava/lang/String;ILandroid/content/res/loader/AssetsProvider;)J",
@@ -234,6 +244,7 @@ const APK_NATIVES: [(&str, Call); 6] = natives![
     ("nativeGetStringBlock:(J)J", StringBlock),
     ("nativeIsUpToDate:(J)I", UpToDate),
     ("nativeDestroy:(J)V", Nothing),
+    ("nativeOpenXml:(JLjava/lang/String;)J", OpenXml),
 ];
 
 const STRING_NATIVES: [(&str, Call); 4] = natives![
@@ -285,8 +296,9 @@ const MANAGER_NATIVES: [(&str, Call); 15] = natives![
     ),
 ];
 
-const IDENTIFIER_NATIVES: [(&str, Call); 1] = natives![
+const IDENTIFIER_NATIVES: [(&str, Call); 2] = natives![
     "AssetManager",
+    ("nativeOpenXmlAsset:(JILjava/lang/String;)J", OpenXmlAsset),
     (
         "nativeGetResourceIdentifier:(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)I",
         Identifier
@@ -294,7 +306,7 @@ const IDENTIFIER_NATIVES: [(&str, Call); 1] = natives![
 ];
 
 pub(super) const NATIVES: &[(&str, Call)] = &{
-    let mut all = [("", Call::Nothing); 26];
+    let mut all = [("", Call::Nothing); 28];
     let groups: [&[(&str, Call)]; 4] = [
         &APK_NATIVES,
         &STRING_NATIVES,
@@ -337,12 +349,31 @@ impl Cx<'_, '_, '_, '_> {
             // Pool string sebuah APK memakai handle APK-nya.
             Call::StringBlock => number(handle as u64),
             Call::StringCount => {
-                let count = self.apk(handle)?.table.string_count();
+                let count = match self.xml_pool(handle) {
+                    Some(block) => block.strings.len(),
+                    None => self.apk(handle)?.table.string_count(),
+                };
                 number(count as u64)
             }
             Call::StringAt => {
-                let found = self.apk(handle)?.table.string(id);
+                let found = match self.xml_pool(handle) {
+                    Some(block) => block.string(id).cloned(),
+                    None => self.apk(handle)?.table.string(id),
+                };
                 self.optional_string(found.as_deref())
+            }
+            Call::OpenXml => {
+                self.apk(handle)?;
+                self.open_xml(&[handle - 1], object(2))
+            }
+            Call::OpenXmlAsset => {
+                let apks = self.manager(handle)?.apks.clone();
+                // Cookie 0 berarti APK mana pun, dari yang dimuat belakangan.
+                let apks: Vec<usize> = match word(2) as usize {
+                    0 => apks.into_iter().rev().collect(),
+                    cookie => apks.get(cookie - 1).copied().into_iter().collect(),
+                };
+                self.open_xml(&apks, object(3))
             }
             Call::Create => {
                 let managers = &mut self.vm().machine.assets.managers;
@@ -540,19 +571,48 @@ impl Cx<'_, '_, '_, '_> {
         if let Some(at) = loaded {
             return Ok((at as u64 + 1, ObjRef::NULL));
         }
-        let table = match assets.host_path(&path) {
+        let loaded = match assets.host_path(&path) {
             Some(file) => load(&file),
             None => Err("tidak ada folder image (--system)".to_owned()),
         };
-        match table {
-            Ok(table) => {
-                assets.apks.push(Apk { path, table });
+        match loaded {
+            Ok((archive, table)) => {
+                assets.apks.push(Apk {
+                    path,
+                    archive,
+                    table,
+                });
                 Ok((assets.apks.len() as u64, ObjRef::NULL))
             }
             Err(error) => {
                 let message = format!("{path}: {error}");
                 Err(self.throw("Ljava/io/IOException;", Some(message)))
             }
+        }
+    }
+
+    fn xml_pool(&mut self, handle: usize) -> Option<&Block> {
+        let handle = (handle as u64).checked_sub(XML_POOL)? as usize;
+        let blocks = &self.vm().machine.assets.blocks;
+        blocks.get(handle.checked_sub(1)?)?.as_ref()
+    }
+
+    /// XML `path` dari APK pertama di `apks` yang punya.
+    fn open_xml(&mut self, apks: &[usize], path: ObjRef) -> Exec<(u64, ObjRef)> {
+        let path = self.present(path)?;
+        let path = String::from_utf16_lossy(&self.units(path)?);
+        let assets = &mut self.vm().machine.assets;
+        let found = apks.iter().find_map(|&apk| {
+            let archive = &mut assets.apks.get_mut(apk)?.archive;
+            archive.read(&path, MAX_XML).ok()
+        });
+        let block = found.and_then(|data| Block::parse(&data).ok());
+        match block {
+            Some(block) => {
+                let handle = xml_block::insert(&mut assets.blocks, block);
+                Ok((handle as u64, ObjRef::NULL))
+            }
+            None => Err(self.throw("Ljava/io/FileNotFoundException;", Some(path))),
         }
     }
 

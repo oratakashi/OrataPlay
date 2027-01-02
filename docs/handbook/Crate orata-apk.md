@@ -11,6 +11,8 @@ Membaca isi APK. Semua isinya tidak tepercaya, dan crate ini `#![forbid(unsafe_c
 - `zip`: central directory, entri `stored` dan `deflate` (lewat `miniz_oxide`). `read` meminta batas ukuran, dan memeriksa panjang serta CRC-32. Nama entri ganda, entri terenkripsi, dan ZIP64 ditolak.
 - `xml`: binary XML menjadi pohon namespace, elemen, dan teks, dengan nilai atribut bertipe. Kedalaman dan isi pool string dibatasi.
 
+- `xml::Block`: binary XML sebagai deret event yang menyimpan indeks string, dipakai VM untuk `XmlBlock`. `Document` (pohon) dibangun di atasnya.
+- `zip::Archive` membaca lewat seek, jadi APK tidak dimuat utuh ke memori.
 - `table`: byte `resources.arsc` disimpan apa adanya, dan string serta entri dibaca saat diminta. Isinya package, tipe, dan entri per konfigurasi, termasuk style, array, dan plurals. `get` memilih nilai untuk sebuah perangkat, `resolve` mengikuti referensi, dan `name` memberi `tipe/nama`.
 - `config`: `ResTable_config`, dengan aturan cocok dan lebih baik yang mengikuti `ResourceTypes.cpp`. Tanpa data CLDR, jadi pemilihan region dan script lebih sederhana daripada Android.
 
