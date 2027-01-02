@@ -38,3 +38,12 @@ Pemotongan baris (`StaticLayout`), transformasi canvas, dan pemilihan font menur
 - `Paint` bisa mengukur teks (`measureText`, `ascent`, `descent`) dan `Canvas.drawText` menggambarnya dengan Roboto dari image. Tes `Text`.
 - Skia di Windows memberi ascent -104,79 (metrik `OS/2`); Android -92,77 (`hhea`). Sekarang dibaca dari `hhea`.
 - Belum: `Typeface` (semua teks Roboto Regular), shaping, pemotongan baris, `drawText` untuk `char[]`, lebar per karakter, transformasi canvas, dan clip.
+
+## Irisan 3: transformasi dan clip, rencana (2027-01-02)
+
+Sebelum menulis kode. `View` menggambar anaknya dengan `save`, `translate`, `clipRect`, lalu `restore`, jadi itu yang dikerjakan: juga `scale`, `rotate`, dan `skew`. `orata-graphics` menyimpan urutan operasinya dan memutarnya ulang ke Skia saat menggambar.
+
+### Irisan 3 selesai (2027-01-02)
+
+- `save`, `restore`, `restoreToCount`, `translate`, `scale`, `rotate`, `skew`, `clipRect`, serta lebar dan tinggi canvas. Tes `Transform`.
+- Belum: `concat` dan `setMatrix` (butuh `Matrix` sungguhan), `clipPath`, `quickReject`, dan `saveLayer`.
