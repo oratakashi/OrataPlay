@@ -772,7 +772,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         Nothing
     ),
     ("Landroid/graphics/Paint", "nSetTextScaleX:(JF)V", Nothing),
-    ("Landroid/graphics/Paint", "nSetTextSize:(JF)V", Nothing),
     ("Landroid/graphics/Paint", "nSetTextSkewX:(JF)V", Nothing),
     ("Landroid/graphics/Paint", "nSetTypeface:(JJ)V", Nothing),
     (

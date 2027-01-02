@@ -150,7 +150,16 @@ fn platform_programs_on_core_oj() {
     match std::env::var_os("ORATA_SYSTEM") {
         // `run` membaca `ORATA_SYSTEM` sendiri.
         Some(_) => classes.extend([
-            "Res", "Xml", "Theme", "App", "Services", "Icu", "Launch", "Draw",
+            "Res",
+            "Xml",
+            "Theme",
+            "App",
+            "Services",
+            "Icu",
+            "Launch",
+            "Draw",
+            "Text",
+            "Transform",
         ]),
         None => {
             eprintln!(

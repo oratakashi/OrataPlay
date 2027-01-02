@@ -2,13 +2,85 @@
 
 #![forbid(unsafe_code)]
 
-use skia_safe::{AlphaType, BlendMode, Color, ColorType, ImageInfo, Paint, Rect, surfaces};
+use std::cell::RefCell;
+
+use skia_safe::{
+    AlphaType, BlendMode, ClipOp, Color, ColorType, Data, FontHinting, FontMgr, ImageInfo, Paint,
+    Rect, Typeface, surfaces,
+};
 
 /// Warna ARGB tanpa premultiply, seperti `android.graphics.Color`.
 pub type Argb = u32;
 
 /// Ukuran bitmap terbesar. Nilainya datang dari aplikasi.
 const LIMIT: usize = 256 << 20;
+
+/// Isi satu berkas font. Skia memprosesnya sekali per thread.
+pub struct Font {
+    data: Vec<u8>,
+    face: u64,
+}
+
+thread_local! {
+    /// `Typeface` Skia tidak boleh pindah thread, jadi disimpan di sini menurut isi font.
+    static FACES: RefCell<Vec<(u64, Typeface)>> = const { RefCell::new(Vec::new()) };
+}
+
+impl Font {
+    /// `None` kalau berkasnya bukan font yang dikenal Skia.
+    pub fn new(data: Vec<u8>) -> Option<Self> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let face = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let font = Self { data, face };
+        font.typeface().map(|_| font)
+    }
+
+    fn typeface(&self) -> Option<Typeface> {
+        FACES.with_borrow_mut(|faces| {
+            if let Some((_, face)) = faces.iter().find(|(id, _)| *id == self.face) {
+                return Some(face.clone());
+            }
+            let face = FontMgr::new().new_from_data(Data::new_copy(&self.data), None)?;
+            faces.push((self.face, face.clone()));
+            Some(face)
+        })
+    }
+
+    /// Ukuran seperti Android: tanpa hinting, metrik linear.
+    fn sized(&self, size: f32) -> Option<skia_safe::Font> {
+        let mut font = skia_safe::Font::from_typeface(self.typeface()?, size);
+        font.set_subpixel(true)
+            .set_linear_metrics(true)
+            .set_hinting(FontHinting::None);
+        Some(font)
+    }
+
+    /// Jarak dari garis dasar ke atas (negatif) dan ke bawah, untuk ukuran `size`.
+    ///
+    /// Dari tabel `hhea`, seperti Android. DirectWrite memberi metrik `OS/2`, yang lebih tinggi.
+    pub fn ascent_descent(&self, size: f32) -> (f32, f32) {
+        let hhea = || {
+            let face = self.typeface()?;
+            let per_em = f32::from(u16::try_from(face.units_per_em()?).ok()?);
+            let mut values = [0; 8];
+            // `ascender` dan `descender` ada di offset 4 dan 6, dua byte big-endian.
+            let tag = u32::from_be_bytes(*b"hhea");
+            if face.get_table_data(tag, &mut values) != values.len() {
+                return None;
+            }
+            let [_, _, _, _, a0, a1, d0, d1] = values;
+            let scaled = |high, low| f32::from(i16::from_be_bytes([high, low])) * size / per_em;
+            Some((-scaled(a0, a1), -scaled(d0, d1)))
+        };
+        hhea().unwrap_or((0.0, 0.0))
+    }
+
+    /// Lebar maju `text`. shortcut: tanpa shaping, jadi tanpa kerning dan ligatur.
+    pub fn advance(&self, text: &str, size: f32) -> f32 {
+        self.sized(size)
+            .map_or(0.0, |font| font.measure_str(text, None).0)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blend {
@@ -23,6 +95,90 @@ impl Blend {
             Self::Clear => BlendMode::Clear,
             Self::Src => BlendMode::Src,
             Self::SrcOver => BlendMode::SrcOver,
+        }
+    }
+}
+
+/// Satu perubahan transformasi atau clip pada canvas.
+#[derive(Debug, Clone, Copy)]
+pub enum Op {
+    Translate(f32, f32),
+    Scale(f32, f32),
+    /// Derajat, searah jarum jam.
+    Rotate(f32),
+    Skew(f32, f32),
+    /// `rect` berurutan kiri, atas, kanan, bawah. `outside` menyisakan bagian di luarnya.
+    Clip {
+        rect: [f32; 4],
+        outside: bool,
+    },
+}
+
+/// Transformasi dan clip sebuah canvas, berupa urutan operasi yang diputar ulang ke Skia
+/// setiap menggambar.
+#[derive(Debug, Default)]
+pub struct State {
+    ops: Vec<Op>,
+    /// Panjang `ops` saat tiap `save`.
+    saves: Vec<usize>,
+}
+
+impl State {
+    pub fn push(&mut self, op: Op) {
+        self.ops.push(op);
+    }
+
+    /// Jumlah tingkat, mulai 1, seperti `Canvas.getSaveCount`.
+    pub fn count(&self) -> usize {
+        self.saves.len() + 1
+    }
+
+    /// Mengembalikan jumlah sebelum `save`.
+    pub fn save(&mut self) -> usize {
+        self.saves.push(self.ops.len());
+        self.saves.len()
+    }
+
+    /// `false` kalau tidak ada yang bisa dipulihkan.
+    pub fn restore(&mut self) -> bool {
+        let saved = self.saves.pop();
+        if let Some(length) = saved {
+            self.ops.truncate(length);
+        }
+        saved.is_some()
+    }
+
+    pub fn restore_to(&mut self, count: usize) {
+        while self.count() > count.max(1) && self.restore() {}
+    }
+
+    fn apply(&self, canvas: &skia_safe::Canvas) {
+        for &op in &self.ops {
+            match op {
+                Op::Translate(x, y) => {
+                    canvas.translate((x, y));
+                }
+                Op::Scale(x, y) => {
+                    canvas.scale((x, y));
+                }
+                Op::Rotate(degrees) => {
+                    canvas.rotate(degrees, None);
+                }
+                Op::Skew(x, y) => {
+                    canvas.skew((x, y));
+                }
+                Op::Clip {
+                    rect: [left, top, right, bottom],
+                    outside,
+                } => {
+                    let how = if outside {
+                        ClipOp::Difference
+                    } else {
+                        ClipOp::Intersect
+                    };
+                    canvas.clip_rect(Rect::new(left, top, right, bottom), how, false);
+                }
+            }
         }
     }
 }
@@ -55,7 +211,18 @@ impl Bitmap {
         })
     }
 
-    fn draw(&mut self, draw: impl FnOnce(&skia_safe::Canvas)) {
+    pub fn size(&self) -> (i32, i32) {
+        (self.width, self.height)
+    }
+
+    /// `false` kalau clip sudah tidak menyisakan apa pun.
+    pub fn has_clip(&mut self, state: &State) -> bool {
+        let mut left = false;
+        self.draw(state, |canvas| left = !canvas.is_clip_empty());
+        left
+    }
+
+    fn draw(&mut self, state: &State, draw: impl FnOnce(&skia_safe::Canvas)) {
         let info = info(
             (self.width, self.height),
             ColorType::RGBA8888,
@@ -63,28 +230,56 @@ impl Bitmap {
         );
         let row = self.width as usize * 4;
         if let Some(mut surface) = surfaces::wrap_pixels(&info, &mut self.pixels, row, None) {
-            draw(surface.canvas());
+            let canvas = surface.canvas();
+            state.apply(canvas);
+            draw(canvas);
         }
     }
 
     /// Mengisi seluruh bitmap.
-    pub fn draw_color(&mut self, color: Argb, blend: Blend) {
+    pub fn draw_color(&mut self, state: &State, color: Argb, blend: Blend) {
         let mut paint = Paint::default();
         paint
             .set_color(Color::new(color))
             .set_blend_mode(blend.skia());
-        self.draw(|canvas| {
+        self.draw(state, |canvas| {
             canvas.draw_paint(&paint);
         });
     }
 
     /// `rect` berurutan kiri, atas, kanan, bawah.
-    pub fn fill_rect(&mut self, [left, top, right, bottom]: [f32; 4], color: Argb, smooth: bool) {
+    pub fn fill_rect(
+        &mut self,
+        state: &State,
+        [left, top, right, bottom]: [f32; 4],
+        color: Argb,
+        smooth: bool,
+    ) {
         let mut paint = Paint::default();
         paint.set_color(Color::new(color)).set_anti_alias(smooth);
         let rect = Rect::new(left, top, right, bottom);
-        self.draw(|canvas| {
+        self.draw(state, |canvas| {
             canvas.draw_rect(rect, &paint);
+        });
+    }
+
+    /// Menggambar `text` dengan garis dasar mulai di `(x, y)`.
+    pub fn draw_text(
+        &mut self,
+        state: &State,
+        text: &str,
+        (x, y): (f32, f32),
+        font: &Font,
+        size: f32,
+        color: Argb,
+    ) {
+        let Some(font) = font.sized(size) else {
+            return;
+        };
+        let mut paint = Paint::default();
+        paint.set_color(Color::new(color)).set_anti_alias(true);
+        self.draw(state, |canvas| {
+            canvas.draw_str(text, (x, y), &font, &paint);
         });
     }
 
@@ -116,12 +311,13 @@ mod tests {
     #[test]
     fn a_rect_covers_only_its_area() {
         let mut bitmap = Bitmap::new(4, 4).unwrap();
-        bitmap.draw_color(0xFF00_00FF, Blend::SrcOver);
-        bitmap.fill_rect([1.0, 1.0, 3.0, 3.0], 0x80FF_0000, true);
+        let state = State::default();
+        bitmap.draw_color(&state, 0xFF00_00FF, Blend::SrcOver);
+        bitmap.fill_rect(&state, [1.0, 1.0, 3.0, 3.0], 0x80FF_0000, true);
         assert_eq!(bitmap.pixel(0, 0), Some(0xFF00_00FF));
         assert_eq!(bitmap.pixel(2, 2), Some(0xFF80_007F));
         assert_eq!(bitmap.pixel(4, 0), None);
-        bitmap.draw_color(0, Blend::Clear);
+        bitmap.draw_color(&state, 0, Blend::Clear);
         assert_eq!(bitmap.pixel(2, 2), Some(0));
         assert!(Bitmap::new(0, 1).is_none());
         assert!(Bitmap::new(1 << 20, 1 << 20).is_none());

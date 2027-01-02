@@ -1,0 +1,12 @@
+10x10
+1 2
+1
+ffff0000
+ffffffff
+true
+ff0000ff
+ffffffff
+ff00ff00
+ffffffff
+false
+1
