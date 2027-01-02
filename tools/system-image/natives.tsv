@@ -401,7 +401,7 @@ belum	-	Landroid/graphics/BaseCanvas;.nDrawPoints:(J[FIIJ)V
 ada	-	Landroid/graphics/BaseCanvas;.nDrawRect:(JFFFFJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawRegion:(JJJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawRoundRect:(JFFFFFFJ)V
-belum	-	Landroid/graphics/BaseCanvas;.nDrawText:(JLjava/lang/String;IIFFIJ)V
+ada	-	Landroid/graphics/BaseCanvas;.nDrawText:(JLjava/lang/String;IIFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawText:(J[CIIFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextOnPath:(JLjava/lang/String;JFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextOnPath:(J[CIIJFFIJ)V
@@ -804,11 +804,11 @@ belum	-	Landroid/graphics/NinePatch;.nativeFinalize:(J)V
 belum	-	Landroid/graphics/NinePatch;.nativeGetTransparentRegion:(JJLandroid/graphics/Rect;)J
 belum	-	Landroid/graphics/NinePatch;.validateNinePatchChunk:([B)J
 belum	-	Landroid/graphics/Paint;.nAddFontVariationToBuilder:(JIF)V
-belum	-	Landroid/graphics/Paint;.nAscent:(J)F
+ada	-	Landroid/graphics/Paint;.nAscent:(J)F
 belum	-	Landroid/graphics/Paint;.nBreakText:(JLjava/lang/String;ZFI[F)I
 belum	-	Landroid/graphics/Paint;.nBreakText:(J[CIIFI[F)I
 belum	-	Landroid/graphics/Paint;.nCreateFontVariationBuilder:(I)J
-belum	-	Landroid/graphics/Paint;.nDescent:(J)F
+ada	-	Landroid/graphics/Paint;.nDescent:(J)F
 belum	-	Landroid/graphics/Paint;.nEqualsForTextMeasurement:(JJ)Z
 belum	-	Landroid/graphics/Paint;.nGetCharArrayBounds:(J[CIIILandroid/graphics/Rect;)V
 belum	-	Landroid/graphics/Paint;.nGetElegantTextHeight:(J)I
@@ -835,7 +835,7 @@ belum	-	Landroid/graphics/Paint;.nGetStrokeJoin:(J)I
 belum	-	Landroid/graphics/Paint;.nGetStrokeMiter:(J)F
 belum	-	Landroid/graphics/Paint;.nGetStrokeWidth:(J)F
 belum	-	Landroid/graphics/Paint;.nGetStyle:(J)I
-belum	-	Landroid/graphics/Paint;.nGetTextAdvances:(JLjava/lang/String;IIIII[FI)F
+ada	-	Landroid/graphics/Paint;.nGetTextAdvances:(JLjava/lang/String;IIIII[FI)F
 belum	-	Landroid/graphics/Paint;.nGetTextAdvances:(J[CIIIII[FI)F
 belum	-	Landroid/graphics/Paint;.nGetTextAlign:(J)I
 belum	-	Landroid/graphics/Paint;.nGetTextPath:(JILjava/lang/String;IIFFJ)V
@@ -843,7 +843,7 @@ belum	-	Landroid/graphics/Paint;.nGetTextPath:(JI[CIIFFJ)V
 belum	-	Landroid/graphics/Paint;.nGetTextRunCursor:(JLjava/lang/String;IIIII)I
 belum	-	Landroid/graphics/Paint;.nGetTextRunCursor:(J[CIIIII)I
 belum	-	Landroid/graphics/Paint;.nGetTextScaleX:(J)F
-belum	-	Landroid/graphics/Paint;.nGetTextSize:(J)F
+ada	-	Landroid/graphics/Paint;.nGetTextSize:(J)F
 belum	-	Landroid/graphics/Paint;.nGetTextSkewX:(J)F
 belum	-	Landroid/graphics/Paint;.nGetUnderlinePosition:(J)F
 belum	-	Landroid/graphics/Paint;.nGetUnderlineThickness:(J)F

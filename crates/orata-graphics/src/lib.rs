@@ -2,13 +2,85 @@
 
 #![forbid(unsafe_code)]
 
-use skia_safe::{AlphaType, BlendMode, Color, ColorType, ImageInfo, Paint, Rect, surfaces};
+use std::cell::RefCell;
+
+use skia_safe::{
+    AlphaType, BlendMode, Color, ColorType, Data, FontHinting, FontMgr, ImageInfo, Paint, Rect,
+    Typeface, surfaces,
+};
 
 /// Warna ARGB tanpa premultiply, seperti `android.graphics.Color`.
 pub type Argb = u32;
 
 /// Ukuran bitmap terbesar. Nilainya datang dari aplikasi.
 const LIMIT: usize = 256 << 20;
+
+/// Isi satu berkas font. Skia memprosesnya sekali per thread.
+pub struct Font {
+    data: Vec<u8>,
+    face: u64,
+}
+
+thread_local! {
+    /// `Typeface` Skia tidak boleh pindah thread, jadi disimpan di sini menurut isi font.
+    static FACES: RefCell<Vec<(u64, Typeface)>> = const { RefCell::new(Vec::new()) };
+}
+
+impl Font {
+    /// `None` kalau berkasnya bukan font yang dikenal Skia.
+    pub fn new(data: Vec<u8>) -> Option<Self> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let face = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let font = Self { data, face };
+        font.typeface().map(|_| font)
+    }
+
+    fn typeface(&self) -> Option<Typeface> {
+        FACES.with_borrow_mut(|faces| {
+            if let Some((_, face)) = faces.iter().find(|(id, _)| *id == self.face) {
+                return Some(face.clone());
+            }
+            let face = FontMgr::new().new_from_data(Data::new_copy(&self.data), None)?;
+            faces.push((self.face, face.clone()));
+            Some(face)
+        })
+    }
+
+    /// Ukuran seperti Android: tanpa hinting, metrik linear.
+    fn sized(&self, size: f32) -> Option<skia_safe::Font> {
+        let mut font = skia_safe::Font::from_typeface(self.typeface()?, size);
+        font.set_subpixel(true)
+            .set_linear_metrics(true)
+            .set_hinting(FontHinting::None);
+        Some(font)
+    }
+
+    /// Jarak dari garis dasar ke atas (negatif) dan ke bawah, untuk ukuran `size`.
+    ///
+    /// Dari tabel `hhea`, seperti Android. DirectWrite memberi metrik `OS/2`, yang lebih tinggi.
+    pub fn ascent_descent(&self, size: f32) -> (f32, f32) {
+        let hhea = || {
+            let face = self.typeface()?;
+            let per_em = f32::from(u16::try_from(face.units_per_em()?).ok()?);
+            let mut values = [0; 8];
+            // `ascender` dan `descender` ada di offset 4 dan 6, dua byte big-endian.
+            let tag = u32::from_be_bytes(*b"hhea");
+            if face.get_table_data(tag, &mut values) != values.len() {
+                return None;
+            }
+            let [_, _, _, _, a0, a1, d0, d1] = values;
+            let scaled = |high, low| f32::from(i16::from_be_bytes([high, low])) * size / per_em;
+            Some((-scaled(a0, a1), -scaled(d0, d1)))
+        };
+        hhea().unwrap_or((0.0, 0.0))
+    }
+
+    /// Lebar maju `text`. shortcut: tanpa shaping, jadi tanpa kerning dan ligatur.
+    pub fn advance(&self, text: &str, size: f32) -> f32 {
+        self.sized(size)
+            .map_or(0.0, |font| font.measure_str(text, None).0)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blend {
@@ -85,6 +157,25 @@ impl Bitmap {
         let rect = Rect::new(left, top, right, bottom);
         self.draw(|canvas| {
             canvas.draw_rect(rect, &paint);
+        });
+    }
+
+    /// Menggambar `text` dengan garis dasar mulai di `(x, y)`.
+    pub fn draw_text(
+        &mut self,
+        text: &str,
+        (x, y): (f32, f32),
+        font: &Font,
+        size: f32,
+        color: Argb,
+    ) {
+        let Some(font) = font.sized(size) else {
+            return;
+        };
+        let mut paint = Paint::default();
+        paint.set_color(Color::new(color)).set_anti_alias(true);
+        self.draw(|canvas| {
+            canvas.draw_str(text, (x, y), &font, &paint);
         });
     }
 
