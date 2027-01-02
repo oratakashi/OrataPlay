@@ -4,9 +4,13 @@
 //! melewati alokasi kecuali sudah ada di register atau di handle.
 
 mod arith;
+mod charset;
+mod core;
 mod handles;
 mod lang;
 mod monitor;
+mod os;
+mod reflect;
 mod thread;
 mod throw;
 
@@ -97,12 +101,17 @@ enum Native {
     IsInterrupted,
     Interrupted,
     CurrentThread,
+    Status,
     Sleep,
     Yield,
     Lookup,
     FindVarHandle,
     FindStaticVarHandle,
     Lang(lang::Lang),
+    Core(core::Core),
+    Reflect(reflect::Reflect),
+    Os(os::Os),
+    Icu(charset::Icu),
 }
 
 /// Nama lengkap native method yang sudah dimiliki VM.
@@ -136,6 +145,17 @@ fn natives() -> NativeRegistry<Native> {
         ),
         ("Thread", "sleep:(J)V", Native::Sleep),
         ("Thread", "yield:()V", Native::Yield),
+        // Nama `core-oj`.
+        ("Object", "wait:(JI)V", Native::Wait),
+        (
+            "Thread",
+            "nativeCreate:(Ljava/lang/Thread;JZ)V",
+            Native::Start,
+        ),
+        ("Thread", "interrupt0:()V", Native::Interrupt),
+        ("Thread", "nativeGetStatus:(Z)I", Native::Status),
+        ("Thread", "sleep:(Ljava/lang/Object;JI)V", Native::Sleep),
+        ("Thread", "yield0:()V", Native::Yield),
     ] {
         registry.register(format!("Ljava/lang/{class};.{name}"), native);
     }
@@ -154,6 +174,48 @@ fn natives() -> NativeRegistry<Native> {
     }
     for (name, native) in lang::NATIVES {
         registry.register(*name, Native::Lang(*native));
+    }
+    // Nama `core-oj` untuk native yang sama.
+    for (name, native) in [
+        (
+            "Ljava/lang/Object;.identityHashCodeNative:(Ljava/lang/Object;)I",
+            lang::Lang::IdentityHash,
+        ),
+        (
+            "Ljava/lang/Class;.getNameNative:()Ljava/lang/String;",
+            lang::Lang::ClassName,
+        ),
+        (
+            "Ljava/lang/reflect/Array;.createObjectArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
+            lang::Lang::NewArray,
+        ),
+        (
+            "Ljava/lang/Object;.internalClone:()Ljava/lang/Object;",
+            lang::Lang::Clone,
+        ),
+        ("Ljava/lang/Runtime;.nativeExit:(I)V", lang::Lang::Exit),
+    ] {
+        registry.register(name, Native::Lang(native));
+    }
+    for (name, native) in [
+        core::NATIVES,
+        core::CHARACTER,
+        core::STRING,
+        core::UNSAFE,
+        core::ACCESSORS,
+    ]
+    .concat()
+    {
+        registry.register(name, Native::Core(native));
+    }
+    for (name, native) in reflect::NATIVES {
+        registry.register(*name, Native::Reflect(*native));
+    }
+    for (name, native) in os::NATIVES {
+        registry.register(*name, Native::Os(*native));
+    }
+    for (name, native) in charset::NATIVES {
+        registry.register(*name, Native::Icu(*native));
     }
     registry
 }
@@ -175,6 +237,7 @@ pub(crate) struct Machine<'a> {
     types: HashMap<(ClassId, u32), ClassId>,
     bound: HashMap<MethodRef, Native>,
     registry: NativeRegistry<Native>,
+    converters: Vec<charset::Converter>,
 }
 
 impl Machine<'_> {
@@ -193,6 +256,7 @@ impl Machine<'_> {
             types: HashMap::new(),
             bound: HashMap::new(),
             registry: natives(),
+            converters: Vec::new(),
         }
     }
 
@@ -667,8 +731,9 @@ impl<'a> Cx<'_, '_, '_, 'a> {
             && vm.linker.method_name(method).contains(".<init>")
     }
 
-    /// `String.<init>` dijalankan sebagai `String.create` berparameter sama, lalu semua
-    /// register yang memegang placeholder diganti hasilnya.
+    /// `String.<init>` dijalankan sebagai factory berparameter sama (`String.create` di core
+    /// library mini, `StringFactory` di `core-oj`), lalu semua register yang memegang
+    /// placeholder diganti hasilnya.
     fn construct_string(&mut self, init: MethodRef, values: &[(u32, ObjRef)]) -> Exec {
         let vm = self.vm();
         let proto = String::from_utf8_lossy(vm.linker.proto(init)).into_owned();
@@ -678,10 +743,9 @@ impl<'a> Cx<'_, '_, '_, 'a> {
             .linker
             .lookup_signature("create", &create)
             .and_then(|sig| vm.linker.class(string).declared_methods.get(&sig).copied());
-        let Some(create) = found else {
-            let name = vm.linker.method_name(init);
-            let error = LinkError::new(ErrorKind::NoSuchMethod, name);
-            return Err(self.raise(error.into()));
+        let create = match found {
+            Some(create) => create,
+            None => self.string_factory(init, &create)?,
         };
         let placeholder = values.first().map_or(ObjRef::NULL, |&(_, object)| object);
         self.call(create, values.get(1..).unwrap_or_default())?;
@@ -696,6 +760,30 @@ impl<'a> Cx<'_, '_, '_, 'a> {
         }
         self.advance(3);
         self.safepoint()
+    }
+
+    /// Method `StringFactory` yang menggantikan konstruktor `String`, dipilih dari tipe
+    /// parameter pertamanya seperti di ART.
+    fn string_factory(&mut self, init: MethodRef, proto: &str) -> Exec<MethodRef> {
+        let name = match proto.strip_prefix('(').unwrap_or_default() {
+            rest if rest.starts_with(')') => "newEmptyString",
+            rest if rest.starts_with("[B") => "newStringFromBytes",
+            rest if rest.starts_with("[C") || rest.starts_with("II[C") => "newStringFromChars",
+            rest if rest.starts_with("[I") => "newStringFromCodePoints",
+            rest if rest.starts_with("Ljava/lang/StringBuffer;") => "newStringFromStringBuffer",
+            rest if rest.starts_with("Ljava/lang/StringBuilder;") => "newStringFromStringBuilder",
+            _ => "newStringFromString",
+        };
+        let factory = self.boot_class("Ljava/lang/StringFactory;")?;
+        self.ensure_initialized(factory)?;
+        let linker = &self.vm().linker;
+        let found = linker
+            .lookup_signature(name, proto)
+            .and_then(|sig| linker.class(factory).declared_methods.get(&sig).copied());
+        let missing = || LinkError::new(ErrorKind::NoSuchMethod, linker.method_name(init));
+        found
+            .ok_or_else(missing)
+            .map_err(|error| self.raise(error.into()))
     }
 
     // Field dan array.

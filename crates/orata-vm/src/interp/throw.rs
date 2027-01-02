@@ -67,6 +67,18 @@ impl Cx<'_, '_, '_, '_> {
 
     /// `exception` harus sudah menjadi root.
     pub(super) fn fill_in_stack_trace(&mut self, exception: ObjRef) -> Result<(), VmError> {
+        let array = self.backtrace()?;
+        let vm = self.vm();
+        let field = vm.known.backtrace;
+        vm.scope(|vm| {
+            let array = vm.local(array);
+            let object = vm.local(exception);
+            vm.set_field(object, field, Value::Reference(array))
+        })
+    }
+
+    /// `int[]` berisi pasangan method dan posisi instruksi. Belum menjadi root.
+    pub(super) fn backtrace(&mut self) -> Result<ObjRef, VmError> {
         let mut trace = Vec::new();
         let frames: Vec<(MethodRef, u32)> = self
             .stack()
@@ -77,23 +89,22 @@ impl Cx<'_, '_, '_, '_> {
             .collect();
         let vm = self.vm();
         let linker = &vm.linker;
-        // Konstruktor milik exception itu sendiri tidak ikut.
+        // Konstruktor dan `fillInStackTrace` milik exception itu sendiri tidak ikut.
         let own = frames.iter().take_while(|(method, _)| {
             let class = linker.method(*method).class;
-            linker.is_constructor(*method) && linker.is_assignable(class, vm.known.throwable)
+            (linker.is_constructor(*method) || linker.simple_name(*method) == "fillInStackTrace")
+                && linker.is_assignable(class, vm.known.throwable)
         });
         for &(method, pc) in frames.iter().skip(own.count()).take(MAX_TRACE) {
             trace.extend([method.index() as i32, pc as i32]);
         }
-        let backtrace = vm.known.backtrace;
         vm.scope(|vm| {
             let ints = vm.linker.load_class(Linker::BOOT, "[I")?;
             let array = vm.new_array(ints, trace.len() as i32)?;
             for (index, &value) in (0..).zip(&trace) {
                 vm.array_set(array, index, Value::Int(value))?;
             }
-            let object = vm.local(exception);
-            vm.set_field(object, backtrace, Value::Reference(array))
+            Ok(vm.deref(array))
         })
     }
 
@@ -166,7 +177,12 @@ pub(super) fn describe(vm: &mut Vm<'_>, exception: ObjRef) -> String {
                 }
             }
             match vm.get_field(current, vm.known.cause) {
-                Ok(Value::Reference(cause)) if !vm.is_null(cause) => current = cause,
+                // `core-oj` menandai "belum ada cause" dengan menunjuk dirinya sendiri.
+                Ok(Value::Reference(cause))
+                    if !vm.is_null(cause) && !vm.is_same(cause, current) =>
+                {
+                    current = cause
+                }
                 _ => break,
             }
         }

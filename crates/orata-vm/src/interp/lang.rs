@@ -167,7 +167,7 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// Isi `java.lang.String` sebagai UTF-16.
-    fn units(&mut self, object: ObjRef) -> Exec<Vec<u16>> {
+    pub(super) fn units(&mut self, object: ObjRef) -> Exec<Vec<u16>> {
         if object.is_null() {
             return Err(self.raise(VmError::NullPointer));
         }
@@ -178,7 +178,7 @@ impl Cx<'_, '_, '_, '_> {
         self.check(read)
     }
 
-    fn string_result(&mut self, units: &[u16]) -> Exec<(u64, ObjRef)> {
+    pub(super) fn string_result(&mut self, units: &[u16]) -> Exec<(u64, ObjRef)> {
         let created = self.vm().scope(|vm| {
             let string = vm.new_string(units)?;
             Ok::<_, VmError>(vm.deref(string))
