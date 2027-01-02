@@ -5,6 +5,7 @@
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
@@ -16,24 +17,29 @@ use windows_sys::Win32::Graphics::Gdi::{
     ScreenToClient, StretchDIBits,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows_sys::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem,
     SetThreadDpiAwarenessContext,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetCapture, GetKeyState, ReleaseCapture, SetCapture, VK_CAPITAL, VK_CONTROL, VK_F4,
-    VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_NUMLOCK, VK_RCONTROL, VK_RMENU,
-    VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SHIFT, VK_SPACE,
+    GetCapture, GetKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT,
+    TrackMouseEvent, VK_CAPITAL, VK_CONTROL, VK_F4, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN,
+    VK_MENU, VK_NUMLOCK, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SHIFT, VK_SPACE,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
-    GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PM_NOREMOVE,
-    PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, SIZE_MINIMIZED,
-    SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow, TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE,
-    WM_DESTROY, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETFOCUS, WM_SIZE,
-    WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    GetClientRect, GetMessageW, GetWindowLongPtrW, HTCLIENT, IDC_ARROW, IDC_CROSS, IDC_HAND,
+    IDC_HELP, IDC_IBEAM, IDC_NO, IDC_SIZEALL, IDC_SIZENESW, IDC_SIZENS, IDC_SIZENWSE, IDC_SIZEWE,
+    IDC_WAIT, LoadCursorW, MSG, PM_NOREMOVE, PM_REMOVE, PeekMessageW, PostMessageW,
+    PostQuitMessage, RegisterClassW, SIZE_MINIMIZED, SW_SHOWNORMAL, SetCursor, SetWindowLongPtrW,
+    ShowWindow, TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_ENTERSIZEMOVE,
+    WM_EXITSIZEMOVE, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN,
+    WM_SYSKEYUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_OVERLAPPEDWINDOW, XBUTTON1,
 };
+use windows_sys::core::PCWSTR;
 
 use crate::Frame;
 
@@ -52,6 +58,10 @@ struct Screen {
 
 struct State {
     screen: Arc<Mutex<Screen>>,
+    /// `PointerIcon.TYPE_*` yang diminta aplikasi.
+    cursor: Arc<AtomicU32>,
+    /// Sudah meminta `WM_MOUSELEAVE`.
+    tracking: std::cell::Cell<bool>,
     /// Selama tepi window ditarik; ukurannya dilaporkan sesudah dilepas.
     sizing: std::cell::Cell<bool>,
     on_close: Box<dyn Fn() + Send>,
@@ -63,6 +73,7 @@ struct State {
 pub struct Window {
     frame: Frame,
     screen: Arc<Mutex<Screen>>,
+    cursor: Arc<AtomicU32>,
     /// `HWND` sebagai angka, supaya bisa dipakai dari thread lain.
     handle: usize,
     thread: Option<JoinHandle<()>>,
@@ -89,8 +100,11 @@ impl Window {
             width: width as i32,
             height: height as i32,
         }));
+        let cursor = Arc::new(AtomicU32::new(1));
         let state = State {
             screen: screen.clone(),
+            cursor: cursor.clone(),
+            tracking: Default::default(),
             sizing: Default::default(),
             on_close: Box::new(on_close),
             on_input: Box::new(on_input),
@@ -106,6 +120,7 @@ impl Window {
         Ok(Self {
             frame,
             screen,
+            cursor,
             handle,
             thread: Some(thread),
         })
@@ -115,6 +130,12 @@ impl Window {
     /// [`Window::present`] berikutnya.
     pub fn resize(&mut self, frame: Frame) {
         self.frame = frame;
+    }
+
+    /// Bentuk kursor di atas isi window, nomor `PointerIcon.TYPE_*`. Berlaku saat mouse
+    /// bergerak berikutnya.
+    pub fn set_cursor(&self, kind: u32) {
+        self.cursor.store(kind, Ordering::Relaxed);
     }
 
     /// Menampilkan isi frame saat ini.
@@ -253,26 +274,82 @@ unsafe extern "system" fn procedure(
             unsafe { DestroyWindow(window) };
             0
         }
-        (WM_LBUTTONDOWN, Some(state)) => {
+        (WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN, Some(state)) => {
             // Lepas di luar window tetap sampai.
             // SAFETY: window milik thread ini.
             unsafe { SetCapture(window) };
-            pointer(window, state, PointerAction::Down, lparam);
+            let button = match message {
+                WM_LBUTTONDOWN => PRIMARY,
+                WM_RBUTTONDOWN => SECONDARY,
+                _ => TERTIARY,
+            };
+            let buttons = buttons(wparam) | button;
+            pointer(window, state, PointerAction::Down, button, buttons, lparam);
             0
         }
-        // SAFETY: tanpa argumen.
-        (WM_MOUSEMOVE, Some(state)) if unsafe { GetCapture() } == window => {
-            pointer(window, state, PointerAction::Move, lparam);
+        (WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP, Some(state))
+            // SAFETY: tanpa argumen.
+            if unsafe { GetCapture() } == window =>
+        {
+            let button = match message {
+                WM_LBUTTONUP => PRIMARY,
+                WM_RBUTTONUP => SECONDARY,
+                _ => TERTIARY,
+            };
+            let buttons = buttons(wparam) & !button;
+            pointer(window, state, PointerAction::Up, button, buttons, lparam);
+            if buttons == 0 {
+                // SAFETY: capture milik window ini.
+                unsafe { ReleaseCapture() };
+            }
             0
         }
-        // SAFETY: tanpa argumen.
-        (WM_LBUTTONUP, Some(state)) if unsafe { GetCapture() } == window => {
-            pointer(window, state, PointerAction::Up, lparam);
-            // SAFETY: capture milik window ini.
-            unsafe { ReleaseCapture() };
+        (WM_MOUSEMOVE, Some(state)) => {
+            // SAFETY: tanpa argumen.
+            let dragging = unsafe { GetCapture() } == window;
+            let action = if dragging {
+                PointerAction::Move
+            } else {
+                PointerAction::Hover
+            };
+            if !dragging && !state.tracking.replace(true) {
+                let mut track = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: window,
+                    dwHoverTime: 0,
+                };
+                // SAFETY: `track` sesuai `cbSize`.
+                unsafe { TrackMouseEvent(&mut track) };
+            }
+            let held = if dragging { buttons(wparam) } else { 0 };
+            pointer(window, state, action, 0, held, lparam);
             0
         }
-        (WM_MOUSEWHEEL, Some(state)) => {
+        (WM_MOUSELEAVE, Some(state)) => {
+            state.tracking.set(false);
+            // Posisinya tidak ikut pesan; di luar view mana pun.
+            pointer(window, state, PointerAction::Leave, 0, 0, -1);
+            0
+        }
+        // Tombol samping: di Android menjadi tombol Back dan Forward.
+        (WM_XBUTTONDOWN | WM_XBUTTONUP, Some(state)) => {
+            let code = if (wparam >> 16) as u16 == XBUTTON1 {
+                4
+            } else {
+                125
+            };
+            (state.on_input)(Input::Key {
+                down: message == WM_XBUTTONDOWN,
+                code,
+                meta: meta_state(),
+                scan: 0,
+                repeat: false,
+                typed: None,
+            });
+            1
+        }
+        (WM_MOUSEWHEEL | WM_MOUSEHWHEEL, Some(state)) => {
             // Posisi roda dalam koordinat layar, bukan client area.
             let mut point = POINT {
                 x: i32::from(lparam as i16),
@@ -283,8 +360,25 @@ unsafe extern "system" fn procedure(
             let local = (point.y as isize) << 16 | (point.x as isize & 0xFFFF);
             let (x, y) = position(window, state, local);
             let delta = i32::from((wparam >> 16) as i16);
-            (state.on_input)(Input::Scroll { x, y, delta });
+            (state.on_input)(Input::Scroll {
+                x,
+                y,
+                delta,
+                horizontal: message == WM_MOUSEHWHEEL,
+                meta: meta_state(),
+            });
             0
+        }
+        (WM_SETCURSOR, Some(state)) if (lparam as u32 & 0xFFFF) == HTCLIENT => {
+            let name = cursor_name(state.cursor.load(Ordering::Relaxed));
+            let cursor = match name {
+                // SAFETY: kursor bawaan sistem.
+                Some(name) => unsafe { LoadCursorW(null_mut(), name) },
+                None => null_mut(),
+            };
+            // SAFETY: handle kursor bawaan, atau null yang menyembunyikannya.
+            unsafe { SetCursor(cursor) };
+            1
         }
         (WM_KEYDOWN, Some(state)) => {
             key(window, state, true, wparam, lparam);
@@ -344,9 +438,56 @@ unsafe extern "system" fn procedure(
     }
 }
 
-fn pointer(window: HWND, state: &State, action: PointerAction, lparam: LPARAM) {
+/// `MotionEvent.BUTTON_*`.
+const PRIMARY: i32 = 1;
+const SECONDARY: i32 = 2;
+const TERTIARY: i32 = 4;
+
+/// Tombol yang ditekan menurut `wparam` pesan mouse (`MK_LBUTTON`, `MK_RBUTTON`,
+/// `MK_MBUTTON`).
+fn buttons(wparam: WPARAM) -> i32 {
+    [(0x1, PRIMARY), (0x2, SECONDARY), (0x10, TERTIARY)]
+        .into_iter()
+        .filter(|(flag, _)| wparam & flag != 0)
+        .fold(0, |held, (_, button)| held | button)
+}
+
+/// `PointerIcon.TYPE_*` menjadi kursor Windows. `None`: disembunyikan.
+fn cursor_name(kind: u32) -> Option<PCWSTR> {
+    Some(match kind {
+        0 => return None,
+        1002 | 1020 | 1021 => IDC_HAND,
+        1003 => IDC_HELP,
+        1004 => IDC_WAIT,
+        1006 | 1007 => IDC_CROSS,
+        1008 | 1009 => IDC_IBEAM,
+        1012 => IDC_NO,
+        1013 => IDC_SIZEALL,
+        1014 => IDC_SIZEWE,
+        1015 => IDC_SIZENS,
+        1016 => IDC_SIZENESW,
+        1017 => IDC_SIZENWSE,
+        _ => IDC_ARROW,
+    })
+}
+
+fn pointer(
+    window: HWND,
+    state: &State,
+    action: PointerAction,
+    button: i32,
+    held: i32,
+    lparam: LPARAM,
+) {
     let (x, y) = position(window, state, lparam);
-    (state.on_input)(Input::Pointer { action, x, y });
+    (state.on_input)(Input::Pointer {
+        action,
+        x,
+        y,
+        button,
+        buttons: held,
+        meta: meta_state(),
+    });
 }
 
 /// Melaporkan ukuran client area kalau tidak lagi cocok dengan gambar yang tampil.

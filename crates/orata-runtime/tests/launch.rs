@@ -17,7 +17,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetKeyboardState, VK_CONTR
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClientRect, GetWindowRect, GetWindowThreadProcessId, PostMessageW,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_SETFOCUS,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS,
 };
 
 const PACKAGE: &str = "com.contoh.app";
@@ -156,6 +157,15 @@ fn click_the_button() -> bool {
             (WM_KEYDOWN, 0x25, 0),
             (WM_KEYUP, 0x25, 0),
             (WM_MOUSEWHEEL, wheel, on_screen),
+            // Satu takik ke kanan.
+            (WM_MOUSEHWHEEL, usize::from(120_u16) << 16, on_screen),
+            // Mouse bergerak tanpa tombol, lalu klik kanan dan tengah: tidak boleh crash.
+            (WM_MOUSEMOVE, 0, position),
+            (WM_MOUSEMOVE, 0, field),
+            (WM_RBUTTONDOWN, 2, position),
+            (WM_RBUTTONUP, 0, position),
+            (WM_MBUTTONDOWN, 0x10, position),
+            (WM_MBUTTONUP, 0, position),
             (WM_LBUTTONDOWN, 0, position),
             (WM_LBUTTONUP, 0, position),
         ] {

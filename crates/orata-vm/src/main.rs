@@ -84,6 +84,7 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
         system: None,
         apk: None,
         activity: None,
+        cursor: None,
     };
     loop {
         match arguments {

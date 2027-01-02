@@ -47,12 +47,13 @@ Satu task satu branch. Tiap task selesai kalau tesnya lulus, inventaris diperbar
 
 ### IN-2 Mouse (M)
 
-- [ ] `VelocityTracker`: 7 native. Dari kode terlihat `ScrollView` akan memanggilnya saat diseret; belum dicoba, jadi tes ini ditulis lebih dulu.
-- [ ] `MotionEvent`: 9 native sisanya, plus riwayat (`nativeAddBatch`, `nativeGetHistorySize`) dan transformasi matrix untuk view yang diskalakan atau diputar.
-- [ ] Host: tombol kanan, tengah, back/forward; hover tanpa tombol ditekan; roda horizontal; meta state pada event mouse (Shift+klik, Ctrl+roda).
-- [ ] Kursor mengikuti `PointerIcon` (`IInputManager.setPointerIcon`), misalnya I-beam di kolom teks.
-- [ ] `MotionPredictor`: 5 native yang menjawab "prediksi tidak tersedia".
+- [x] `VelocityTracker`: 7 native. Dari kode terlihat `ScrollView` akan memanggilnya saat diseret; belum dicoba, jadi tes ini ditulis lebih dulu.
+- [x] `MotionEvent`: 9 native sisanya, plus riwayat (`nativeAddBatch`, `nativeGetHistorySize`) dan transformasi matrix untuk view yang diskalakan atau diputar.
+- [x] Host: tombol kanan, tengah, back/forward; hover tanpa tombol ditekan; roda horizontal; meta state pada event mouse (Shift+klik, Ctrl+roda).
+- [x] Kursor mengikuti `PointerIcon` (`IInputManager.setPointerIcon`), misalnya I-beam di kolom teks.
+- [x] `MotionPredictor`: 5 native yang menjawab "prediksi tidak tersedia".
 - **Bukti:** tes per sumbu dan tombol, dibandingkan dengan emulator.
+- Status 2027-01-02: selesai ([[IN-2 Mouse]]), kecuali pembandingan dengan emulator.
 
 ### IN-3 Pipa event asli (L, perlu keputusan)
 

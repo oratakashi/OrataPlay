@@ -252,6 +252,15 @@ impl Apps {
         Ok(handle)
     }
 
+    fn cursor(&mut self, package: &str, kind: u32) -> Result<(), String> {
+        let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
+        app.window
+            .as_ref()
+            .ok_or("window belum ada")?
+            .set_cursor(kind);
+        Ok(())
+    }
+
     fn present(&mut self, package: &str) -> Result<(), String> {
         let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
         app.window.as_ref().ok_or("window belum ada")?.present();
@@ -372,6 +381,10 @@ impl Apps {
             }
             Ok(AppRequest::Window { width, height }) => match self.window(from, width, height) {
                 Ok(handle) => request.reply(&handle),
+                Err(reason) => request.reject(&reason),
+            },
+            Ok(AppRequest::Cursor { kind }) => match self.cursor(from, kind) {
+                Ok(()) => request.reply(&()),
                 Err(reason) => request.reject(&reason),
             },
             Ok(AppRequest::Present) => match self.present(from) {

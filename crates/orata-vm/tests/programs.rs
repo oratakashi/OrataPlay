@@ -160,6 +160,7 @@ fn platform_programs_on_core_oj() {
             "Draw",
             "Text",
             "Transform",
+            "Pointer",
         ]),
         None => {
             eprintln!(

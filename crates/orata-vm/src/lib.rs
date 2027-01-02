@@ -27,7 +27,7 @@ pub use class::{Class, ClassId, Field, FieldRef, LoaderId, Method, MethodRef, Sl
 pub use error::{ErrorKind, LinkError, Result};
 pub use init::{InitHost, InitState, InitStates, ThreadId, initialize};
 pub use interp::{RunError, builtin_natives};
-pub use launch::{ActivityListener, Options, Presenter, run};
+pub use launch::{ActivityListener, CursorListener, Options, Presenter, run};
 pub use linker::Linker;
 pub use native::NativeRegistry;
 pub use resolve::InvokeKind;

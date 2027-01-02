@@ -231,8 +231,9 @@ public final class Services {
                 // Pengaturan belum pernah berubah.
                 return null;
             case "IInputManager.setPointerIcon":
-                // Kursornya tetap panah milik window host.
-                return false;
+                Input.cursor((Integer) arguments[0].getClass().getMethod("getType")
+                        .invoke(arguments[0]));
+                return true;
             case "IWindowManager.openSession":
                 Class<?> session = Class.forName("android.view.IWindowSession");
                 return stub(session).queryLocalInterface(session.getName());

@@ -72,6 +72,7 @@ fn start(args: &[String]) -> Result<i32, String> {
     let peer = std::sync::Arc::new(peer);
     let image = root.join("image");
     let window = peer.clone();
+    let pointer = peer.clone();
     let mut frame: Option<Frame> = None;
     let present = move |width: u32, height: u32, pixels: &[u8]| {
         // Ukuran baru berarti section baru dari broker.
@@ -102,6 +103,12 @@ fn start(args: &[String]) -> Result<i32, String> {
         data: Some(data),
         system: Some(image),
         apk: Some(code.join("base.apk")),
+        cursor: Some(Box::new(move |kind| {
+            let request = AppRequest::Cursor { kind };
+            if let Err(error) = pointer.request::<_, ()>(&request, TIMEOUT) {
+                eprintln!("orata-runtime: ganti kursor: {error}");
+            }
+        })),
         activity: Some(Box::new(move |component, state| {
             let request = AppRequest::Activity {
                 component: component.to_owned(),

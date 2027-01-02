@@ -51,8 +51,16 @@ impl Cx<'_, '_, '_, '_> {
         self.ensure_initialized(class)?;
         let int = |value: i32| value as u32;
         let (name, proto, values) = match input {
-            Input::Pointer { action, x, y } => {
-                ("pointer", "(III)V", vec![action as u32, int(x), int(y)])
+            Input::Pointer {
+                action,
+                x,
+                y,
+                button,
+                buttons,
+                meta,
+            } => {
+                let values = [action as i32, x, y, button, buttons, meta].map(int);
+                ("pointer", "(IIIIII)V", values.to_vec())
             }
             Input::Key {
                 down,
@@ -75,7 +83,16 @@ impl Cx<'_, '_, '_, '_> {
                 ("key", "(ZIIIZ)V", values.to_vec())
             }
             Input::Text(typed) => ("text", "(I)V", vec![typed.into()]),
-            Input::Scroll { x, y, delta } => ("scroll", "(III)V", vec![int(x), int(y), int(delta)]),
+            Input::Scroll {
+                x,
+                y,
+                delta,
+                horizontal,
+                meta,
+            } => {
+                let values = [int(x), int(y), int(delta), horizontal.into(), int(meta)];
+                ("scroll", "(IIIZI)V", values.to_vec())
+            }
             Input::Focus(focused) => ("focus", "(Z)V", vec![focused.into()]),
             Input::Resize { width, height } => ("resize", "(II)V", vec![width, height]),
         };

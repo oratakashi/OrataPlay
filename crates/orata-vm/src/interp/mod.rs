@@ -36,6 +36,7 @@ mod text;
 mod theme;
 mod thread;
 mod throw;
+mod velocity;
 mod vsync;
 mod xml_block;
 
@@ -153,6 +154,7 @@ enum Native {
     Font(fonts::FontCall),
     Node(nodes::NodeCall),
     Motion(motion::MotionCall),
+    Velocity(velocity::VelocityCall),
     Key(keyboard::KeyCall),
     #[cfg(windows)]
     Graphics(graphics::GraphicsCall),
@@ -298,6 +300,13 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in motion::NATIVES {
         registry.register(*name, Native::Motion(*native));
     }
+    #[cfg(windows)]
+    for (name, native) in motion::MATRIX_NATIVES {
+        registry.register(*name, Native::Motion(*native));
+    }
+    for (name, native) in velocity::NATIVES {
+        registry.register(*name, Native::Velocity(*native));
+    }
     for (name, native) in nodes::NATIVES {
         registry.register(*name, Native::Node(*native));
     }
@@ -362,6 +371,7 @@ pub(crate) struct Machine<'a> {
     #[cfg(windows)]
     pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
+    pub(crate) cursor: Option<crate::CursorListener>,
     pub(crate) present: Option<crate::Presenter>,
     pub(crate) input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
     /// Sudah ada frame window yang dikirim.
@@ -370,6 +380,7 @@ pub(crate) struct Machine<'a> {
     queues: Vec<framework::Queue>,
     vsyncs: Vec<vsync::Vsync>,
     motions: Vec<motion::Motion>,
+    trackers: Vec<velocity::Tracker>,
     keyboard: keyboard::Keyboard,
     parcels: Vec<Option<parcel::Parcel>>,
     pub(crate) assets: assets::Assets,
@@ -402,6 +413,7 @@ impl Machine<'_> {
             #[cfg(windows)]
             texts: Default::default(),
             activity: None,
+            cursor: None,
             present: None,
             input: None,
             presented: false,
@@ -409,6 +421,7 @@ impl Machine<'_> {
             queues: Vec::new(),
             vsyncs: Vec::new(),
             motions: Vec::new(),
+            trackers: Vec::new(),
             keyboard: Default::default(),
             parcels: Vec::new(),
             assets: assets::Assets::default(),

@@ -28,6 +28,7 @@ pub(super) enum Framework {
     ThreadId,
     ProcessId,
     ActivityState,
+    Cursor,
     NoConfigurations,
     LinearPath,
     FloatOne,
@@ -1280,6 +1281,7 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nCreatePathDataFromString:(Ljava/lang/String;I)J",
         One
     ),
+    ("Lorata/Input", "cursor:(I)V", Cursor),
     (
         "Lorata/ActivityManager",
         "report:(Ljava/lang/String;I)V",
@@ -1469,6 +1471,12 @@ impl Cx<'_, '_, '_, '_> {
                     listener(&component, state);
                 }
                 Ok((0, ObjRef::NULL))
+            }
+            Framework::Cursor => {
+                if let Some(listener) = &self.vm().machine.cursor {
+                    listener(word(0));
+                }
+                number(0)
             }
             // Daftar ukuran layar yang punya resource sendiri, hanya untuk dilaporkan ke
             // system server. shortcut: kosong, sampai ukuran window bisa berubah (P2-09).

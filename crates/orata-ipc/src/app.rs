@@ -21,6 +21,8 @@ pub enum AppRequest {
     Window { width: u32, height: u32 },
     /// Menampilkan isi section frame saat ini. Dibalas `()`.
     Present,
+    /// Bentuk kursor di atas window aplikasi, nomor `PointerIcon.TYPE_*`. Balasan: `()`.
+    Cursor { kind: u32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,11 +55,15 @@ pub enum BrokerEvent {
 /// Satu kejadian input. Posisi dalam piksel frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Input {
-    /// Mouse kiri.
+    /// Mouse. `button` yang ditekan atau dilepas, `buttons` semua yang sedang ditekan
+    /// (`MotionEvent.BUTTON_*`), `meta` milik `KeyEvent`.
     Pointer {
         action: PointerAction,
         x: i32,
         y: i32,
+        button: i32,
+        buttons: i32,
+        meta: i32,
     },
     /// `code` dan `meta` memakai nilai `KeyEvent`.
     Key {
@@ -74,8 +80,14 @@ pub enum Input {
     },
     /// Satu karakter yang diketik, sesuai layout keyboard host.
     Text(char),
-    /// Roda mouse di posisi `x`, `y`; 120 satu takik, positif menjauhi pengguna.
-    Scroll { x: i32, y: i32, delta: i32 },
+    /// Roda mouse di posisi `x`, `y`; 120 satu takik, positif menjauhi pengguna atau ke kanan.
+    Scroll {
+        x: i32,
+        y: i32,
+        delta: i32,
+        horizontal: bool,
+        meta: i32,
+    },
     /// Window mendapat atau kehilangan fokus keyboard.
     Focus(bool),
     /// Ukuran client area berubah, dalam piksel frame. Aplikasi lalu meminta window lagi
@@ -83,11 +95,15 @@ pub enum Input {
     Resize { width: u32, height: u32 },
 }
 
-/// Urutannya sama dengan `MotionEvent.ACTION_*`.
+/// Nilainya `MotionEvent.ACTION_*`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PointerAction {
-    Down,
-    Up,
-    Move,
-    Cancel,
+    Down = 0,
+    Up = 1,
+    Move = 2,
+    Cancel = 3,
+    /// Bergerak tanpa tombol ditekan.
+    Hover = 7,
+    /// Keluar dari window.
+    Leave = 10,
 }

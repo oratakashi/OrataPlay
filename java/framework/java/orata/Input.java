@@ -18,23 +18,47 @@ import java.util.List;
 
 /**
  * Input di window milik broker, diteruskan ke {@code ViewRootImpl}. Semuanya dipanggil VM dari
- * antrean thread utama. Mouse kiri menjadi sentuhan.
+ * antrean thread utama.
  */
 final class Input {
     private static long downTime;
 
     private Input() {}
 
-    /** {@code action} milik {@code MotionEvent}. */
-    static void pointer(int action, int x, int y) throws ReflectiveOperationException {
+    /**
+     * Mouse. Urutannya seperti Android: {@code ACTION_DOWN} lalu {@code ACTION_BUTTON_PRESS},
+     * dan {@code ACTION_BUTTON_RELEASE} lalu {@code ACTION_UP}.
+     */
+    static void pointer(int action, int x, int y, int button, int buttons, int meta)
+            throws ReflectiveOperationException {
         long now = SystemClock.uptimeMillis();
         if (action == MotionEvent.ACTION_DOWN) {
-            downTime = now;
+            // Tombol tambahan selagi yang lain ditekan hanya menjadi BUTTON_PRESS.
+            if (buttons == button) {
+                downTime = now;
+                send(mouse(downTime, now, action, x, y, buttons, meta, 0, 0));
+            }
+            press(MotionEvent.ACTION_BUTTON_PRESS, x, y, button, buttons, meta, now);
+        } else if (action == MotionEvent.ACTION_UP) {
+            press(MotionEvent.ACTION_BUTTON_RELEASE, x, y, button, buttons, meta, now);
+            if (buttons == 0) {
+                send(mouse(downTime, now, action, x, y, buttons, meta, 0, 0));
+            }
+        } else {
+            long down = buttons == 0 ? now : downTime;
+            send(mouse(down, now, action, x, y, buttons, meta, 0, 0));
         }
-        // Mouse dikirim sebagai mouse: menyeret di teks memilihnya, dan klik ganda memilih kata.
-        int buttons = action == MotionEvent.ACTION_UP ? 0 : MotionEvent.BUTTON_PRIMARY;
-        send(mouse(downTime, now, action, x, y, buttons, 0));
     }
+
+    private static void press(int action, int x, int y, int button, int buttons, int meta,
+            long now) throws ReflectiveOperationException {
+        MotionEvent event = mouse(downTime, now, action, x, y, buttons, meta, 0, 0);
+        MotionEvent.class.getMethod("setActionButton", int.class).invoke(event, button);
+        send(event);
+    }
+
+    /** Bentuk kursor window host, nomor {@code PointerIcon.TYPE_*}. */
+    static native void cursor(int type);
 
     /** Tombol yang terakhir ditekan, untuk waktu tekan dan hitungan pengulangannya. */
     private static int heldCode;
@@ -80,22 +104,27 @@ final class Input {
     }
 
     /** {@code delta} 120 per takik roda. */
-    static void scroll(int x, int y, int delta) throws ReflectiveOperationException {
+    static void scroll(int x, int y, int delta, boolean horizontal, int meta)
+            throws ReflectiveOperationException {
         long now = SystemClock.uptimeMillis();
-        send(mouse(now, now, MotionEvent.ACTION_SCROLL, x, y, 0, delta / 120f));
+        float notches = delta / 120f;
+        send(mouse(now, now, MotionEvent.ACTION_SCROLL, x, y, 0, meta,
+                horizontal ? 0 : notches, horizontal ? notches : 0));
     }
 
     private static MotionEvent mouse(long down, long now, int action, int x, int y, int buttons,
-            float wheel) {
+            int meta, float vertical, float horizontal) {
         PointerProperties properties = new PointerProperties();
         properties.toolType = MotionEvent.TOOL_TYPE_MOUSE;
         PointerCoords coords = new PointerCoords();
         coords.x = x;
         coords.y = y;
         coords.pressure = buttons == 0 ? 0 : 1;
-        coords.setAxisValue(MotionEvent.AXIS_VSCROLL, wheel);
+        coords.setAxisValue(MotionEvent.AXIS_VSCROLL, vertical);
+        coords.setAxisValue(MotionEvent.AXIS_HSCROLL, horizontal);
         return MotionEvent.obtain(down, now, action, 1, new PointerProperties[] {properties},
-                new PointerCoords[] {coords}, 0, buttons, 1, 1, 0, 0, InputDevice.SOURCE_MOUSE, 0);
+                new PointerCoords[] {coords}, meta, buttons, 1, 1, 0, 0, InputDevice.SOURCE_MOUSE,
+                0);
     }
 
     /** Ukuran window berubah: layar ikut, lalu aplikasi diberi tahu. */

@@ -145,10 +145,10 @@ fn another_version_is_reported_by_both_sides() {
     let (app_in, mut broker_out) = pipe().unwrap();
     let (mut broker_in, app_out) = pipe().unwrap();
     broker_out
-        .write_all(&frame(9, Kind::Welcome, 0, &[]))
+        .write_all(&frame(VERSION - 1, Kind::Welcome, 0, &[]))
         .unwrap();
     let app = Peer::connect(app_in, app_out, LONG);
-    assert!(matches!(app, Err(IpcError::Version(9))));
+    assert!(matches!(app, Err(IpcError::Version(theirs)) if theirs == VERSION - 1));
     let mut hello = Vec::new();
     broker_in.read_to_end(&mut hello).unwrap();
     assert_eq!(hello, frame(VERSION, Kind::Hello, 0, &[]));
