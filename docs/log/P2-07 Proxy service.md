@@ -102,3 +102,4 @@ Fixture `Launch` sekarang mencetak `Application.onCreate`, `onCreate`, `onStart`
 - `extract.py` sekarang ikut menyalin `compatconfig`. Image yang sudah diekstrak perlu diekstrak ulang; skrip yang diubah sudah dicoba ke folder sementara (441 file, 22 file compat).
 - Memori puncak `Launch`: 144 MB private, 151 MB working set, 2,1 detik (PERF-02: 150 MB private).
 - `cargo test --workspace`, clippy, dan `cargo deny` lulus. Inventaris: 745 dari 6303 native ada.
+- CI `fuzz` di PR 27 gagal karena `fuzz/Cargo.lock` belum memuat `fancy-regex`. Lock diperbarui dengan versi yang sama seperti lock utama.
