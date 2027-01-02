@@ -1,7 +1,7 @@
 ---
 tags: [log]
 tanggal: 2027-01-02
-status: berjalan
+status: selesai
 ---
 
 # P2-02 Inventaris native
@@ -39,3 +39,5 @@ status: berjalan
 **Belum diuji:**
 
 - Tanda "dipanggil saat boot" belum ada datanya (`?` di semua baris), karena VM belum bisa boot framework. Log VM juga belum mencatat panggilan ke native yang sudah ada. Task ini belum dicentang di [[PRD]] sampai keduanya ada (P2-03).
+
+Tanda saat boot diselesaikan di [[P2-02 Native saat boot]].

@@ -45,8 +45,6 @@ pub fn run(log: Option<&OsString>, paths: &[OsString]) -> Result<(), Box<dyn Err
         } else {
             "belum"
         };
-        // shortcut: log VM hanya mencatat native yang belum ada; yang sudah ada tampak `-`
-        // walau dipanggil. Catat panggilannya saat boot framework bisa jalan (P2-03).
         let at_boot = match &boot {
             Some(boot) if boot.contains(name.as_str()) => "ya",
             Some(_) => "-",
@@ -57,8 +55,10 @@ pub fn run(log: Option<&OsString>, paths: &[OsString]) -> Result<(), Box<dyn Err
     Ok(())
 }
 
+/// Nama yang muncul di log: baris "belum ada", atau baris `run --trace` (nama method saja,
+/// menjorok sedalam stack).
 fn called(log: &str) -> BTreeSet<&str> {
     log.lines()
-        .filter_map(|line| line.strip_prefix(MISSING))
+        .map(|line| line.strip_prefix(MISSING).unwrap_or(line.trim_start()))
         .collect()
 }

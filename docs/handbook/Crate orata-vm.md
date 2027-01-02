@@ -118,7 +118,7 @@ cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
 
 ### Inventaris native
 
-`orata-vm natives [--log <log>] <file.dex>...` menulis satu baris TSV per method `native`: `ada` atau `belum` di VM, dipanggil saat boot (`ya`, `-`, atau `?` tanpa log), lalu signature-nya. Log VM saat ini hanya mencatat native yang belum ada. Untuk seluruh image P2-01, jalankan dari root repo:
+`orata-vm natives [--log <log>] <file.dex>...` menulis satu baris TSV per method `native`: `ada` atau `belum` di VM, dipanggil saat boot (`ya`, `-`, atau `?` tanpa log), lalu signature-nya. Log bisa berupa stderr biasa (native yang belum ada) atau `run --trace` (semua panggilan). Untuk seluruh image P2-01, jalankan dari root repo; tanpa argumen log, skrip mem-boot VM dengan image itu dan menandai semua panggilan sebelum `main` aplikasi:
 
 ```powershell
 python tools/system-image/natives.py \\wsl.localhost\Ubuntu-24.04\home\oratakashi\android\orata-image tools/system-image/natives.tsv

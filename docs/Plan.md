@@ -329,9 +329,9 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 - [ ] Daftar lisensi per komponen, kebutuhan disk, dan waktu build.
 
 **P2-02 Inventaris native (M)**
-- [ ] Pindai semua DEX di image, daftar setiap method `native` beserta kelas pemiliknya.
-- [ ] Tandai status: ada, belum ada, dipanggil saat boot. Datanya dari log VM, bukan tebakan.
-- [ ] Hasil berupa file yang bisa di-diff antar commit. Ini alat ukur kemajuan Fase 2.
+- [x] Pindai semua DEX di image, daftar setiap method `native` beserta kelas pemiliknya.
+- [x] Tandai status: ada, belum ada, dipanggil saat boot. Datanya dari log VM, bukan tebakan.
+- [x] Hasil berupa file yang bisa di-diff antar commit. Ini alat ukur kemajuan Fase 2.
 
 ### Milestone 2B: Core library asli
 
