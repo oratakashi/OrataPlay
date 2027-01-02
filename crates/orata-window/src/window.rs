@@ -9,6 +9,7 @@ use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
+use orata_ipc::{Pointer, PointerAction};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BeginPaint, DIB_RGB_COLORS, EndPaint, InvalidateRect, PAINTSTRUCT, SRCCOPY,
@@ -19,12 +20,13 @@ use windows_sys::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem,
     SetThreadDpiAwarenessContext,
 };
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
     GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW,
     PostQuitMessage, RegisterClassW, SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow,
-    TranslateMessage, WM_APP, WM_CLOSE, WM_DESTROY, WM_PAINT, WNDCLASSW, WS_CAPTION,
-    WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+    TranslateMessage, WM_APP, WM_CLOSE, WM_DESTROY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_PAINT, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
 };
 
 use crate::Frame;
@@ -40,6 +42,7 @@ struct State {
     width: i32,
     height: i32,
     on_close: Box<dyn Fn() + Send>,
+    on_pointer: Box<dyn Fn(Pointer) + Send>,
 }
 
 pub struct Window {
@@ -52,11 +55,13 @@ pub struct Window {
 
 impl Window {
     /// Window yang menampilkan `frame`, satu piksel frame selebar satu piksel pada skala 100%.
-    /// `on_close` dipanggil di thread window kalau pengguna menutupnya.
+    /// `on_close` dipanggil di thread window kalau pengguna menutupnya, `on_pointer` untuk
+    /// mouse kiri, dalam piksel frame.
     pub fn open(
         title: &str,
         frame: Frame,
         on_close: impl Fn() + Send + 'static,
+        on_pointer: impl Fn(Pointer) + Send + 'static,
     ) -> io::Result<Self> {
         let title: Vec<u16> = std::ffi::OsStr::new(title)
             .encode_wide()
@@ -70,6 +75,7 @@ impl Window {
             width: width as i32,
             height: height as i32,
             on_close: Box::new(on_close),
+            on_pointer: Box::new(on_pointer),
         };
         let (ready, opened) = sync_channel(1);
         let thread = std::thread::Builder::new()
@@ -209,6 +215,25 @@ unsafe extern "system" fn procedure(
             unsafe { DestroyWindow(window) };
             0
         }
+        (WM_LBUTTONDOWN, Some(state)) => {
+            // Lepas di luar window tetap sampai.
+            // SAFETY: window milik thread ini.
+            unsafe { SetCapture(window) };
+            pointer(window, state, PointerAction::Down, lparam);
+            0
+        }
+        // SAFETY: tanpa argumen.
+        (WM_MOUSEMOVE, Some(state)) if unsafe { GetCapture() } == window => {
+            pointer(window, state, PointerAction::Move, lparam);
+            0
+        }
+        // SAFETY: tanpa argumen.
+        (WM_LBUTTONUP, Some(state)) if unsafe { GetCapture() } == window => {
+            pointer(window, state, PointerAction::Up, lparam);
+            // SAFETY: capture milik window ini.
+            unsafe { ReleaseCapture() };
+            0
+        }
         (WM_DROP, _) => {
             // SAFETY: window milik thread ini.
             unsafe { DestroyWindow(window) };
@@ -222,6 +247,22 @@ unsafe extern "system" fn procedure(
         // SAFETY: argumen diteruskan apa adanya.
         _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }
+}
+
+/// Posisi di client area menjadi piksel frame.
+fn pointer(window: HWND, state: &State, action: PointerAction, lparam: LPARAM) {
+    // SAFETY: struktur C yang sah kalau semua byte-nya nol.
+    let mut client: RECT = unsafe { std::mem::zeroed() };
+    // SAFETY: `client` tempat hasil yang sah.
+    unsafe { GetClientRect(window, &mut client) };
+    // Dua bagian bertanda 16 bit: negatif kalau di kiri atau di atas window.
+    let scaled =
+        |value: isize, size: i32, client: i32| i32::from(value as i16) * size / client.max(1);
+    (state.on_pointer)(Pointer {
+        action,
+        x: scaled(lparam, state.width, client.right),
+        y: scaled(lparam >> 16, state.height, client.bottom),
+    });
 }
 
 fn paint(window: HWND, state: &State) {

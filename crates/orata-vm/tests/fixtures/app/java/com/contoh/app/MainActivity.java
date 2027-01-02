@@ -39,20 +39,28 @@ public class MainActivity extends Activity {
         drawImage();
         drawResource();
         drawScreen();
-        // Keluar sesudah transaksinya tuntas dan window digambar, supaya keduanya sempat
-        // dilaporkan: dua kali `post`, karena gambarnya antre di belakang yang pertama.
-        final Handler handler = new Handler();
-        handler.post(new Runnable() {
-            @Override
-            public void run() {
-                handler.post(new Runnable() {
+        // Tombol di layar: klik dari window mengakhiri proses dengan status 0, tanpa klik
+        // prosesnya berhenti sendiri dengan status 3.
+        findViewById(getResources().getIdentifier("press", "id", getPackageName()))
+                .setOnClickListener(new View.OnClickListener() {
                     @Override
-                    public void run() {
-                        System.exit(0);
+                    public void onClick(View view) {
+                        ((Button) view).setText("Ditekan");
+                        // Sesudah teksnya tergambar.
+                        view.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                System.exit(0);
+                            }
+                        }, 500);
                     }
                 });
+        new Handler().postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                System.exit(3);
             }
-        });
+        }, 5000);
     }
 
     /** Hierarki {@code View} asli digambar ke bitmap, tanpa window (P2-08). */

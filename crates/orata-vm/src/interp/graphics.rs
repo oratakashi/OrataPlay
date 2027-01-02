@@ -16,12 +16,18 @@ const ANTI_ALIAS: u32 = 1;
 const ARGB_8888: u32 = 5;
 /// Density bawaan; `createBitmap` menggantinya dengan milik layar.
 const DENSITY: u32 = 160;
+/// shortcut: disimpan sebagai RGBA juga; hanya dipakai mask `RippleDrawable`.
+const ALPHA_8: u32 = 1;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum GraphicsCall {
     CreateBitmap,
     GetPixel,
-    Present,
+    Erase,
+    Recycle,
+    SurfaceSize,
+    LockCanvas,
+    PostCanvas,
     Config,
     CreateCanvas,
     DrawColor,
@@ -86,7 +92,10 @@ pub(super) enum GraphicsCall {
 macro_rules! graphics {
     ($($class:literal $method:literal => $call:expr,)+) => {
         &[
-            ("Lorata/ActivityManager;.present:(J)V", GraphicsCall::Present),
+            // Surface milik window: satu per proses.
+            ("Landroid/graphics/BLASTBufferQueue;.nativeUpdate:(JJJJI)V", GraphicsCall::SurfaceSize),
+            ("Landroid/view/Surface;.nativeLockCanvas:(JLandroid/graphics/Canvas;Landroid/graphics/Rect;)J", GraphicsCall::LockCanvas),
+            ("Landroid/view/Surface;.nativeUnlockCanvasAndPost:(JLandroid/graphics/Canvas;)V", GraphicsCall::PostCanvas),
             $((concat!("Landroid/graphics/", $class, ";.", $method), $call),)+
         ]
     };
@@ -95,6 +104,8 @@ macro_rules! graphics {
 pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Bitmap" "nativeCreate:([IIIIIIZJ)Landroid/graphics/Bitmap;" => GraphicsCall::CreateBitmap,
     "Bitmap" "nativeGetPixel:(JII)I" => GraphicsCall::GetPixel,
+    "Bitmap" "nativeErase:(JI)V" => GraphicsCall::Erase,
+    "Bitmap" "nativeRecycle:(J)V" => GraphicsCall::Recycle,
     "Bitmap" "nativeConfig:(J)I" => GraphicsCall::Config,
     "Canvas" "nInitRaster:(J)J" => GraphicsCall::CreateCanvas,
     "BaseCanvas" "nDrawColor:(JII)V" => GraphicsCall::DrawColor,
@@ -225,6 +236,8 @@ pub(super) struct Canvas {
 /// Handle adalah nomor urut mulai 1.
 #[derive(Default)]
 pub(crate) struct Graphics {
+    /// Bitmap yang menjadi buffer window.
+    surface: Option<usize>,
     pub(super) matrices: Vec<orata_graphics::Matrix>,
     bitmaps: Vec<Bitmap>,
     /// Gambar milik tiap `ImageDecoder`, sampai ditutup.
@@ -249,7 +262,9 @@ impl Cx<'_, '_, '_, '_> {
         match native {
             GraphicsCall::CreateBitmap => {
                 let (width, height) = (word(3) as i32, word(4) as i32);
-                if !arguments.first().is_none_or(|a| a.1.is_null()) || word(5) != ARGB_8888 {
+                if !arguments.first().is_none_or(|a| a.1.is_null())
+                    || ![ALPHA_8, ARGB_8888].contains(&word(5))
+                {
                     return self.verify_error("hanya bitmap ARGB_8888 kosong yang didukung");
                 }
                 let Some(bitmap) = Bitmap::new(width, height) else {
@@ -378,21 +393,57 @@ impl Cx<'_, '_, '_, '_> {
                     None => self.verify_error("piksel di luar bitmap"),
                 }
             }
-            GraphicsCall::Present => {
-                let bitmap = slot(0);
-                let machine = &mut self.vm().machine;
-                let Some(bitmap) = machine.graphics.bitmaps.get(bitmap) else {
-                    return self.verify_error("handle Bitmap tidak dikenal");
-                };
-                let (width, height) = bitmap.size();
-                // Kegagalan window tidak menghentikan aplikasinya.
-                if let Some(present) = &mut machine.present
-                    && let Err(error) = present(width as u32, height as u32, bitmap.pixels())
+            // `(ptr, surfaceControl, lebar, tinggi, format)`: semuanya `long` kecuali format.
+            GraphicsCall::SurfaceSize => {
+                let (width, height) = (long(4) as i32, long(6) as i32);
+                let graphics = &mut self.vm().machine.graphics;
+                let current = graphics.surface.and_then(|at| graphics.bitmaps.get(at));
+                if current.is_none_or(|bitmap| bitmap.size() != (width, height))
+                    && let Some(bitmap) = Bitmap::new(width, height)
                 {
-                    eprintln!("orata-vm: tampilkan window: {error}");
+                    // shortcut: bitmap lama tidak dibebaskan; terjadi lagi hanya saat resize.
+                    graphics.surface = Some(graphics.bitmaps.len());
+                    graphics.bitmaps.push(bitmap);
                 }
                 number(0)
             }
+            // `Canvas` milik `Surface` diarahkan ke bitmap window. Isinya dipertahankan.
+            GraphicsCall::LockCanvas => {
+                let field =
+                    self.boot_field("Landroid/graphics/BaseCanvas;", "mNativeCanvasWrapper", "J")?;
+                let canvas = self.vm().read_raw(arguments[2].1, field, b'J') as usize;
+                let surface = self.vm().machine.graphics.surface;
+                let canvas = self.canvas(canvas.wrapping_sub(1))?;
+                canvas.bitmap = surface;
+                canvas.state = State::default();
+                number(1)
+            }
+            GraphicsCall::PostCanvas => {
+                let machine = &mut self.vm().machine;
+                machine.presented = true;
+                if let Some(bitmap) = machine.graphics.surface
+                    && let Some(bitmap) = machine.graphics.bitmaps.get(bitmap)
+                    && let Some(present) = &mut machine.present
+                {
+                    let (width, height) = bitmap.size();
+                    // Kegagalan window tidak menghentikan aplikasinya.
+                    if let Err(error) = present(width as u32, height as u32, bitmap.pixels()) {
+                        eprintln!("orata-vm: tampilkan window: {error}");
+                    }
+                }
+                number(0)
+            }
+            GraphicsCall::Erase => {
+                let (bitmap, color) = (slot(0), word(2));
+                let bitmaps = &mut self.vm().machine.graphics.bitmaps;
+                let Some(bitmap) = bitmaps.get_mut(bitmap) else {
+                    return self.verify_error("handle Bitmap tidak dikenal");
+                };
+                bitmap.draw_color(&State::default(), color, Blend::Src);
+                number(0)
+            }
+            // shortcut: piksel bitmap belum pernah dibebaskan.
+            GraphicsCall::Recycle => number(0),
             GraphicsCall::Config => number(ARGB_8888.into()),
             GraphicsCall::CreateCanvas => {
                 let bitmap = (long(0) != 0).then(|| slot(0));

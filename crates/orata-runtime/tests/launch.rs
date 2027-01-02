@@ -5,10 +5,14 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use orata_broker::{Config, run};
 use orata_sandbox::{DataRoot, Profile};
+use windows_sys::Win32::Foundation::RECT;
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetClientRect, PostMessageW, WM_LBUTTONDOWN, WM_LBUTTONUP,
+};
 
 const PACKAGE: &str = "com.contoh.app";
 
@@ -44,13 +48,21 @@ fn the_broker_sees_the_activity_resume() {
         idle: Duration::from_secs(3),
     };
     // Kembali setelah aplikasinya keluar dan broker menganggur.
+    // Aplikasi yang macet tidak boleh menggantung tesnya. Keluarnya proses ini mematikan job-nya.
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(180));
+        eprintln!("aplikasi tidak keluar dalam 3 menit");
+        std::process::exit(101);
+    });
+    let clicker = std::thread::spawn(click_the_button);
     run(&config, Vec::new(), |apps, _| apps.start(PACKAGE, &exe))
         .unwrap()
         .unwrap();
+    assert!(clicker.join().unwrap(), "window tidak muncul");
 
     let log = fs::read_to_string(home.join("logs").join("broker.log")).unwrap();
     let errors = fs::read_to_string(dirs.data.join("runtime.log")).unwrap_or_default();
-    let tail: Vec<&str> = errors.lines().rev().take(40).collect();
+    let tail: Vec<&str> = errors.lines().rev().take(200).collect();
     let context = format!(
         "{log}\n{}",
         tail.into_iter().rev().collect::<Vec<_>>().join("\n")
@@ -61,11 +73,42 @@ fn the_broker_sees_the_activity_resume() {
         .lines()
         .find(|line| line.contains("app_exit"))
         .expect(&context);
+    // Status 0 hanya datang dari `onClick` tombolnya.
+    assert!(exit.contains(r#""code":"0""#), "{context}");
     assert!(
         exit.contains("com.contoh.app/.MainActivity Resumed"),
         "{context}"
     );
     fs::remove_dir_all(&root).unwrap();
+}
+
+/// Menunggu window aplikasi, lalu mengklik tombol "Tekan" di frame 360 x 640.
+fn click_the_button() -> bool {
+    let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
+    let (class, title) = (wide("OrataPlayApp"), wide(PACKAGE));
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(120) {
+        // SAFETY: kedua teks diakhiri nol.
+        let window = unsafe { FindWindowW(class.as_ptr(), title.as_ptr()) };
+        if window.is_null() {
+            std::thread::sleep(Duration::from_millis(50));
+            continue;
+        }
+        std::thread::sleep(Duration::from_millis(1000));
+        // SAFETY: struktur C yang sah kalau semua byte-nya nol.
+        let mut client: RECT = unsafe { std::mem::zeroed() };
+        // SAFETY: `client` tempat hasil yang sah.
+        unsafe { GetClientRect(window, &mut client) };
+        let (x, y) = (60 * client.right / 360, 107 * client.bottom / 640);
+        let position = (y << 16 | x) as isize;
+        for message in [WM_LBUTTONDOWN, WM_LBUTTONUP] {
+            // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
+            unsafe { PostMessageW(window, message, 0, position) };
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        return true;
+    }
+    false
 }
 
 fn copy(from: &Path, to: &Path) {

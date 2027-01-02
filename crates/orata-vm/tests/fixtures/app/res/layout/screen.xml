@@ -10,6 +10,7 @@
         android:textSize="18sp"
         android:text="OrataPlay menjalankan aplikasi Android di Windows tanpa emulator, lewat lapisan kompatibilitas." />
     <Button
+        android:id="@+id/press"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Tekan" />

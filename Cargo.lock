@@ -413,6 +413,7 @@ dependencies = [
 name = "orata-window"
 version = "0.0.0"
 dependencies = [
+ "orata-ipc",
  "windows-sys",
 ]
 

@@ -46,4 +46,23 @@ pub enum OpenMode {
 pub enum BrokerEvent {
     /// `from` diisi broker, jadi bisa dipercaya. Kosong berarti broker sendiri.
     Message { from: String, data: Vec<u8> },
+    /// Mouse di window aplikasi.
+    Pointer(Pointer),
+}
+
+/// Satu kejadian mouse, dalam piksel frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pointer {
+    pub action: PointerAction,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Urutannya sama dengan `MotionEvent.ACTION_*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PointerAction {
+    Down,
+    Up,
+    Move,
+    Cancel,
 }

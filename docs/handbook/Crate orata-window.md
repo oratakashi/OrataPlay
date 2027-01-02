@@ -16,5 +16,5 @@ Window Win32 milik broker dan memori frame yang dibagi dengan aplikasi (P2-09).
 ## Yang perlu diingat
 
 - Ukuran window tetap. Di skala selain 100% gambarnya diregangkan, menurut monitor utama.
-- Belum ada input: klik dan ketikan tidak sampai ke aplikasi.
+- Input baru tombol kiri mouse, dalam piksel frame, lewat `on_pointer`. Ketikan dan scroll belum sampai ke aplikasi.
 - Membuka window butuh desktop interaktif. Tes `Window` ada di `crates/orata-runtime/tests/launch.rs`, yang dilewati CI.

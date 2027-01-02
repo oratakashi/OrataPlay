@@ -612,6 +612,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Memory(call) => result = self.memory_native(call, arguments)?,
             Native::Regex(call) => result = self.regex_native(call, arguments)?,
             Native::Font(call) => result = self.font_native(call, arguments)?,
+            Native::Motion(call) => result = self.motion_native(call, arguments)?,
             Native::Node(call) => result = self.node_native(call, arguments)?,
             #[cfg(windows)]
             Native::Graphics(call) => result = self.graphics_native(call, arguments)?,

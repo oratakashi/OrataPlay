@@ -14,7 +14,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use orata_ipc::{
-    ActivityState, AppRequest, BrokerEvent, IpcError, Message, OpenMode, Peer, Request,
+    ActivityState, AppRequest, BrokerEvent, IpcError, Message, OpenMode, Peer, Pointer, Request,
 };
 use orata_sandbox::{Child, DataRoot, Profile, spawn};
 use orata_window::{Frame, Window};
@@ -36,6 +36,8 @@ pub(crate) enum AppEvent {
     Message(Message),
     /// Pengguna menutup window-nya.
     WindowClosed,
+    /// Mouse di window-nya.
+    Pointer(Pointer),
     /// Kode keluar, atau `None` kalau tidak bisa dibaca.
     Exited(Option<u32>),
 }
@@ -228,13 +230,21 @@ impl Apps {
         let handle = app.child.give_section(frame.section()).map_err(failed)?;
         let (closed, generation) = (package.to_owned(), app.generation);
         // `try_send`: thread ini bisa sedang ditunggu thread broker.
-        let window = Window::open(package, frame, move || {
+        // shortcut: antrean penuh membuang kejadiannya, termasuk lepas tombol mouse.
+        let send = move |event| {
             let _ = events.try_send(Event::App {
                 package: closed.clone(),
                 generation,
-                event: AppEvent::WindowClosed,
+                event,
             });
-        })
+        };
+        let (close, pointer) = (send.clone(), send);
+        let window = Window::open(
+            package,
+            frame,
+            move || close(AppEvent::WindowClosed),
+            move |event| pointer(AppEvent::Pointer(event)),
+        )
         .map_err(failed)?;
         app.window = Some(window);
         Ok(handle)
@@ -296,6 +306,12 @@ impl Apps {
                     "app_disconnect",
                     &[("package", package), ("reason", &reason.to_string())],
                 );
+            }
+            AppEvent::Pointer(pointer) => {
+                // Aplikasi yang tidak membaca kehilangan kejadiannya.
+                if let State::Running(peer) = &app.state {
+                    let _ = peer.event(&BrokerEvent::Pointer(pointer));
+                }
             }
             AppEvent::Exited(code) => {
                 let stopped = matches!(app.state, State::Stopping);

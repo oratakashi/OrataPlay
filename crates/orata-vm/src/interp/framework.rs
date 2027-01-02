@@ -12,6 +12,11 @@ pub(super) enum Framework {
     QueueInit,
     QueueDestroy,
     QueuePoll,
+    VsyncInit,
+    VsyncSchedule,
+    VsyncData,
+    EmptyString,
+    NewSurface,
     QueueWake,
     QueueIsPolling,
     UptimeMillis,
@@ -45,6 +50,198 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    ("Landroid/util/StatsLog", "writeImpl:([BII)V", Nothing),
+    (
+        "Landroid/graphics/RuntimeShader",
+        "nativeUpdateShader:(JLjava/lang/String;J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RuntimeShader",
+        "nativeUpdateUniforms:(JLjava/lang/String;FFFFI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RuntimeShader",
+        "nativeUpdateUniforms:(JLjava/lang/String;[FZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RuntimeShader",
+        "nativeGetFinalizer:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/RuntimeShader",
+        "nativeCreateBuilder:(Ljava/lang/String;)J",
+        One
+    ),
+    (
+        "Landroid/graphics/Shader",
+        "nativeGetFinalizer:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BitmapShader",
+        "nativeCreate:(JJIIIZZJ)J",
+        One
+    ),
+    ("Landroid/graphics/Canvas", "nIsOpaque:(J)Z", Nothing),
+    ("Landroid/view/Surface", "nativeIsValid:(J)Z", One),
+    ("Landroid/view/Surface", "nativeRelease:(J)V", Nothing),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetFrameRateCategory:(JJIZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetFrameRate:(JJFII)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeClearTransaction:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeMergeTransaction:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSanitize:(JII)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeAddTransactionCompletedListener:(JLjava/util/function/Consumer;)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetFrameRateSelectionStrategy:(JJI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Region",
+        "nativeSetRect:(JIIII)Z",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetFlags:(JJII)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeGetSurface:(JZ)Landroid/view/Surface;",
+        NewSurface
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeSetTransactionHangCallback:(JLandroid/graphics/BLASTBufferQueue$TransactionHangCallback;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeSetApplyToken:(JLandroid/os/IBinder;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeCreate:(Ljava/lang/String;Z)J",
+        One
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeApplyTransaction:(JZZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetWindowCrop:(JJIIII)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nIsDrawingEnabledForProcess:()Z",
+        One
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetTransformHint:(JI)V",
+        Nothing
+    ),
+    (
+        "Llibcore/util/NativeAllocationRegistry",
+        "applyFreeFunction:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeCopyFromSurfaceControl:(J)J",
+        One
+    ),
+    ("Landroid/view/SurfaceControl", "nativeGetLayerId:(J)I", One),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeGetName:(J)Ljava/lang/String;",
+        EmptyString
+    ),
+    ("Landroid/view/SurfaceControl", "nativeGetHandle:(J)J", One),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeCreate:(Landroid/view/SurfaceSession;Ljava/lang/String;IIIIJLandroid/os/Parcel;)J",
+        One
+    ),
+    (
+        "Landroid/animation/PropertyValuesHolder",
+        "nCallFloatMethod:(Ljava/lang/Object;JF)V",
+        Nothing
+    ),
+    (
+        "Landroid/animation/PropertyValuesHolder",
+        "nGetFloatMethod:(Ljava/lang/Class;Ljava/lang/String;)J",
+        One
+    ),
+    (
+        "Landroid/graphics/RenderNode",
+        "nGetTransformMatrix:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/DisplayEventReceiver",
+        "nativeGetLatestVsyncEventData:(J)Landroid/view/DisplayEventReceiver$VsyncEventData;",
+        VsyncData
+    ),
+    (
+        "Landroid/view/InputEventReceiver",
+        "nativeInit:(Ljava/lang/ref/WeakReference;Landroid/view/InputChannel;Landroid/os/MessageQueue;)J",
+        One
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "preInitBufferAllocator:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeCreateTransaction:()J",
+        One
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeGetNativeTransactionFinalizer:()J",
+        Nothing
+    ),
+    ("Landroid/graphics/Region", "nativeConstructor:()J", One),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeGetNativeSurfaceControlFinalizer:()J",
+        Nothing
+    ),
     ("Landroid/graphics/text/LineBreaker", "nInit:(IIZ[IZ)J", One),
     (
         "Landroid/graphics/text/LineBreaker",
@@ -96,12 +293,12 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
         "Landroid/view/DisplayEventReceiver",
         "nativeInit:(Ljava/lang/ref/WeakReference;Ljava/lang/ref/WeakReference;Landroid/os/MessageQueue;IJ)J",
-        One
+        VsyncInit
     ),
     (
         "Landroid/view/DisplayEventReceiver",
         "nativeScheduleVsync:(J)V",
-        Nothing
+        VsyncSchedule
     ),
     (
         "Landroid/graphics/ColorFilter",
@@ -1152,7 +1349,7 @@ pub(crate) struct Queue {
 }
 
 /// Jam monoton, mulai dari 1 detik supaya 0 tetap berarti "belum diisi".
-fn uptime() -> Duration {
+pub(super) fn uptime() -> Duration {
     static START: LazyLock<Instant> = LazyLock::new(Instant::now);
     START.elapsed() + Duration::from_secs(1)
 }
@@ -1271,6 +1468,27 @@ impl Cx<'_, '_, '_, '_> {
             }
             // shortcut: slot antrean yang dihancurkan tidak dipakai ulang.
             Framework::QueueDestroy => number(0),
+            Framework::VsyncInit => number(self.vsync_init(object(0), object(2))?),
+            // Linimasa frame dibiarkan nol: tidak ada tenggat dari compositor.
+            Framework::VsyncData => {
+                let class =
+                    self.boot_class("Landroid/view/DisplayEventReceiver$VsyncEventData;")?;
+                let object = self.construct_class(class, "()V", &[])?;
+                Ok((object.0.into(), object))
+            }
+            // Surface yang sah, tanpa buffer native.
+            Framework::NewSurface => {
+                let class = self.boot_class("Landroid/view/Surface;")?;
+                let object = self.construct_class(class, "()V", &[])?;
+                let field = self.boot_field("Landroid/view/Surface;", "mNativeObject", "J")?;
+                self.vm().write_raw(object, field, b'J', 1);
+                Ok((object.0.into(), object))
+            }
+            Framework::EmptyString => self.string_result(&[]),
+            Framework::VsyncSchedule => {
+                self.vsync_schedule(u64::from(word(0)) | u64::from(word(1)) << 32);
+                number(0)
+            }
             Framework::QueueWake => {
                 if let Some(queue) = self.queue(queue(0)) {
                     queue.woken = true;
@@ -1332,7 +1550,31 @@ impl Cx<'_, '_, '_, '_> {
                 return Ok(());
             }
             queue.polling = true;
-            self.block(deadline)?;
+            let until = match self.vsync_due(handle) {
+                Some((at, due)) if due <= Instant::now() => {
+                    if let Some(queue) = self.queue(handle) {
+                        queue.polling = false;
+                    }
+                    return self.vsync_deliver(at);
+                }
+                Some((_, due)) => Some(deadline.map_or(due, |deadline| deadline.min(due))),
+                None => deadline,
+            };
+            // shortcut: antrean utama diperiksa 60 kali per detik selama ada window, karena
+            // pengirim mouse tidak bisa membangunkan VM.
+            let until = if self.takes_input(handle) {
+                if self.input_deliver()? {
+                    if let Some(queue) = self.queue(handle) {
+                        queue.polling = false;
+                    }
+                    return Ok(());
+                }
+                let next = Instant::now() + Duration::from_millis(16);
+                Some(until.map_or(next, |until| until.min(next)))
+            } else {
+                until
+            };
+            self.block(until)?;
         }
     }
 }

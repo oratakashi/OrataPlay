@@ -34,6 +34,8 @@ public final class Services {
         {"display", "android.hardware.display.IDisplayManager"},
         {"user", "android.os.IUserManager"},
         {"input", "android.hardware.input.IInputManager"},
+        {"input_method", "com.android.internal.view.IInputMethodManager"},
+        {"audio", "android.media.IAudioService"},
     };
 
     private static final Set<String> missing = new HashSet<>();
@@ -146,9 +148,29 @@ public final class Services {
             case "IActivityTaskManager.getActivityClientController":
                 Class<?> controller = Class.forName("android.app.IActivityClientController");
                 return stub(controller).queryLocalInterface(controller.getName());
+            case "IInputMethodManager.addClient":
+                // Belum ada keyboard layar; keyboard fisik tidak butuh method ini.
+                return null;
+            case "IAudioService.areNavigationRepeatSoundEffectsEnabled":
+            case "IAudioService.isHomeSoundEffectEnabled":
+                return false;
+            case "IAudioService.playSoundEffect":
+            case "IAudioService.playSoundEffectVolume":
+                // Belum ada audio (P4).
+                return null;
+            case "IWindowManager.openSession":
+                Class<?> session = Class.forName("android.view.IWindowSession");
+                return stub(session).queryLocalInterface(session.getName());
             case "IWindowManager.hasNavigationBar":
                 return false;
             default:
+                if (type.getSimpleName().equals("IWindowSession")) {
+                    Object result = WindowSession.call(method, arguments);
+                    // Method `void` yang lain diabaikan: tidak ada window manager di luar proses.
+                    if (result != null || method.getReturnType() == void.class) {
+                        return result;
+                    }
+                }
                 // Laporan dari activity. State diteruskan ke broker; yang lain (judul
                 // task, dan sebagainya) belum dipakai.
                 if (type.getSimpleName().equals("IActivityClientController")) {
