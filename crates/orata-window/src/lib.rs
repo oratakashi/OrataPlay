@@ -6,6 +6,8 @@
 #![cfg(windows)]
 
 mod frame;
+#[cfg(windows)]
+mod ime;
 mod keys;
 mod window;
 

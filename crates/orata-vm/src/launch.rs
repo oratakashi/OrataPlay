@@ -14,8 +14,8 @@ use crate::{HeapConfig, Linker, RunError, Value, Vm, VmError};
 /// Dipanggil dengan nama component dan state barunya.
 pub type ActivityListener = Box<dyn Fn(&str, ActivityState) + Send>;
 
-/// Dipanggil dengan nomor `PointerIcon.TYPE_*` yang diminta aplikasi.
-pub type CursorListener = Box<dyn Fn(u32) + Send>;
+/// Meneruskan permintaan yang menyangkut window (kursor, IME, keyboard layar) ke broker.
+pub type HostRequests = Box<dyn Fn(orata_ipc::AppRequest) + Send>;
 
 /// Menampilkan satu frame RGBA: lebar, tinggi, dan pikselnya.
 pub type Presenter = Box<dyn FnMut(u32, u32, &[u8]) -> Result<(), String> + Send>;
@@ -31,7 +31,7 @@ pub struct Options {
     pub system: Option<PathBuf>,
     pub apk: Option<PathBuf>,
     pub activity: Option<ActivityListener>,
-    pub cursor: Option<CursorListener>,
+    pub host: Option<HostRequests>,
     /// Tujuan gambar window; tanpa ini tidak ada yang digambar.
     pub present: Option<Presenter>,
     /// Input di window; diteruskan sesudah frame pertama.
@@ -90,8 +90,8 @@ pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, St
     if let Some(listener) = options.activity {
         vm.set_activity_listener(listener);
     }
-    if let Some(listener) = options.cursor {
-        vm.set_cursor_listener(listener);
+    if let Some(host) = options.host {
+        vm.set_host_requests(host);
     }
     if let Some(presenter) = options.present {
         vm.set_presenter(presenter);

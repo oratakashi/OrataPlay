@@ -8,6 +8,7 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.IInterface;
 import android.view.Display;
+import android.view.inputmethod.EditorInfo;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import java.lang.reflect.Constructor;
@@ -215,9 +216,16 @@ public final class Services {
                 return null;
             case "IInputMethodManager.showSoftInput":
             case "IInputMethodManager.hideSoftInput":
-                return false;
+                Input.softKeyboard(method.getName().equals("showSoftInput"));
+                return true;
             case "IInputMethodManager.startInputOrWindowGainedFocus":
-                // Belum ada IME: ketikan datang sebagai KeyEvent. Nilainya nomor urut.
+                for (Object argument : arguments) {
+                    if (argument instanceof EditorInfo) {
+                        Input.editor((EditorInfo) argument);
+                        return 0;
+                    }
+                }
+                Input.editor(null);
                 return 0;
             case "IInputManager.getVelocityTrackerStrategy":
                 return null;

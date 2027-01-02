@@ -16,6 +16,6 @@ Window Win32 milik broker dan memori frame yang dibagi dengan aplikasi (P2-09).
 ## Yang perlu diingat
 
 - Window bisa di-resize. Ukuran baru dilaporkan sebagai `Input::Resize` sesudah tepinya dilepas, lalu `resize` mengganti framenya. Di skala selain 100% gambarnya diregangkan, menurut monitor utama; pindah monitor belum ditangani.
-- Input lewat `on_input`: tiga tombol mouse, hover, dan kedua roda (piksel frame); tombol samping menjadi Back dan Forward; tombol keyboard sebagai keycode Android (`keys.rs`) beserta huruf dari layout yang aktif, teks tanpa tombol, dan fokus window. Tombol volume dibiarkan ke Windows. `set_cursor` mengganti bentuk kursor sesuai `PointerIcon`. IME belum ada.
+- Input lewat `on_input`: tiga tombol mouse, hover, dan kedua roda (piksel frame); tombol samping menjadi Back dan Forward; tombol keyboard sebagai keycode Android (`keys.rs`) beserta huruf dari layout yang aktif, teks tanpa tombol, dan fokus window. Tombol volume dibiarkan ke Windows. `set_cursor` mengganti bentuk kursor sesuai `PointerIcon`. `set_text_input` menyalakan IME Windows hanya untuk kolom teks biasa dan meletakkan daftar kandidat di dekat kursor; komposisinya digambar aplikasi (`ime.rs`). `set_soft_keyboard` menampilkan keyboard layar Windows.
 - Huruf milik sebuah tombol diambil dari `WM_CHAR`-nya saat `WM_KEYDOWN`, jadi tidak dikirim dua kali. Tes yang mengirim `WM_KEYUP` harus mengisi bit 30 dan 31 `lparam`.
 - Membuka window butuh desktop interaktif. Tes `Window` ada di `crates/orata-runtime/tests/launch.rs`, yang dilewati CI.

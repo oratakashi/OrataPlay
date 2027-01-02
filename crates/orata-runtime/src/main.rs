@@ -103,10 +103,9 @@ fn start(args: &[String]) -> Result<i32, String> {
         data: Some(data),
         system: Some(image),
         apk: Some(code.join("base.apk")),
-        cursor: Some(Box::new(move |kind| {
-            let request = AppRequest::Cursor { kind };
+        host: Some(Box::new(move |request| {
             if let Err(error) = pointer.request::<_, ()>(&request, TIMEOUT) {
-                eprintln!("orata-runtime: ganti kursor: {error}");
+                eprintln!("orata-runtime: permintaan window: {error}");
             }
         })),
         activity: Some(Box::new(move |component, state| {

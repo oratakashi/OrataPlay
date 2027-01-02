@@ -676,9 +676,9 @@ impl<'a> Vm<'a> {
     }
 
     /// Tanpa ini gambar window dibuang.
-    /// Tanpa ini bentuk kursor yang diminta aplikasi diabaikan.
-    pub fn set_cursor_listener(&mut self, listener: crate::CursorListener) {
-        self.machine.cursor = Some(listener);
+    /// Tanpa ini permintaan window dari aplikasi diabaikan.
+    pub fn set_host_requests(&mut self, host: crate::HostRequests) {
+        self.machine.host = Some(host);
     }
 
     pub fn set_presenter(&mut self, presenter: crate::Presenter) {

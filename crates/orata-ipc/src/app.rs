@@ -23,6 +23,16 @@ pub enum AppRequest {
     Present,
     /// Bentuk kursor di atas window aplikasi, nomor `PointerIcon.TYPE_*`. Balasan: `()`.
     Cursor { kind: u32 },
+    /// Kursor teks kolom yang diisi, dalam piksel frame. `ime` `false`: tidak ada kolom
+    /// yang memakai IME. Balasan: `()`.
+    TextInput {
+        ime: bool,
+        x: i32,
+        y: i32,
+        height: i32,
+    },
+    /// Aplikasi meminta keyboard layar ditampilkan atau disembunyikan. Balasan: `()`.
+    SoftKeyboard { show: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +63,7 @@ pub enum BrokerEvent {
 }
 
 /// Satu kejadian input. Posisi dalam piksel frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Input {
     /// Mouse. `button` yang ditekan atau dilepas, `buttons` semua yang sedang ditekan
     /// (`MotionEvent.BUTTON_*`), `meta` milik `KeyEvent`.
@@ -88,6 +98,10 @@ pub enum Input {
         horizontal: bool,
         meta: i32,
     },
+    /// Teks yang sedang disusun IME; kosong berarti dibatalkan.
+    Compose(String),
+    /// Teks jadi dari IME.
+    Commit(String),
     /// Window mendapat atau kehilangan fokus keyboard.
     Focus(bool),
     /// Ukuran client area berubah, dalam piksel frame. Aplikasi lalu meminta window lagi

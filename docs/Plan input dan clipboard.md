@@ -66,11 +66,12 @@ Jalur sekarang sudah bekerja tanpa ini. Gunanya: batching, urutan finish event, 
 
 ### IN-4 Keyboard layar dan IME (XL)
 
-- [ ] `IInputMethodManager`: `startInputOrWindowGainedFocus` menyimpan `InputConnection` dan `EditorInfo`, `showSoftInput` dan `hideSoftInput` diteruskan ke broker.
-- [ ] Host: IME Windows (`WM_IME_*` atau TSF) menjadi `setComposingText` dan `commitText`, dengan posisi jendela kandidat mengikuti kursor.
-- [ ] Touch keyboard Windows muncul saat kolom teks difokus.
-- [ ] Protokol IPC: komposisi teks, dan tipe input (angka, password).
+- [x] `IInputMethodManager`: `startInputOrWindowGainedFocus` menyimpan `InputConnection` dan `EditorInfo`, `showSoftInput` dan `hideSoftInput` diteruskan ke broker.
+- [x] Host: IME Windows (`WM_IME_*` atau TSF) menjadi `setComposingText` dan `commitText`, dengan posisi jendela kandidat mengikuti kursor.
+- [x] Touch keyboard Windows muncul saat kolom teks difokus.
+- [x] Protokol IPC: komposisi teks, dan tipe input (angka, password).
 - **Bukti:** mengetik Jepang dan Mandarin (FR-11). Ini memajukan pekerjaan Fase 4.
+- Status 2027-01-02: kode selesai ([[IN-4 IME]]); mengetik Jepang dan Mandarin belum diuji.
 
 ### IN-5 Clipboard (M)
 

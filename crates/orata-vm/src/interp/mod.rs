@@ -376,7 +376,7 @@ pub(crate) struct Machine<'a> {
     #[cfg(windows)]
     pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
-    pub(crate) cursor: Option<crate::CursorListener>,
+    pub(crate) host: Option<crate::HostRequests>,
     pub(crate) present: Option<crate::Presenter>,
     pub(crate) input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
     /// Sudah ada frame window yang dikirim.
@@ -419,7 +419,7 @@ impl Machine<'_> {
             #[cfg(windows)]
             texts: Default::default(),
             activity: None,
-            cursor: None,
+            host: None,
             present: None,
             input: None,
             presented: false,

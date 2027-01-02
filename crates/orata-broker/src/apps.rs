@@ -252,12 +252,10 @@ impl Apps {
         Ok(handle)
     }
 
-    fn cursor(&mut self, package: &str, kind: u32) -> Result<(), String> {
+    /// Perintah yang hanya mengubah window milik `package`.
+    fn with_window(&mut self, package: &str, act: impl FnOnce(&Window)) -> Result<(), String> {
         let app = self.table.get(package).ok_or("aplikasi tidak jalan")?;
-        app.window
-            .as_ref()
-            .ok_or("window belum ada")?
-            .set_cursor(kind);
+        act(app.window.as_ref().ok_or("window belum ada")?);
         Ok(())
     }
 
@@ -383,7 +381,20 @@ impl Apps {
                 Ok(handle) => request.reply(&handle),
                 Err(reason) => request.reject(&reason),
             },
-            Ok(AppRequest::Cursor { kind }) => match self.cursor(from, kind) {
+            Ok(AppRequest::TextInput { ime, x, y, height }) => {
+                match self.with_window(from, |window| window.set_text_input(ime, x, y, height)) {
+                    Ok(()) => request.reply(&()),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
+            Ok(AppRequest::SoftKeyboard { show }) => {
+                match self.with_window(from, |window| window.set_soft_keyboard(show)) {
+                    Ok(()) => request.reply(&()),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
+            Ok(AppRequest::Cursor { kind }) => match self.with_window(from, |w| w.set_cursor(kind))
+            {
                 Ok(()) => request.reply(&()),
                 Err(reason) => request.reject(&reason),
             },

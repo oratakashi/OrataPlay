@@ -22,6 +22,7 @@ use windows_sys::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem,
     SetThreadDpiAwarenessContext,
 };
+use windows_sys::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, ISC_SHOWUICOMPOSITIONWINDOW};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetCapture, GetKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT,
     TrackMouseEvent, VK_CAPITAL, VK_CONTROL, VK_F4, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN,
@@ -34,7 +35,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     IDC_WAIT, LoadCursorW, MSG, PM_NOREMOVE, PM_REMOVE, PeekMessageW, PostMessageW,
     PostQuitMessage, RegisterClassW, SIZE_MINIMIZED, SW_SHOWNORMAL, SetCursor, SetWindowLongPtrW,
     ShowWindow, TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_ENTERSIZEMOVE,
-    WM_EXITSIZEMOVE, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_EXITSIZEMOVE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
+    WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
     WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT,
     WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN,
     WM_SYSKEYUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_OVERLAPPEDWINDOW, XBUTTON1,
@@ -42,7 +44,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use windows_sys::core::PCWSTR;
 
 use crate::Frame;
+use crate::ime::{self, Caret};
 
+/// Kolom teks berubah: IME diatur ulang di thread window.
+const WM_TEXT_INPUT: u32 = WM_APP + 2;
+/// `wparam` bukan nol: tampilkan keyboard layar.
+const WM_SOFT_KEYBOARD: u32 = WM_APP + 3;
 /// Diminta pemilik `Window`: tutup tanpa memanggil `on_close`.
 const WM_DROP: u32 = WM_APP + 1;
 const STYLE: u32 = WS_OVERLAPPEDWINDOW;
@@ -60,6 +67,10 @@ struct State {
     screen: Arc<Mutex<Screen>>,
     /// `PointerIcon.TYPE_*` yang diminta aplikasi.
     cursor: Arc<AtomicU32>,
+    /// Dalam piksel frame.
+    caret: Arc<Mutex<Caret>>,
+    /// IME sedang punya teks komposisi di aplikasi.
+    composing: std::cell::Cell<bool>,
     /// Sudah meminta `WM_MOUSELEAVE`.
     tracking: std::cell::Cell<bool>,
     /// Selama tepi window ditarik; ukurannya dilaporkan sesudah dilepas.
@@ -74,6 +85,7 @@ pub struct Window {
     frame: Frame,
     screen: Arc<Mutex<Screen>>,
     cursor: Arc<AtomicU32>,
+    caret: Arc<Mutex<Caret>>,
     /// `HWND` sebagai angka, supaya bisa dipakai dari thread lain.
     handle: usize,
     thread: Option<JoinHandle<()>>,
@@ -101,8 +113,11 @@ impl Window {
             height: height as i32,
         }));
         let cursor = Arc::new(AtomicU32::new(1));
+        let caret = Arc::new(Mutex::new(Caret::default()));
         let state = State {
             screen: screen.clone(),
+            caret: caret.clone(),
+            composing: Default::default(),
             cursor: cursor.clone(),
             tracking: Default::default(),
             sizing: Default::default(),
@@ -121,6 +136,7 @@ impl Window {
             frame,
             screen,
             cursor,
+            caret,
             handle,
             thread: Some(thread),
         })
@@ -136,6 +152,20 @@ impl Window {
     /// bergerak berikutnya.
     pub fn set_cursor(&self, kind: u32) {
         self.cursor.store(kind, Ordering::Relaxed);
+    }
+
+    /// Posisi kursor teks dalam piksel frame. `ime` `false` mematikan IME, supaya tombol
+    /// sampai apa adanya di luar kolom teks.
+    pub fn set_text_input(&self, ime: bool, x: i32, y: i32, height: i32) {
+        let caret = Caret { ime, x, y, height };
+        *self.caret.lock().unwrap_or_else(PoisonError::into_inner) = caret;
+        // SAFETY: mengirim pesan ke handle yang sudah mati hanya gagal.
+        unsafe { PostMessageW(self.handle as HWND, WM_TEXT_INPUT, 0, 0) };
+    }
+
+    pub fn set_soft_keyboard(&self, show: bool) {
+        // SAFETY: mengirim pesan ke handle yang sudah mati hanya gagal.
+        unsafe { PostMessageW(self.handle as HWND, WM_SOFT_KEYBOARD, show.into(), 0) };
     }
 
     /// Menampilkan isi frame saat ini.
@@ -248,6 +278,8 @@ fn create(title: &[u16], state: &State) -> io::Result<HWND> {
     }
     // SAFETY: `state` hidup sampai message loop selesai, sesudah window hancur.
     unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, std::ptr::from_ref(state) as isize) };
+    // Tanpa kolom teks, tombol tidak lewat IME.
+    ime::apply(window, Caret::default());
     // SAFETY: window milik thread ini.
     unsafe { ShowWindow(window, SW_SHOWNORMAL) };
     Ok(window)
@@ -379,6 +411,51 @@ unsafe extern "system" fn procedure(
             // SAFETY: handle kursor bawaan, atau null yang menyembunyikannya.
             unsafe { SetCursor(cursor) };
             1
+        }
+        (WM_TEXT_INPUT, Some(state)) => {
+            let mut caret = *state.caret.lock().unwrap_or_else(PoisonError::into_inner);
+            // Piksel frame menjadi piksel client area.
+            let client = client_area(window);
+            let screen = lock(&state.screen);
+            let scale = |value: i32, to: i32, from: i32| value * to / from.max(1);
+            caret.x = scale(caret.x, client.right, screen.width);
+            caret.y = scale(caret.y, client.bottom, screen.height);
+            caret.height = scale(caret.height, client.bottom, screen.height);
+            drop(screen);
+            ime::apply(window, caret);
+            0
+        }
+        (WM_SOFT_KEYBOARD, _) => {
+            ime::soft_keyboard(window, wparam != 0);
+            0
+        }
+        // SAFETY: argumen diteruskan, tanpa window komposisi bawaan.
+        (WM_IME_SETCONTEXT, _) => unsafe {
+            let lparam = lparam & !(ISC_SHOWUICOMPOSITIONWINDOW as i32 as isize);
+            DefWindowProcW(window, message, wparam, lparam)
+        },
+        (WM_IME_STARTCOMPOSITION, _) => 0,
+        (WM_IME_COMPOSITION, Some(state)) => {
+            let changed = lparam as u32;
+            if changed & GCS_RESULTSTR != 0 {
+                state.composing.set(false);
+                (state.on_input)(Input::Commit(ime::text(window, GCS_RESULTSTR)));
+            }
+            if changed & GCS_COMPSTR != 0 {
+                let typed = ime::text(window, GCS_COMPSTR);
+                if !typed.is_empty() || state.composing.get() {
+                    state.composing.set(!typed.is_empty());
+                    (state.on_input)(Input::Compose(typed));
+                }
+            }
+            0
+        }
+        // Dibatalkan tanpa hasil: teks komposisinya dibuang.
+        (WM_IME_ENDCOMPOSITION, Some(state)) => {
+            if state.composing.replace(false) {
+                (state.on_input)(Input::Compose(String::new()));
+            }
+            0
         }
         (WM_KEYDOWN, Some(state)) => {
             key(window, state, true, wparam, lparam);

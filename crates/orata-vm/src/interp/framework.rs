@@ -29,6 +29,8 @@ pub(super) enum Framework {
     ProcessId,
     ActivityState,
     Cursor,
+    TextInput,
+    SoftKeyboard,
     NoConfigurations,
     LinearPath,
     FloatOne,
@@ -1283,6 +1285,8 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         One
     ),
     ("Lorata/Input", "cursor:(I)V", Cursor),
+    ("Lorata/Input", "textInput:(ZIII)V", TextInput),
+    ("Lorata/Input", "softKeyboard:(Z)V", SoftKeyboard),
     (
         "Lorata/ActivityManager",
         "report:(Ljava/lang/String;I)V",
@@ -1473,9 +1477,21 @@ impl Cx<'_, '_, '_, '_> {
                 }
                 Ok((0, ObjRef::NULL))
             }
-            Framework::Cursor => {
-                if let Some(listener) = &self.vm().machine.cursor {
-                    listener(word(0));
+            Framework::Cursor | Framework::TextInput | Framework::SoftKeyboard => {
+                use orata_ipc::AppRequest;
+                let int = |at: usize| word(at) as i32;
+                let request = match native {
+                    Framework::Cursor => AppRequest::Cursor { kind: word(0) },
+                    Framework::SoftKeyboard => AppRequest::SoftKeyboard { show: word(0) != 0 },
+                    _ => AppRequest::TextInput {
+                        ime: word(0) != 0,
+                        x: int(1),
+                        y: int(2),
+                        height: int(3),
+                    },
+                };
+                if let Some(host) = &self.vm().machine.host {
+                    host(request);
                 }
                 number(0)
             }

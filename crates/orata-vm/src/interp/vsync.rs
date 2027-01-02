@@ -50,6 +50,28 @@ impl Cx<'_, '_, '_, '_> {
         let class = self.boot_class("Lorata/Input;")?;
         self.ensure_initialized(class)?;
         let int = |value: i32| value as u32;
+        // Teks menjadi `String` Java, yang harus tetap hidup selama pemanggilan.
+        if let Input::Compose(text) | Input::Commit(text) = &input {
+            let name = if matches!(input, Input::Compose(_)) {
+                "compose"
+            } else {
+                "commit"
+            };
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let (_, string) = self.string_result(&units)?;
+            let found = self.vm().linker.find_method(
+                class,
+                class,
+                name,
+                "(Ljava/lang/String;)V",
+                InvokeKind::Static,
+            );
+            let method = self.check(found)?;
+            self.stack().held.push(string);
+            let called = self.call(method, &[(string.0, string)]);
+            self.stack().held.pop();
+            return called.map(|()| true);
+        }
         let (name, proto, values) = match input {
             Input::Pointer {
                 action,
@@ -94,6 +116,7 @@ impl Cx<'_, '_, '_, '_> {
                 ("scroll", "(IIIZI)V", values.to_vec())
             }
             Input::Focus(focused) => ("focus", "(Z)V", vec![focused.into()]),
+            Input::Compose(_) | Input::Commit(_) => unreachable!("sudah ditangani di atas"),
             Input::Resize { width, height } => ("resize", "(II)V", vec![width, height]),
         };
         let found = self

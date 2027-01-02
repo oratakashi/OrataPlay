@@ -4,6 +4,9 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.View;
 import android.os.SystemClock;
+import android.text.InputType;
+import android.text.Layout;
+import android.widget.TextView;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyCharacterMap;
@@ -81,27 +84,115 @@ final class Input {
         send(new KeyEvent(code == heldCode ? heldSince : now, now, action, code,
                 down ? repeats : 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, scan, 0,
                 InputDevice.SOURCE_KEYBOARD));
+        caret();
     }
 
     /**
-     * Karakter yang diketik, lewat {@code InputConnection} seperti keyboard Android: seleksinya
-     * diganti dan kursor diletakkan di belakangnya. View tanpa koneksi mendapat {@code KeyEvent}.
+     * Karakter yang diketik tanpa tombolnya, lewat {@code InputConnection} seperti keyboard
+     * Android: seleksinya diganti dan kursor diletakkan di belakangnya. View tanpa koneksi
+     * mendapat {@code KeyEvent}.
      */
     static void text(int codePoint) throws ReflectiveOperationException {
-        String text = new String(Character.toChars(codePoint));
-        Object root = root();
-        View focus = root == null
-                ? null
-                : ((View) root.getClass().getMethod("getView").invoke(root)).findFocus();
-        InputConnection connection =
-                focus == null ? null : focus.onCreateInputConnection(new EditorInfo());
+        commit(new String(Character.toChars(codePoint)));
+    }
+
+    /** Teks jadi dari IME; menggantikan teks yang sedang disusun. */
+    static void commit(String text) throws ReflectiveOperationException {
+        InputConnection connection = connection();
         if (connection == null) {
             send(new KeyEvent(SystemClock.uptimeMillis(), text,
                     KeyCharacterMap.VIRTUAL_KEYBOARD, 0));
         } else {
             connection.commitText(text, 1);
         }
+        caret();
     }
+
+    /** Teks yang sedang disusun IME, digambar di kolom teksnya; kosong berarti dibatalkan. */
+    static void compose(String text) throws ReflectiveOperationException {
+        InputConnection connection = connection();
+        if (connection != null) {
+            connection.setComposingText(text, 1);
+            if (text.isEmpty()) {
+                connection.finishComposingText();
+            }
+            caret();
+        }
+    }
+
+    private static View connected;
+    private static InputConnection connection;
+
+    /** Koneksi view yang difokus; disimpan selama fokusnya tidak pindah. */
+    private static InputConnection connection() throws ReflectiveOperationException {
+        View focus = focused();
+        if (focus != connected) {
+            connected = focus;
+            connection = focus == null ? null : focus.onCreateInputConnection(new EditorInfo());
+        }
+        return connection;
+    }
+
+    private static View focused() throws ReflectiveOperationException {
+        Object root = root();
+        return root == null
+                ? null
+                : ((View) root.getClass().getMethod("getView").invoke(root)).findFocus();
+    }
+
+    /** IME hanya untuk kolom teks biasa: tidak untuk angka dan sandi. */
+    private static boolean ime;
+
+    /** {@code InputMethodManager} berpindah kolom; {@code null} kalau bukan editor. */
+    static void editor(EditorInfo info) throws ReflectiveOperationException {
+        int type = info == null ? 0 : info.inputType;
+        int variation = type & InputType.TYPE_MASK_VARIATION;
+        ime = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+                && variation != InputType.TYPE_TEXT_VARIATION_PASSWORD
+                && variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                && variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
+        connected = null;
+        caretX = Integer.MIN_VALUE;
+        caret();
+        if (!ime) {
+            textInput(false, 0, 0, 0);
+        }
+    }
+
+    private static int caretX;
+    private static int caretY;
+
+    /** Memberi tahu host letak kursor teks, untuk daftar kandidat IME. */
+    private static void caret() throws ReflectiveOperationException {
+        View focus = ime ? focused() : null;
+        if (!(focus instanceof TextView)) {
+            return;
+        }
+        TextView view = (TextView) focus;
+        Layout layout = view.getLayout();
+        int at = view.getSelectionEnd();
+        int[] origin = new int[2];
+        view.getLocationInWindow(origin);
+        int x = origin[0];
+        int y = origin[1];
+        int height = view.getHeight();
+        if (layout != null && at >= 0) {
+            int line = layout.getLineForOffset(at);
+            x += (int) layout.getPrimaryHorizontal(at) + view.getTotalPaddingLeft()
+                    - view.getScrollX();
+            y += layout.getLineTop(line) + view.getTotalPaddingTop() - view.getScrollY();
+            height = layout.getLineBottom(line) - layout.getLineTop(line);
+        }
+        if (x != caretX || y != caretY) {
+            caretX = x;
+            caretY = y;
+            textInput(true, x, y, height);
+        }
+    }
+
+    static native void textInput(boolean ime, int x, int y, int height);
+
+    static native void softKeyboard(boolean show);
 
     /** {@code delta} 120 per takik roda. */
     static void scroll(int x, int y, int delta, boolean horizontal, int meta)
