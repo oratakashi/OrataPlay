@@ -721,7 +721,12 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// `new class(arguments)`. Referensi di `arguments` harus sudah menjadi root.
-    fn construct(&mut self, class: &str, proto: &str, arguments: &[(u32, ObjRef)]) -> Exec<ObjRef> {
+    pub(super) fn construct(
+        &mut self,
+        class: &str,
+        proto: &str,
+        arguments: &[(u32, ObjRef)],
+    ) -> Exec<ObjRef> {
         let id = self.boot_class(class)?;
         self.construct_class(id, proto, arguments)
     }

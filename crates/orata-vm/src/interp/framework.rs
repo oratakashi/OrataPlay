@@ -80,11 +80,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         Nothing
     ),
     (
-        "Landroid/view/InputEventReceiver",
-        "nativeDispose:(J)V",
-        Nothing
-    ),
-    (
         "Landroid/graphics/BLASTBufferQueue",
         "nativeDestroy:(J)V",
         Nothing
@@ -103,11 +98,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
         "Ljdk/internal/misc/Unsafe",
         "unpark:(Ljava/lang/Object;)V",
-        Nothing
-    ),
-    (
-        "Landroid/view/InputEventReceiver",
-        "nativeGetToken:(J)Landroid/os/IBinder;",
         Nothing
     ),
     ("Landroid/graphics/Path", "nSetFillType:(JI)V", Nothing),
@@ -155,6 +145,22 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         One
     ),
     ("Landroid/graphics/Canvas", "nIsOpaque:(J)Z", Nothing),
+    // Posisi window diurus broker, jadi info window untuk input dispatcher dibuang.
+    (
+        "Landroid/view/InputWindowHandle",
+        "nativeDispose:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/InputApplicationHandle",
+        "nativeDispose:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/SurfaceControl",
+        "nativeSetInputWindowInfo:(JJLandroid/view/InputWindowHandle;)V",
+        Nothing
+    ),
     ("Landroid/view/Surface", "nativeIsValid:(J)Z", One),
     ("Landroid/view/Surface", "nativeRelease:(J)V", Nothing),
     (
@@ -283,11 +289,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "Landroid/view/DisplayEventReceiver",
         "nativeGetLatestVsyncEventData:(J)Landroid/view/DisplayEventReceiver$VsyncEventData;",
         VsyncData
-    ),
-    (
-        "Landroid/view/InputEventReceiver",
-        "nativeInit:(Ljava/lang/ref/WeakReference;Landroid/view/InputChannel;Landroid/os/MessageQueue;)J",
-        One
     ),
     (
         "Landroid/graphics/HardwareRenderer",
@@ -1607,6 +1608,13 @@ impl Cx<'_, '_, '_, '_> {
             .ok()
             .map(|millis| Instant::now() + Duration::from_millis(millis));
         loop {
+            // Sebelum `timeout`: `nativePollOnce(0)` juga mengambil event pipa.
+            if self.pipe_deliver(handle)? {
+                if let Some(queue) = self.queue(handle) {
+                    queue.polling = false;
+                }
+                return Ok(());
+            }
             let Some(queue) = self.queue(handle) else {
                 return Ok(());
             };

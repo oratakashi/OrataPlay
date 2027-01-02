@@ -158,6 +158,7 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `parcel.rs`: `android.os.Parcel` (P2-05), dengan tata letak byte seperti Android. Binder dan file descriptor disimpan sebagai referensi objek dan menjadi root GC.
 - `assets.rs`: native `ApkAssets`, `StringBlock`, dan `AssetManager` (P2-06) di atas [[Crate orata-apk]]. `run --system <folder image>` (atau `ORATA_SYSTEM`) menunjuk folder berisi `system/framework`, dan sekaligus menyisipkan kelas pengganti dari `java/framework` di depan boot classpath.
 - `vsync.rs`: vsync untuk `DisplayEventReceiver` dari dalam `nativePollOnce`, dan input window ke `orata.Input` (P2-09).
+- `input_channel.rs`: `InputChannel`, `InputEventSender`, `InputEventReceiver`, dan `InputQueue` (IN-3). Sepasang channel adalah dua antrean di dalam VM, dikirim dari `nativePollOnce` penerima. Tanpa batching, dan jalur input window tidak lewat sini.
 - `motion.rs`: native `MotionEvent`, satu pointer tanpa riwayat.
 - `Class.isInstance` dan `isAssignableFrom` milik `core-oj` diganti native VM di `linker.rs`: badan aslinya membaca `ifTable`, yang tidak diisi.
 - `linker.rs` juga mengganti `Editor.startSelectionActionModeAsync`, `startInsertionActionMode`, dan `startDragAndDrop` dengan native kosong: menu seleksi melayang dan seret-pindah teks butuh window yang menumpuk, yang belum ada.
@@ -174,7 +175,9 @@ Native-nya dibagi per berkas di `src/interp/`:
 
 `run --data <folder>` menjadikan folder itu `/data/data/app`, sekaligus folder kerja aplikasi. Tanpa opsi itu semua akses file gagal dengan `EACCES`, begitu juga path di luar folder itu, `..`, dan nama yang tidak sah di NTFS. VM masih membuka file sendiri; di sandbox pembukaan harus lewat broker ([[0011-akses-file|ADR 0011]]), yang belum disambungkan.
 
-`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, sedangkan `Props.txt`, `Loop.txt`, `Parcels.txt`, `Res.txt`, `Xml.txt`, `Theme.txt`, dan `App.txt` ditulis tangan.
+`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, sedangkan `Props.txt`, `Loop.txt`, `Parcels.txt`, `Pipa.txt`, `Res.txt`, `Xml.txt`, `Theme.txt`, dan `App.txt` ditulis tangan.
+
+API tersembunyi yang harus di-`extends` diberi stub kompilasi di `tests/fixtures/core/stubs`; stubnya tidak ikut masuk `core.dex`.
 
 Banyak yang masih stub dan ditandai `shortcut:`, di antaranya anotasi kelas dalam, konstanta `OsConstants`, dan file sungguhan.
 

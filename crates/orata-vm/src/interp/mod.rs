@@ -15,6 +15,7 @@ mod framework;
 #[cfg(windows)]
 mod graphics;
 mod handles;
+mod input_channel;
 mod keyboard;
 mod keycodes;
 mod lang;
@@ -156,6 +157,7 @@ enum Native {
     Motion(motion::MotionCall),
     Velocity(velocity::VelocityCall),
     Key(keyboard::KeyCall),
+    Pipe(input_channel::PipeCall),
     #[cfg(windows)]
     Graphics(graphics::GraphicsCall),
     Os(os::Os),
@@ -297,6 +299,9 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in keyboard::NATIVES {
         registry.register(*name, Native::Key(*native));
     }
+    for (name, native) in input_channel::NATIVES {
+        registry.register(*name, Native::Pipe(*native));
+    }
     for (name, native) in motion::NATIVES {
         registry.register(*name, Native::Motion(*native));
     }
@@ -382,6 +387,7 @@ pub(crate) struct Machine<'a> {
     motions: Vec<motion::Motion>,
     trackers: Vec<velocity::Tracker>,
     keyboard: keyboard::Keyboard,
+    pipes: input_channel::Pipes,
     parcels: Vec<Option<parcel::Parcel>>,
     pub(crate) assets: assets::Assets,
 }
@@ -423,6 +429,7 @@ impl Machine<'_> {
             motions: Vec::new(),
             trackers: Vec::new(),
             keyboard: Default::default(),
+            pipes: Default::default(),
             parcels: Vec::new(),
             assets: assets::Assets::default(),
         }

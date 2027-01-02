@@ -50,3 +50,4 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 | 2027-01-02 | [[Plan native input dan clipboard]] | Plan ditulis, menunggu persetujuan |
 | 2027-01-02 | [[IN-1 Keyboard]] | Selesai |
 | 2027-01-02 | [[IN-2 Mouse]] | Selesai |
+| 2027-01-02 | [[IN-3 Pipa event]] | Selesai |

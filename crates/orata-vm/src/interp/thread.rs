@@ -618,6 +618,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Motion(call) => result = self.motion_native(call, arguments)?,
             Native::Velocity(call) => result = self.velocity_native(call, arguments)?,
             Native::Key(call) => result = self.key_native(call, arguments)?,
+            Native::Pipe(call) => result = self.pipe_native(call, arguments)?,
             Native::Node(call) => result = self.node_native(call, arguments)?,
             #[cfg(windows)]
             Native::Graphics(call) => result = self.graphics_native(call, arguments)?,

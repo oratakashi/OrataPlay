@@ -55,12 +55,12 @@ impl Parcel {
         Some(&self.data[start..start + length])
     }
 
-    fn write_i32(&mut self, value: i32) {
+    pub(super) fn write_i32(&mut self, value: i32) {
         self.write(&value.to_le_bytes());
     }
 
     /// Seperti Android: membaca melewati akhir menghasilkan 0.
-    fn read_i32(&mut self) -> i32 {
+    pub(super) fn read_i32(&mut self) -> i32 {
         self.read(4)
             .and_then(|bytes| bytes.try_into().ok())
             .map_or(0, i32::from_le_bytes)
@@ -511,7 +511,7 @@ impl Cx<'_, '_, '_, '_> {
         Ok(self.vm().read_raw(parcel, field, b'J') as usize)
     }
 
-    fn parcel(&mut self, handle: usize) -> Exec<&mut Parcel> {
+    pub(super) fn parcel(&mut self, handle: usize) -> Exec<&mut Parcel> {
         let found = handle.checked_sub(1).filter(|&at| {
             self.vm()
                 .machine

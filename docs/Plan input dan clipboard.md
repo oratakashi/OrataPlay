@@ -57,10 +57,12 @@ Satu task satu branch. Tiap task selesai kalau tesnya lulus, inventaris diperbar
 
 ### IN-3 Pipa event asli (L, perlu keputusan)
 
-- [ ] `InputChannel` (9), `InputEventReceiver` (8), `InputEventSender` (5), `InputQueue` (4).
-- [ ] `InputWindowHandle`, `InputApplicationHandle`, `nativeSetInputWindowInfo` (3): stub, karena posisi window diurus broker.
+- [x] `InputChannel` (9), `InputEventReceiver` (8), `InputEventSender` (5), `InputQueue` (4).
+- [x] `InputWindowHandle`, `InputApplicationHandle`, `nativeSetInputWindowInfo` (3): stub, karena posisi window diurus broker.
 
 Jalur sekarang sudah bekerja tanpa ini. Gunanya: batching, urutan finish event, dan aplikasi yang memakai `InputEventReceiver` sendiri. **Rekomendasi:** kerjakan hanya kalau log aplikasi nyata memanggilnya. `NativeActivity` dan `InputQueue` menunggu NDK (Fase 5).
+
+- Status 2027-01-02: selesai ([[IN-3 Pipa event]]), dikerjakan atas keputusan pemilik repo. Tanpa batching; `InputQueue` melaporkan event selesai tanpa ditangani sampai NDK ada.
 
 ### IN-4 Keyboard layar dan IME (XL)
 
