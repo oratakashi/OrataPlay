@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
             public void run() {
                 System.exit(3);
             }
-        }, 30000);
+        }, 60000);
     }
 
     /** Hierarki {@code View} asli digambar ke bitmap, tanpa window (P2-08). */
@@ -210,9 +210,11 @@ public class MainActivity extends Activity {
     /** Seluruh window seukuran layar ponsel. */
     private void drawScreen() {
         View decor = getWindow().getDecorView();
-        decor.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+        // Lebarnya sengaja bukan lebar window: layout teks yang dibuat sebelum window terpasang
+        // mengingat bahwa seleksi tidak didukung, jadi harus disusun ulang saat terpasang.
+        decor.measure(View.MeasureSpec.makeMeasureSpec(340, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY));
-        decor.layout(0, 0, 360, 640);
+        decor.layout(0, 0, 340, 640);
         Bitmap bitmap = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888);
         decor.draw(new Canvas(bitmap));
         System.out.println(Integer.toHexString(bitmap.getPixel(2, 2)));

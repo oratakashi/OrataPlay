@@ -160,6 +160,8 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `vsync.rs`: vsync untuk `DisplayEventReceiver` dari dalam `nativePollOnce`, dan input window ke `orata.Input` (P2-09).
 - `motion.rs`: native `MotionEvent`, satu pointer tanpa riwayat.
 - `Class.isInstance` dan `isAssignableFrom` milik `core-oj` diganti native VM di `linker.rs`: badan aslinya membaca `ifTable`, yang tidak diisi.
+- `linker.rs` juga mengganti `Editor.startSelectionActionModeAsync`, `startInsertionActionMode`, dan `startDragAndDrop` dengan native kosong: menu seleksi melayang dan seret-pindah teks butuh window yang menumpuk, yang belum ada.
+- Mouse sampai ke aplikasi sebagai `SOURCE_MOUSE`, dan teks yang diketik lewat `InputConnection.commitText`. Clipboard hanya di dalam aplikasi, dan toast diabaikan (`orata.Services`).
 - `Unsafe.park` bangun sendiri tiap 1 ms; `unpark` tidak berbuat apa-apa.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.
 - `regex.rs`: `java.util.regex` di atas `fancy-regex` (P2-07). Perbedaan dengan ICU ditulis di kepala file.

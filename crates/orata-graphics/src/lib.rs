@@ -4,11 +4,13 @@
 
 mod matrix;
 mod nine;
+mod path;
 
 use std::cell::RefCell;
 
 pub use matrix::Matrix;
 pub use nine::NinePatch;
+pub use path::Path;
 
 use skia_safe::QuickReject;
 use skia_safe::{
@@ -488,6 +490,16 @@ impl Bitmap {
         });
     }
 
+    /// Mengisi `path`, misalnya sorotan seleksi teks.
+    pub fn fill_path(&mut self, state: &State, path: &Path, color: Argb, smooth: bool) {
+        let mut paint = Paint::default();
+        paint.set_color(Color::new(color)).set_anti_alias(smooth);
+        let path = path.0.snapshot();
+        self.draw(state, |canvas| {
+            canvas.draw_path(&path, &paint);
+        });
+    }
+
     /// Persegi bersudut bulat dengan jari-jari `(rx, ry)`.
     pub fn fill_round_rect(
         &mut self,
@@ -550,6 +562,18 @@ fn info(size: (i32, i32), color: ColorType, alpha: AlphaType) -> ImageInfo {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_filled_path_covers_its_rectangle() {
+        let mut bitmap = super::Bitmap::new(4, 4).unwrap();
+        let mut path = super::Path::default();
+        path.add_rect([1.0, 1.0, 3.0, 3.0]);
+        bitmap.fill_path(&super::State::default(), &path, 0xFFFF_FFFF, false);
+        assert_eq!(
+            (bitmap.pixel(2, 2), bitmap.pixel(0, 0)),
+            (Some(0xFFFF_FFFF), Some(0))
+        );
+    }
+
     use super::*;
 
     #[test]

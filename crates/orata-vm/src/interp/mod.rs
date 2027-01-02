@@ -186,6 +186,12 @@ fn natives() -> NativeRegistry<Native> {
             "currentThread:()Ljava/lang/Thread;",
             Native::CurrentThread,
         ),
+        // Belum ada virtual thread, jadi carrier thread selalu thread yang berjalan.
+        (
+            "Thread",
+            "currentCarrierThread:()Ljava/lang/Thread;",
+            Native::CurrentThread,
+        ),
         ("Thread", "sleep:(J)V", Native::Sleep),
         ("Thread", "yield:()V", Native::Yield),
         // Nama `core-oj`.

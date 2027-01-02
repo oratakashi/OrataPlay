@@ -2,7 +2,7 @@
 //!
 //! shortcut: tidak ada yang pernah dibebaskan; finalizer native menunggu GC yang memanggilnya.
 
-use orata_graphics::{Bitmap, Blend, Brush, Font, NinePatch, Op, State};
+use orata_graphics::{Bitmap, Blend, Brush, Font, NinePatch, Op, Path, State};
 
 use super::Exec;
 use super::matrix::{How, MatrixCall, Shape};
@@ -41,6 +41,18 @@ pub(super) enum GraphicsCall {
     CreateCanvas,
     DrawColor,
     DrawRect,
+    DrawPath,
+    DrawCircle,
+    PathNew,
+    PathCopy,
+    PathReset,
+    PathMoveTo,
+    PathLineTo,
+    PathQuadTo,
+    PathCubicTo,
+    PathClose,
+    PathAddRect,
+    PathIsEmpty,
     PaintNew,
     PaintCopy,
     PaintReset,
@@ -55,6 +67,9 @@ pub(super) enum GraphicsCall {
     Ascent,
     Descent,
     TextAdvances,
+    /// Posisi kursor berikutnya di teks, dipakai saat mengetuk atau menekan panah.
+    TextCursor,
+    TextCursorChars,
     DrawText,
     DrawChars,
     /// `drawTextRun`: teks editable (`Layout` dengan span) digambar lewat sini.
@@ -129,6 +144,19 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Canvas" "nInitRaster:(J)J" => GraphicsCall::CreateCanvas,
     "BaseCanvas" "nDrawColor:(JII)V" => GraphicsCall::DrawColor,
     "BaseCanvas" "nDrawRect:(JFFFFJ)V" => GraphicsCall::DrawRect,
+    "BaseCanvas" "nDrawPath:(JJJ)V" => GraphicsCall::DrawPath,
+    "BaseCanvas" "nDrawCircle:(JFFFJ)V" => GraphicsCall::DrawCircle,
+    "Path" "nInit:()J" => GraphicsCall::PathNew,
+    "Path" "nInit:(J)J" => GraphicsCall::PathCopy,
+    "Path" "nReset:(J)V" => GraphicsCall::PathReset,
+    "Path" "nRewind:(J)V" => GraphicsCall::PathReset,
+    "Path" "nMoveTo:(JFF)V" => GraphicsCall::PathMoveTo,
+    "Path" "nLineTo:(JFF)V" => GraphicsCall::PathLineTo,
+    "Path" "nQuadTo:(JFFFF)V" => GraphicsCall::PathQuadTo,
+    "Path" "nCubicTo:(JFFFFFF)V" => GraphicsCall::PathCubicTo,
+    "Path" "nClose:(J)V" => GraphicsCall::PathClose,
+    "Path" "nAddRect:(JFFFFI)V" => GraphicsCall::PathAddRect,
+    "Path" "nIsEmpty:(J)Z" => GraphicsCall::PathIsEmpty,
     "Paint" "nInit:()J" => GraphicsCall::PaintNew,
     "Paint" "nInitWithPaint:(J)J" => GraphicsCall::PaintCopy,
     "Paint" "nReset:(J)V" => GraphicsCall::PaintReset,
@@ -142,6 +170,8 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Paint" "nSetTextSize:(JF)V" => GraphicsCall::PaintSetTextSize,
     "Paint" "nAscent:(J)F" => GraphicsCall::Ascent,
     "Paint" "nDescent:(J)F" => GraphicsCall::Descent,
+    "Paint" "nGetTextRunCursor:(JLjava/lang/String;IIIII)I" => GraphicsCall::TextCursor,
+    "Paint" "nGetTextRunCursor:(J[CIIIII)I" => GraphicsCall::TextCursorChars,
     "Paint" "nGetTextAdvances:(JLjava/lang/String;IIIII[FI)F" => GraphicsCall::TextAdvances,
     "BaseCanvas" "nDrawText:(JLjava/lang/String;IIFFIJ)V" => GraphicsCall::DrawText,
     "Canvas" "nGetWidth:(J)I" => GraphicsCall::Width,
@@ -274,6 +304,8 @@ pub(crate) struct Graphics {
     filters: Vec<(u32, u32)>,
     canvases: Vec<Canvas>,
     paints: Vec<Paint>,
+    /// shortcut: tidak pernah dibuang, seperti `paints`.
+    paths: Vec<Path>,
     font: Option<Font>,
 }
 
@@ -588,6 +620,67 @@ impl Cx<'_, '_, '_, '_> {
                 self.paint(slot(0))?.filter = filter;
                 number(0)
             }
+            // `(canvas, path, paint)`.
+            GraphicsCall::DrawPath => {
+                let path = self.path(slot(2))?.clone();
+                let paint = *self.paint(slot(4))?;
+                if let Some((state, bitmap)) = self.target(slot(0)) {
+                    // shortcut: selalu diisi; stroke belum.
+                    bitmap.fill_path(state, &path, paint.shade(), paint.flags & ANTI_ALIAS != 0);
+                }
+                number(0)
+            }
+            // `(canvas, x, y, jari-jari, paint)`: persegi yang sudutnya membulat penuh.
+            GraphicsCall::DrawCircle => {
+                let [x, y, radius] = [2, 3, 4].map(|at| f32::from_bits(word(at)));
+                let paint = *self.paint(slot(5))?;
+                if let Some((state, bitmap)) = self.target(slot(0)) {
+                    bitmap.fill_round_rect(
+                        state,
+                        [x - radius, y - radius, x + radius, y + radius],
+                        (radius, radius),
+                        paint.shade(),
+                        paint.flags & ANTI_ALIAS != 0,
+                    );
+                }
+                number(0)
+            }
+            GraphicsCall::PathNew => number(self.add_path(Path::default())),
+            GraphicsCall::PathCopy => {
+                let path = match long(0) {
+                    0 => Path::default(),
+                    _ => self.path(slot(0))?.clone(),
+                };
+                number(self.add_path(path))
+            }
+            GraphicsCall::PathReset => {
+                self.path(slot(0))?.reset();
+                number(0)
+            }
+            GraphicsCall::PathClose => {
+                self.path(slot(0))?.close();
+                number(0)
+            }
+            GraphicsCall::PathIsEmpty => number(self.path(slot(0))?.is_empty().into()),
+            GraphicsCall::PathMoveTo
+            | GraphicsCall::PathLineTo
+            | GraphicsCall::PathQuadTo
+            | GraphicsCall::PathCubicTo
+            | GraphicsCall::PathAddRect => {
+                let value = |at: usize| f32::from_bits(word(at));
+                let points = [2, 3, 4, 5, 6, 7].map(value);
+                let [a, b, c, d, ..] = points;
+                let path = self.path(slot(0))?;
+                match native {
+                    GraphicsCall::PathMoveTo => path.move_to(a, b),
+                    GraphicsCall::PathLineTo => path.line_to(a, b),
+                    GraphicsCall::PathQuadTo => path.quad_to([a, b, c, d]),
+                    GraphicsCall::PathCubicTo => path.cubic_to(points),
+                    // shortcut: arah putarnya diabaikan.
+                    _ => path.add_rect([a, b, c, d]),
+                }
+                number(0)
+            }
             GraphicsCall::PaintNew => number(self.add_paint(BLACK)),
             GraphicsCall::PaintCopy => {
                 let paint = *self.paint(slot(0))?;
@@ -644,6 +737,19 @@ impl Cx<'_, '_, '_, '_> {
                 let size = self.paint(slot(0))?.text_size;
                 let advance = self.font()?.advance(&text, size);
                 number(advance.to_bits().into())
+            }
+            // Tidak `static`: `(this, paint, teks, awalKonteks, akhir atau jumlah, arah, offset, pilihan)`.
+            GraphicsCall::TextCursor | GraphicsCall::TextCursorChars => {
+                let text = arguments.get(3).map_or(ObjRef::NULL, |a| a.1);
+                let (start, second) = (word(4) as i32, word(5) as i32);
+                let (units, end): (Vec<u16>, i32) = if matches!(native, GraphicsCall::TextCursor) {
+                    (self.units(text)?, second)
+                } else {
+                    let array = self.array_values(text, 0, None)?;
+                    let units = array.into_iter().map(|unit| unit as u16).collect();
+                    (units, start.saturating_add(second))
+                };
+                number((cursor(&units, start, end, word(7) as i32, word(8)) as u32).into())
             }
             // `(canvas, teks, awal, akhir, x, y, bidi, paint)`.
             // `String` memberi `(awal, akhir)`, `char[]` memberi `(indeks, jumlah)`.
@@ -872,6 +978,19 @@ impl Cx<'_, '_, '_, '_> {
         paints.len() as u64
     }
 
+    fn add_path(&mut self, path: Path) -> u64 {
+        let paths = &mut self.vm().machine.graphics.paths;
+        paths.push(path);
+        paths.len() as u64
+    }
+
+    fn path(&mut self, slot: usize) -> Exec<&mut Path> {
+        if slot >= self.vm().machine.graphics.paths.len() {
+            return self.verify_error("handle Path tidak dikenal");
+        }
+        Ok(&mut self.vm().machine.graphics.paths[slot])
+    }
+
     fn paint(&mut self, slot: usize) -> Exec<&mut Paint> {
         if slot >= self.vm().machine.graphics.paints.len() {
             return self.verify_error("handle Paint tidak dikenal");
@@ -1002,6 +1121,33 @@ fn mime_type(data: &[u8]) -> &'static str {
 }
 
 /// Isi `char[]` sebagai teks.
+/// `Paint.getTextRunCursor`: batas karakter di `[start, end]` menurut pilihan `CURSOR_*`.
+///
+/// shortcut: hanya pasangan surrogate yang dianggap satu karakter. Gabungan seperti emoji
+/// ber-ZWJ butuh pemecahan grapheme penuh.
+fn cursor(units: &[u16], start: i32, end: i32, offset: i32, option: u32) -> i32 {
+    let boundary = |at: &i32| {
+        *at == start
+            || *at == end
+            || !units
+                .get(*at as usize)
+                .is_some_and(|unit| (0xDC00..=0xDFFF).contains(unit))
+    };
+    match option {
+        // AFTER, AT_OR_AFTER
+        0 => (offset.saturating_add(1)..end)
+            .find(boundary)
+            .unwrap_or(end),
+        1 => (offset..end).find(boundary).unwrap_or(end),
+        // BEFORE, AT_OR_BEFORE
+        2 => (start..offset).rev().find(boundary).unwrap_or(start),
+        3 => (start..=offset).rev().find(boundary).unwrap_or(start),
+        // AT
+        _ if boundary(&offset) => offset,
+        _ => -1,
+    }
+}
+
 fn utf16(units: &[u64]) -> String {
     char::decode_utf16(units.iter().map(|&unit| unit as u16))
         .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
@@ -1022,4 +1168,15 @@ pub(super) fn advances(font: &Font, units: &[u64], size: f32) -> Vec<f32> {
         }
     }
     advances
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_cursor_steps_over_a_surrogate_pair() {
+        let units: Vec<u16> = "a\u{1F600}b".encode_utf16().collect();
+        assert_eq!(super::cursor(&units, 0, 4, 1, 0), 3);
+        assert_eq!(super::cursor(&units, 0, 4, 3, 2), 1);
+        assert_eq!(super::cursor(&units, 0, 4, 2, 4), -1);
+    }
 }

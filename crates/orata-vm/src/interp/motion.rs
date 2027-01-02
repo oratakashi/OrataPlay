@@ -28,6 +28,8 @@ pub(super) enum MotionCall {
     Coords,
     Properties,
     IsTouch,
+    /// Posisi kursor mouse, sumbu 0 atau 1. `ViewGroup` mencari view di bawah mouse dari sini.
+    Cursor(u32),
     /// Nilai tetap: yang tidak disimpan.
     Constant(u32),
 }
@@ -115,8 +117,8 @@ pub(super) const NATIVES: &[(&str, MotionCall)] = motion! {
     "nativeGetPointerProperties:(JILandroid/view/MotionEvent$PointerProperties;)V" => Properties,
     "nativeIsTouchEvent:(J)Z" => IsTouch,
     "nativeSetCursorPosition:(JFF)V" => Constant(0),
-    "nativeGetXCursorPosition:(J)F" => Constant(f32::NAN.to_bits()),
-    "nativeGetYCursorPosition:(J)F" => Constant(f32::NAN.to_bits()),
+    "nativeGetXCursorPosition:(J)F" => Cursor(0),
+    "nativeGetYCursorPosition:(J)F" => Cursor(1),
     "nativeGetXPrecision:(J)F" => Constant(1.0_f32.to_bits()),
     "nativeGetYPrecision:(J)F" => Constant(1.0_f32.to_bits()),
     "nativeGetHistorySize:(J)I" => Constant(0),
@@ -241,6 +243,12 @@ impl Cx<'_, '_, '_, '_> {
             }
             // `SOURCE_CLASS_POINTER`.
             Constant(value) => number(value.into()),
+            // `SOURCE_MOUSE`: kursornya ada di pointer. Sumber lain tidak punya kursor.
+            Cursor(axis) => float(match (motion.fields[Field::Source as usize], axis) {
+                (0x2002, 0) => motion.x + motion.offset.0,
+                (0x2002, _) => motion.y + motion.offset.1,
+                _ => f32::NAN,
+            }),
             IsTouch => {
                 // `SOURCE_CLASS_POINTER`, dan `ACTION_DOWN` sampai `ACTION_POINTER_UP`: roda
                 // dan hover bukan sentuhan.
