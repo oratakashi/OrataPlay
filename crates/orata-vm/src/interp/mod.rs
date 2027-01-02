@@ -9,14 +9,17 @@ mod assets;
 mod charset;
 mod core;
 mod files;
+mod fonts;
 mod framework;
 mod handles;
 mod lang;
+mod mapped;
 mod monitor;
 mod os;
 mod parcel;
 mod platform;
 mod reflect;
+mod regex;
 mod theme;
 mod thread;
 mod throw;
@@ -130,6 +133,9 @@ enum Native {
     Framework(framework::Framework),
     /// Method kelas proxy; isinya method interface yang diwakili.
     Proxy(crate::class::MethodRef),
+    Memory(mapped::Memory),
+    Regex(regex::RegexCall),
+    Font(fonts::FontCall),
     Os(os::Os),
     Icu(charset::Icu),
 }
@@ -248,6 +254,15 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in [platform::NATIVES, platform::PROPERTIES].concat() {
         registry.register(name, Native::Platform(native));
     }
+    for (name, native) in regex::NATIVES {
+        registry.register(*name, Native::Regex(*native));
+    }
+    for (name, native) in fonts::NATIVES {
+        registry.register(*name, Native::Font(*native));
+    }
+    for (name, native) in mapped::NATIVES {
+        registry.register(*name, Native::Memory(*native));
+    }
     for (name, native) in framework::NATIVES {
         registry.register(*name, Native::Framework(*native));
     }
@@ -298,6 +313,9 @@ pub(crate) struct Machine<'a> {
     converters: Vec<charset::Converter>,
     properties: platform::Properties,
     pub(crate) files: files::Files,
+    pub(crate) mappings: mapped::Mappings,
+    pub(crate) fonts: fonts::Fonts,
+    pub(crate) regexes: regex::Regexes,
     queues: Vec<framework::Queue>,
     parcels: Vec<Option<parcel::Parcel>>,
     pub(crate) assets: assets::Assets,
@@ -322,6 +340,9 @@ impl Machine<'_> {
             converters: Vec::new(),
             properties: Default::default(),
             files: Default::default(),
+            mappings: Default::default(),
+            fonts: Default::default(),
+            regexes: Default::default(),
             queues: Vec::new(),
             parcels: Vec::new(),
             assets: assets::Assets::default(),

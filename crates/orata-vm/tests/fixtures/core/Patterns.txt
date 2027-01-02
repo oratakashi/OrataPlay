@@ -1,0 +1,11 @@
+a 1 0-3
+bb null 5-8
+c 33 10-14
+2
+true false
+true
+x<1>y<22>z
+[satu, dua, tiga]
+true
+true false
+\Qa.b\E true

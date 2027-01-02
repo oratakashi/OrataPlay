@@ -271,6 +271,7 @@ pub(super) enum Call {
     Load,
     Path,
     StringBlock,
+    PackageIdentifiers,
     UpToDate,
     Nothing,
     StringCount,
@@ -324,8 +325,12 @@ const STRING_NATIVES: [(&str, Call); 4] = natives![
     ("nativeDestroy:(J)V", Nothing),
 ];
 
-const MANAGER_NATIVES: [(&str, Call); 15] = natives![
+const MANAGER_NATIVES: [(&str, Call); 16] = natives![
     "AssetManager",
+    (
+        "nativeGetAssignedPackageIdentifiers:(JZZ)Landroid/util/SparseArray;",
+        PackageIdentifiers
+    ),
     ("nativeCreate:()J", Create),
     ("nativeDestroy:(J)V", Nothing),
     (
@@ -374,7 +379,7 @@ const IDENTIFIER_NATIVES: [(&str, Call); 2] = natives![
 ];
 
 pub(super) const NATIVES: &[(&str, Call)] = &{
-    let mut all = [("", Call::Nothing); 28];
+    let mut all = [("", Call::Nothing); 29];
     let groups: [&[(&str, Call)]; 4] = [
         &APK_NATIVES,
         &STRING_NATIVES,
@@ -416,6 +421,18 @@ impl Cx<'_, '_, '_, '_> {
             }
             // Pool string sebuah APK memakai handle APK-nya.
             Call::StringBlock => number(handle as u64),
+            // shortcut: hanya paket sistem dan aplikasi, yang tidak perlu ditulis ulang, jadi
+            // `SparseArray` kosong. Object baru tanpa konstruktor sudah berukuran 0.
+            Call::PackageIdentifiers => {
+                let class = self.boot_class("Landroid/util/SparseArray;")?;
+                self.ensure_initialized(class)?;
+                let created = self.vm().scope(|vm| {
+                    let object = vm.new_object(class)?;
+                    Ok::<_, crate::VmError>(vm.deref(object))
+                });
+                let object = self.check(created)?;
+                Ok((u64::from(object.0), object))
+            }
             Call::StringCount => {
                 let count = match self.xml_pool(handle) {
                     Some(block) => block.strings.len(),

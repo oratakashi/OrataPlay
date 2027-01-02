@@ -53,3 +53,26 @@ Irisan 3 ke atas dirinci setelah log menunjukkan apa yang dipanggil.
 - **Belum:** `Application.onCreate` belum tercapai. Fixture `Launch` sudah ada tetapi belum masuk daftar tes.
 - **Penghalang:** `Typeface.<clinit>` butuh data ICU (`apex/com.android.i18n/etc/icu/icudt78l.dat`, yang belum bisa dibaca proses aplikasi) dan native font, yang direncanakan di P2-08.
 
+### Irisan 3 lanjutan: data ICU (2027-01-02)
+
+Dipilih jalur asli: `handleBindApplication` dijalankan apa adanya, dan kebutuhannya dipenuhi di VM. Branch `p2-07-typeface`.
+
+- `/system` dan `/apex` dari folder `--system` terbaca oleh aplikasi, hanya baca. `ANDROID_I18N_ROOT` diisi.
+- Memori native read-only untuk `FileChannel.map`: halaman dibaca saat disentuh.
+- Tes `Icu` membaca `icudt78l.dat` lewat pemetaan dan memanggil `ULocale.addLikelySubtags`.
+- `handleBindApplication` sekarang sampai membaca `/system/etc/fonts.xml`.
+- **Penghalang berikutnya:** `java.util.regex` (dipakai `FontListParser`) belum punya native. Sesudahnya native font.
+
+### Irisan 3 selesai: sampai `Application` (2027-01-02)
+
+Fixture `Launch` lulus dan masuk daftar tes: proses aplikasi berjalan dari `ActivityThread` sampai `Application` milik `com.contoh.app` terbuat.
+
+- `java.util.regex` jalan di atas crate `fancy-regex` 0.22 (MIT, disetujui pemilik repo). Tes `Patterns` membandingkannya dengan JVM.
+- Native font hanya menyimpan susunan (bobot, gaya, keluarga). Berkas font belum dibaca (P2-08).
+- `ServiceManager` menjawab "tidak ada" untuk service di luar enam proxy. Method baru di `activity`, `package`, dan `display` diisi sesuai yang dipanggil. Semua izin ditolak sampai P4-07.
+- Satu layar tetap 1280x800 160 dpi (`orata.DisplayManager`) sampai P2-09.
+- `NetworkSecurityConfigProvider` diganti kelas kosong: TLS dan `networkSecurityConfig` dikerjakan di Fase 3.
+- `System.loadLibrary` dianggap berhasil tanpa memuat apa pun (Fase 5).
+- Folder data terlihat sebagai `/data/data/app`, bukan `/data/data/<paket>`.
+- Memori puncak `Launch` di PC pengembang: 136 MB private, 144 MB working set, 1,9 detik. Batas PERF-02 150 MB, jadi sisanya tipis.
+- **Belum:** aplikasi dengan `classes.dex` sendiri (`run` belum memuatnya), dan belum ada activity (irisan 4).

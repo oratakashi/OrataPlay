@@ -22,6 +22,7 @@ pub(super) enum Framework {
     Log,
     ThreadId,
     ProcessId,
+    Uid,
     Nothing,
     One,
     UnpaddedArray,
@@ -39,6 +40,190 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    (
+        "Llibcore/io/Linux",
+        "setxattr:(Ljava/lang/String;Ljava/lang/String;[BI)V",
+        Nothing
+    ),
+    ("Ldalvik/system/VMRuntime", "clampGrowthLimit:()V", Nothing),
+    ("Ldalvik/system/VMRuntime", "clearGrowthLimit:()V", Nothing),
+    // Null berarti berhasil. shortcut: library tidak benar-benar dimuat; native yang belum
+    // ada tetap gagal saat dipanggil, dengan namanya (Fase 5).
+    (
+        "Ljava/lang/Runtime",
+        "nativeLoad:(Ljava/lang/String;Ljava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/String;",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "isDebuggable:()Z",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "setLayerPaths:(Ljava/lang/ClassLoader;Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "setDebugLayers:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "setDebugLayersGLES:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "setDriverPathAndSphalLibraries:(Ljava/lang/String;Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "nativeSetAngleInfo:(Ljava/lang/String;ZLjava/lang/String;[Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "nativeGetPersistGraphicsEgl:()Ljava/lang/String;",
+        Nothing
+    ),
+    (
+        "Landroid/os/GraphicsEnvironment",
+        "setGpuStats:(Ljava/lang/String;Ljava/lang/String;JJLjava/lang/String;I)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "setupPersistentGraphicsCache:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Llibcore/io/Linux",
+        "chown:(Ljava/lang/String;II)V",
+        Nothing
+    ),
+    (
+        "Llibcore/io/Linux",
+        "lchown:(Ljava/lang/String;II)V",
+        Nothing
+    ),
+    ("Llibcore/io/Linux", "chmod:(Ljava/lang/String;I)V", Nothing),
+    (
+        "Llibcore/io/Linux",
+        "setenv:(Ljava/lang/String;Ljava/lang/String;Z)V",
+        Nothing
+    ),
+    ("Landroid/os/Binder", "getCallingPid:()I", ProcessId),
+    ("Landroid/os/Binder", "getCallingUid:()I", Uid),
+    (
+        "Lcom/android/internal/os/ClassLoaderFactory",
+        "createClassloaderNamespace:(Ljava/lang/ClassLoader;ILjava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        Nothing
+    ),
+    (
+        "Landroid/content/res/AssetManager",
+        "nativeSetOverlayConstraints:(JII)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetDebuggingEnabled:(Z)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetPackageName:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetContextForInit:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetIsSystemOrPersistent:()V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetHighContrastText:(Z)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/HardwareRenderer",
+        "nSetIsHighEndGfx:(Z)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "setDedupeHiddenApiWarnings:(Z)V",
+        Nothing
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "setNonSdkApiUsageConsumer:(Ljava/util/function/Consumer;)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/Binder",
+        "setThreadStrictModePolicy:(I)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/Binder",
+        "getThreadStrictModePolicy:()I",
+        Nothing
+    ),
+    (
+        "Landroid/app/PropertyInvalidatedCache",
+        "nativeGetByteBlockHash:(J)I",
+        Nothing
+    ),
+    (
+        "Landroid/app/PropertyInvalidatedCache",
+        "nativeGetByteBlock:(JI[B)I",
+        Nothing
+    ),
+    (
+        "Landroid/app/PropertyInvalidatedCache",
+        "nativeGetNonce:(JI)J",
+        Nothing
+    ),
+    (
+        "Landroid/app/PropertyInvalidatedCache",
+        "nativeGetMaxByte:(J)I",
+        Nothing
+    ),
+    (
+        "Landroid/app/PropertyInvalidatedCache",
+        "nativeGetMaxNonce:(J)I",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/ColorSpace$Rgb$Native",
+        "nativeCreate:(FFFFFFF[F)J",
+        One
+    ),
+    (
+        "Landroid/graphics/ColorSpace$Rgb$Native",
+        "nativeGetNativeFinalizer:()J",
+        One
+    ),
+    ("Lsun/nio/ch/NativeThread", "current:()J", Nothing),
+    ("Lsun/nio/ch/NativeThread", "init:()V", Nothing),
+    (
+        "Landroid/graphics/Typeface",
+        "nativeWarmUpCache:(Ljava/lang/String;)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Typeface",
+        "nativeRegisterLocaleList:(Ljava/lang/String;)V",
+        Nothing
+    ),
     (
         "Lcom/android/icu/util/LocaleNative",
         "setDefaultNative:(Ljava/lang/String;)V",
@@ -333,6 +518,8 @@ impl Cx<'_, '_, '_, '_> {
             // Heap tidak memindahkan objek, jadi referensinya sekaligus alamatnya.
             Framework::AddressOf => number(arguments.get(1).map_or(0, |a| a.1.0.into())),
             Framework::ThreadId => number(self.tid.into()),
+            // UID aplikasi, sama dengan `getuid`.
+            Framework::Uid => number(10_000),
             Framework::ProcessId => number(std::process::id().into()),
             Framework::QueueInit => {
                 let queues = &mut self.vm().machine.queues;

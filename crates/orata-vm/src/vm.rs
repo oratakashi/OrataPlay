@@ -671,6 +671,7 @@ impl<'a> Vm<'a> {
     }
 
     pub fn set_system_dir(&mut self, folder: std::path::PathBuf) {
+        self.machine.files.image = Some(folder.clone());
         self.machine.assets.system = Some(folder);
     }
 

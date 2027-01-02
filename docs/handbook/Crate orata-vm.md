@@ -140,7 +140,8 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `reflect.rs`: `java.lang.reflect`. Akses (`private`, `final`) tidak diperiksa.
 - `java.lang.reflect.Proxy` (P2-07): `generateProxy` menyusun kelas tanpa DEX lewat `Linker::define_proxy`, dengan konstruktor salinan dari `Proxy` dan method native yang diteruskan ke `Proxy.invoke` (`reflect.rs`). Anotasi `Throws` belum dibaca, jadi checked exception yang tidak dideklarasikan tidak dibungkus `UndeclaredThrowableException`.
 - `java/framework/java/orata/Services.java` (P2-07): mengisi cache `ServiceManager` untuk `activity`, `activity_task`, `package`, `window`, `display`, dan `input`. Tiap service adalah `Proxy` yang ditemukan lewat `queryLocalInterface`, jadi tidak ada transaksi Binder. Method yang belum ada dicatat dengan nama lengkap dan melempar `UnsupportedOperationException`.
-- `java/framework/java/orata/AppMain.java` dan `ActivityManager.java` (P2-07): proses aplikasi menjalankan langkah `ActivityThread.main`, dan `attachApplication` dibalas dengan `bindApplication` yang asli. `handleBindApplication` belum selesai: ia berhenti di `Typeface`, yang butuh data ICU dan native font.
+- `java/framework/java/orata/AppMain.java` dan `ActivityManager.java` (P2-07): proses aplikasi menjalankan langkah `ActivityThread.main`, dan `attachApplication` dibalas dengan `bindApplication` yang asli. `handleBindApplication` berjalan penuh sampai `Application.onCreate` (tes `Launch`). Yang dibutuhkan di jalan: `orata.DisplayManager` (satu layar tetap), dan `NetworkSecurityConfigProvider` pengganti yang kosong sampai Fase 3.
+- `files.rs` membaca `/system` dan `/apex` dari folder `--system` (hanya baca). `mapped.rs` melayani `FileChannel.map` dan `libcore.io.Memory` di atas file itu, sehingga data ICU dari image terbaca. Folder `--system` harus berisi `apex/com.android.i18n/etc/icu`, `system/etc`, dan `system/fonts`.
 - `throw.rs` juga melayani `Throwable.nativeGetStackTrace`, sehingga `printStackTrace` dan `getStackTrace` jalan.
 - `platform.rs`: `Runtime`, `Thread.holdsLock`, `System.mapLibraryName`, dan `SystemProperties` (P2-04). Properti disimpan di memori: identitas `OrataPlay` dan versi Android; `build.prop` image belum dibaca.
 - `os.rs`: `VMRuntime`, identitas di `libcore.io.Linux`, dan `StringFactory`.
@@ -148,6 +149,8 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `parcel.rs`: `android.os.Parcel` (P2-05), dengan tata letak byte seperti Android. Binder dan file descriptor disimpan sebagai referensi objek dan menjadi root GC.
 - `assets.rs`: native `ApkAssets`, `StringBlock`, dan `AssetManager` (P2-06) di atas [[Crate orata-apk]]. `run --system <folder image>` (atau `ORATA_SYSTEM`) menunjuk folder berisi `system/framework`, dan sekaligus menyisipkan kelas pengganti dari `java/framework` di depan boot classpath.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.
+- `regex.rs`: `java.util.regex` di atas `fancy-regex` (P2-07). Perbedaan dengan ICU ditulis di kepala file.
+- `fonts.rs`: native pembuat font dan `Typeface`. Hanya susunannya yang disimpan; berkas font belum dibaca (P2-08).
 - `theme.rs`: style dan tema, serta `nativeApplyStyle`, `nativeResolveAttrs`, dan `nativeRetrieveAttributes` dengan urutan pencarian AOSP.
   `overlay.tsv` di sebelahnya mengganti string bernama LineageOS (dicocokkan menurut package dan nama, berlaku untuk semua locale). Teks legal LineageOS sengaja tidak diganti. Tes `lineage_names_are_all_replaced` memeriksa image kalau `ORATA_SYSTEM` diisi; tambahkan barisnya kalau image baru membawa nama lain.
 - `asset_files.rs`: `AssetManager.open`, `openNonAsset`, dan `list`. `run --apk <file>` memetakan satu APK ke `/data/app/base.apk`; path lain di luar folder image ditolak.

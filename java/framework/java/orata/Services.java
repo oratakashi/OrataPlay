@@ -1,8 +1,13 @@
 package orata;
 
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.ColorSpace;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.IInterface;
+import android.view.Display;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -40,9 +45,13 @@ public final class Services {
         for (String[] service : SERVICES) {
             cache.put(service[0], stub(Class.forName(service[1])));
         }
-        Class.forName("android.os.ServiceManager")
-                .getMethod("initServiceCache", Map.class)
-                .invoke(null, cache);
+        Class<?> manager = Class.forName("android.os.ServiceManager");
+        manager.getMethod("initServiceCache", Map.class).invoke(null, cache);
+        // Nama di luar cache ditanyakan ke `IServiceManager`, yang juga proxy.
+        Class<?> type = Class.forName("android.os.IServiceManager");
+        Field field = manager.getDeclaredField("sServiceManager");
+        field.setAccessible(true);
+        field.set(null, stub(type).queryLocalInterface(type.getName()));
     }
 
     private static IBinder stub(Class<?> type) {
@@ -83,18 +92,73 @@ public final class Services {
                     ActivityManager.bound.run();
                 }
                 return null;
+            case "IDisplayManager.getPreferredWideGamutColorSpaceId":
+                // Layar biasa: ruang warnanya sRGB.
+                return ColorSpace.Named.SRGB.ordinal();
+            case "IDisplayManager.getOverlaySupport":
+                // Tidak ada overlay perangkat keras.
+                return null;
+            case "IDisplayManager.getDisplayInfo":
+                return DisplayManager.info((Integer) arguments[0]);
+            case "IDisplayManager.getDisplayIds":
+                return new int[] {Display.DEFAULT_DISPLAY};
+            case "IDisplayManager.registerCallback":
+            case "IDisplayManager.registerCallbackWithEventMask":
+                // Layar tidak pernah berubah, jadi pendengarnya tidak perlu disimpan.
+                return null;
+            case "IServiceManager.getService2":
+            case "IServiceManager.checkService2":
+                return absent((String) arguments[0]);
+            case "IActivityManager.checkPermission":
+            case "IActivityManager.checkPermissionForDevice":
+                // Belum ada izin yang diberikan (P4-07).
+                return PackageManager.PERMISSION_DENIED;
+            case "IActivityManager.handleApplicationWtf":
+                // Sudah tercatat di log; `false` berarti proses diteruskan.
+                return false;
+            case "IPackageManager.getPackagesForUid":
+                return new String[] {ActivityManager.application.packageName};
+            case "IPackageManager.getApplicationInfo":
+                // Paket lain tidak terlihat: null menjadi `NameNotFoundException`.
+                return ActivityManager.application.packageName.equals(arguments[0])
+                        ? ActivityManager.application
+                        : null;
+            case "IPackageManager.hasSystemFeature":
+                return false;
+            case "IPackageManager.getPackageInfo":
+                if (!ActivityManager.application.packageName.equals(arguments[0])) {
+                    return null;
+                }
+                PackageInfo info = new PackageInfo();
+                info.packageName = ActivityManager.application.packageName;
+                info.applicationInfo = ActivityManager.application;
+                return info;
             default:
                 throw missing(type, method);
         }
     }
 
-    private static UnsupportedOperationException missing(Class<?> type, Method method) {
-        String name = type.getName() + "." + method.getName();
+    /** {@code Service} yang isinya null: service itu memang tidak ada. */
+    private static Object absent(String name) throws ReflectiveOperationException {
+        note("service belum ada: " + name);
+        Class<?> found = Class.forName("android.os.ServiceWithMetadata");
+        return Class.forName("android.os.Service")
+                .getMethod("serviceWithMetadata", found)
+                .invoke(null, found.getConstructor().newInstance());
+    }
+
+    /** Mencatat sekali saja. */
+    private static void note(String text) {
         synchronized (missing) {
-            if (missing.add(name)) {
-                System.err.println("orata-vm: method service belum ada: " + name);
+            if (missing.add(text)) {
+                System.err.println("orata-vm: " + text);
             }
         }
+    }
+
+    private static UnsupportedOperationException missing(Class<?> type, Method method) {
+        String name = type.getName() + "." + method.getName();
+        note("method service belum ada: " + name);
         return new UnsupportedOperationException("method service belum ada: " + name);
     }
 }

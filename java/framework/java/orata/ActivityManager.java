@@ -22,6 +22,9 @@ final class ActivityManager {
     /** Dipanggil sesudah {@code Application.onCreate}. Dipakai program uji. */
     static Runnable bound;
 
+    /** Aplikasi proses ini, sesudah manifestnya dibaca. */
+    static ApplicationInfo application;
+
     private ActivityManager() {}
 
     /** {@code attachApplication}: balas dengan {@code IApplicationThread.bindApplication}. */
@@ -118,9 +121,14 @@ final class ActivityManager {
         info.processName = info.packageName;
         info.sourceDir = APK;
         info.publicSourceDir = APK;
-        info.dataDir = "/data/data/" + info.packageName;
+        // shortcut: VM hanya memetakan satu folder data, bukan `/data/data/<paket>`.
+        info.dataDir = "/data/data/app";
+        // Satu proses satu pengguna, jadi penyimpanan terlindungnya folder yang sama.
+        info.deviceProtectedDataDir = info.dataDir;
+        ApplicationInfo.class.getField("credentialProtectedDataDir").set(info, info.dataDir);
         info.uid = android.os.Process.myUid();
         info.targetSdkVersion = 35;
+        application = info;
         return info;
     }
 }

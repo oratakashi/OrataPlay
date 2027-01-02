@@ -81,15 +81,44 @@ fn errno_of(error: &io::Error) -> Errno {
 #[derive(Default)]
 pub(crate) struct Files {
     pub(crate) root: Option<PathBuf>,
+    /// Folder image: `/system` dan `/apex` terbaca dari sini, tidak bisa ditulis.
+    pub(crate) image: Option<PathBuf>,
     open: HashMap<i32, File>,
 }
 
 impl Files {
+    /// Path host kalau `path` ada di bawah `/system` atau `/apex` image.
+    fn in_image(&self, path: &str) -> Option<PathBuf> {
+        let relative = path.strip_prefix('/')?;
+        let mut names = relative.split('/').filter(|&n| !n.is_empty() && n != ".");
+        let top = names.next()?;
+        if top != "system" && top != "apex" {
+            return None;
+        }
+        let mut host = self.image.as_ref()?.join(top);
+        for name in names {
+            // Termasuk `..`, yang diakhiri titik.
+            if !is_safe(name) {
+                return None;
+            }
+            host.push(name);
+        }
+        Some(host)
+    }
+
+    /// Seperti [`Self::resolve`], untuk operasi yang hanya membaca.
+    fn readable(&self, path: &str) -> Result<PathBuf, Errno> {
+        self.in_image(path).map_or_else(|| self.resolve(path), Ok)
+    }
+
     /// Path menurut aplikasi ke path host di bawah folder data.
     ///
     /// shortcut: `..` ditolak, padahal Linux mengizinkannya; pemeriksaan per nama ini
     /// tidak melihat symlink atau junction yang sudah ada di folder data.
     fn resolve(&self, path: &str) -> Result<PathBuf, Errno> {
+        if self.in_image(path).is_some() {
+            return Err(EROFS);
+        }
         if path.is_empty() {
             return Err(ENOENT);
         }
@@ -112,7 +141,12 @@ impl Files {
     }
 
     fn open(&mut self, path: &str, flags: u32) -> Result<i32, Errno> {
-        let host = self.resolve(path)?;
+        // Selain `O_RDONLY` tanpa membuat atau mengosongkan file.
+        let writes = flags & (3 | 64 | 512) != 0;
+        let host = match writes {
+            true => self.resolve(path)?,
+            false => self.readable(path)?,
+        };
         if host.is_dir() {
             return Err(EISDIR);
         }
@@ -209,7 +243,7 @@ impl Files {
     fn list(&self, path: &str) -> Result<Vec<String>, Errno> {
         let failed = |error: io::Error| errno_of(&error);
         let mut names = Vec::new();
-        for entry in fs::read_dir(self.resolve(path)?).map_err(failed)? {
+        for entry in fs::read_dir(self.readable(path)?).map_err(failed)? {
             names.push(
                 entry
                     .map_err(failed)?
@@ -223,7 +257,7 @@ impl Files {
     }
 
     fn status(&self, path: &str) -> Result<Status, Errno> {
-        let found = fs::metadata(self.resolve(path)?).map_err(|error| errno_of(&error))?;
+        let found = fs::metadata(self.readable(path)?).map_err(|error| errno_of(&error))?;
         Ok(Status::new(&found))
     }
 
@@ -297,6 +331,8 @@ pub(super) enum Fs {
     LastModified,
     /// `UnixFileSystem.canonicalize0`.
     Canonicalize,
+    /// `FileInputStream.available0`.
+    Available,
     Nothing,
 }
 
@@ -426,6 +462,7 @@ pub(super) const NATIVES: &[(&str, Fs)] = natives![
         LastModified
     ),
     ("Ljava/io/FileInputStream", "initIDs:()V", Nothing),
+    ("Ljava/io/FileInputStream", "available0:()I", Available),
 ];
 
 impl Cx<'_, '_, '_, '_> {
@@ -579,6 +616,21 @@ impl Cx<'_, '_, '_, '_> {
                 let units: Vec<u16> = canonical(&path).encode_utf16().collect();
                 self.string_result(&units)
             }
+            Fs::Available => {
+                let field = self.boot_field(
+                    "Ljava/io/FileInputStream;",
+                    "fd",
+                    "Ljava/io/FileDescriptor;",
+                )?;
+                let descriptor = ObjRef(self.vm().read_raw(object(0), field, b'L') as u32);
+                let mut file = self.duplicate(descriptor)?;
+                // Posisi dipakai bersama descriptor aslinya, dan tidak diubah.
+                let left = file
+                    .stream_position()
+                    .and_then(|at| Ok(file.metadata()?.len().saturating_sub(at)));
+                let left = self.errno("available", left.map_err(|error| errno_of(&error)))?;
+                Ok((left.min(i32::MAX as u64), ObjRef::NULL))
+            }
             Fs::List => {
                 let path = self.file_path(object(1))?;
                 match self.files().list(&path) {
@@ -605,6 +657,16 @@ impl Cx<'_, '_, '_, '_> {
 
     fn text(&mut self, string: ObjRef) -> Exec<String> {
         Ok(String::from_utf16_lossy(&self.units(string)?))
+    }
+
+    /// Handle lain ke file sebuah `FileDescriptor`, yang tetap sah sesudah ditutup.
+    pub(super) fn duplicate(&mut self, object: ObjRef) -> Exec<File> {
+        let (_, fd) = self.descriptor(object)?;
+        let found = self
+            .files()
+            .file(fd)
+            .and_then(|file| file.try_clone().map_err(|error| errno_of(&error)));
+        self.errno("dup", found)
     }
 
     /// Offset field `descriptor` dan nilainya.
@@ -803,7 +865,19 @@ fn canonical(path: &str) -> String {
 
 #[cfg(test)]
 mod canonical_tests {
-    use super::canonical;
+    use super::{EROFS, Files, canonical};
+
+    #[test]
+    fn image_is_read_only_and_closed_to_dot_dot() {
+        let files = Files {
+            image: Some("img".into()),
+            ..Files::default()
+        };
+        assert!(files.readable("/system/etc/fonts.xml").is_ok());
+        assert_eq!(files.resolve("/system/etc/fonts.xml"), Err(EROFS));
+        assert!(files.readable("/system/../secret").is_err());
+        assert!(files.readable("/product/x").is_err());
+    }
 
     #[test]
     fn collapses_dots_and_slashes() {
