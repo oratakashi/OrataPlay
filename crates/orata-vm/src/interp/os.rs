@@ -151,10 +151,10 @@ impl Cx<'_, '_, '_, '_> {
                 "Landroid/system/StructUtsname;",
                 &[
                     ("sysname", "Linux"),
-                    ("nodename", "localhost"),
-                    ("release", "6.6.0"),
+                    ("nodename", "oratakashi@Orata-Server"),
+                    ("release", "7.3.10-OrataKernel"),
                     ("version", "#1"),
-                    ("machine", "x86_64"),
+                    ("machine", "aarch64"),
                 ],
             ),
             Os::Passwd => self.new_struct("Landroid/system/StructPasswd;", &[("pw_name", "u0_a0")]),
