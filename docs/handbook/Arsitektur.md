@@ -28,7 +28,7 @@ flowchart TD
 | [[Crate orata-dex]] | Parser, decoder, dan pemeriksaan method | Tanpa `unsafe`, tanpa akses OS |
 | [[Crate orata-dex-testkit]] | Lengkap untuk kebutuhan sekarang | Hanya untuk tes |
 | [[Crate orata-vm]] | Class linker, heap, GC, interpreter, thread, `VarHandle`, dan CLI `run` serta `disasm` | Core library dari system image lewat `--boot`; `java/bootstrap` hanya untuk tes |
-| [[Crate orata-apk]] | Pembaca ZIP dan binary XML | Belum ada `resources.arsc`, signature, dan ekstraksi |
+| [[Crate orata-apk]] | Pembaca ZIP, binary XML, dan `resources.arsc` | Belum ada signature dan ekstraksi |
 | [[Crate orata-ipc]] | Framing, handshake, permintaan, event, batas, dan pembatalan | Transportnya dua pipe anonim. Skema baru untuk pesan antar aplikasi |
 | [[Crate orata-sandbox]] | AppContainer, ACL folder, job object, dan pewarisan handle | Dipakai broker; `orata-vm` memakai daftar nama perangkatnya |
 | [[Crate orata-broker]] | Instance tunggal, siklus hidup proses, pesan antar aplikasi, akses file, dan log | Binary-nya belum punya perintah, dan `orata-runtime` belum ada |

@@ -8,7 +8,7 @@ N: android=http://schemas.android.com/apk/res/android (line=2)
       A: http://schemas.android.com/apk/res/android:layout_height(0x010100f5)=1.000000px
       A: http://schemas.android.com/apk/res/android:weightSum(0x01010128)=3
       A: http://schemas.android.com/apk/res/android:alpha(0x0101031f)=0.5
-      A: http://schemas.android.com/apk/res-auto:bebas(0x7f010000)="teks bebas" (Raw: "teks bebas")
+      A: http://schemas.android.com/apk/res-auto:bebas(0x7f020000)="teks bebas" (Raw: "teks bebas")
       A: style=@0x01030012
         E: TextView (line=13)
           A: http://schemas.android.com/apk/res/android:textSize(0x01010095)=2.250000mm

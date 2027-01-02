@@ -18,6 +18,8 @@ try {
         $lines = Invoke-Aapt2 @('dump', 'xmltree', "$PSScriptRoot\contoh.apk", '--file', $pair[0])
         [IO.File]::WriteAllText("$PSScriptRoot\$($pair[1])", ($lines -join "`n") + "`n", $utf8)
     }
+    $lines = Invoke-Aapt2 @('dump', 'resources', "$PSScriptRoot\contoh.apk")
+    [IO.File]::WriteAllText("$PSScriptRoot\resources.txt", ($lines -join "`n") + "`n", $utf8)
 } finally {
     Remove-Item -Recurse -Force $work
 }

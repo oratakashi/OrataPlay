@@ -1,4 +1,4 @@
-//! Pembaca APK: arsip ZIP dan binary XML (P2-06). Isinya tidak tepercaya.
+//! Pembaca APK: arsip ZIP, binary XML, dan `resources.arsc` (P2-06). Isinya tidak tepercaya.
 //!
 //! Signature, split, dan ekstraksi ke disk ada di P3-01.
 
@@ -6,6 +6,8 @@
 
 use std::fmt;
 
+pub mod config;
+pub mod table;
 pub mod xml;
 pub mod zip;
 

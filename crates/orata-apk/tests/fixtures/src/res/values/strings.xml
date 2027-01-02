@@ -1,1 +1,13 @@
-<resources><string name="nama">Contoh</string></resources>
+<resources>
+    <string name="nama">Contoh</string>
+    <string name="halo">Hello</string>
+    <bool name="tablet">false</bool>
+    <integer name="angka">42</integer>
+    <color name="utama">#3366ff</color>
+    <color name="alias">@color/utama</color>
+    <dimen name="jarak">8dp</dimen>
+    <string-array name="buah"><item>apel</item><item>jeruk</item></string-array>
+    <plurals name="berkas"><item quantity="one">%d file</item><item quantity="other">%d files</item></plurals>
+    <style name="Dasar" parent="@android:style/Widget"><item name="android:textSize">14sp</item></style>
+    <style name="Dasar.Besar"><item name="bebas">ya</item><item name="android:textColor">@color/utama</item></style>
+</resources>

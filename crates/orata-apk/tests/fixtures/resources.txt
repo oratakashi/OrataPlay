@@ -1,0 +1,53 @@
+Binary APK
+Package name=com.orataplay.contoh id=7f
+  type array id=01 entryCount=1
+    resource 0x7f010000 array/buah
+      () (array) size=2
+        ["apel", "jeruk"]
+  type attr id=02 entryCount=1
+    resource 0x7f020000 attr/bebas
+      () (attr) type=string
+  type bool id=03 entryCount=1
+    resource 0x7f030000 bool/tablet
+      () false
+      (sw600dp) true
+  type color id=04 entryCount=2
+    resource 0x7f040000 color/alias
+      () @color/utama
+    resource 0x7f040001 color/utama
+      () #ff3366ff
+      (night) #ff000033
+  type dimen id=05 entryCount=1
+    resource 0x7f050000 dimen/jarak
+      () 8.000000dp
+      (hdpi) 10.000000dp
+      (xxhdpi) 9.000000dp
+  type integer id=06 entryCount=1
+    resource 0x7f060000 integer/angka
+      () 42
+      (v31) 31
+      (land) 7
+  type layout id=07 entryCount=1
+    resource 0x7f070000 layout/utama
+      () (file) res/layout/utama.xml type=XML
+  type plurals id=08 entryCount=1
+    resource 0x7f080000 plurals/berkas
+      () (plurals) size=2
+        one="%d file"
+        other="%d files"
+  type string id=09 entryCount=2
+    resource 0x7f090000 string/halo
+      () "Hello"
+      (in) "Halo"
+      (en-rGB) "Hello GB"
+      (in-rID) "Halo Indonesia"
+    resource 0x7f090001 string/nama
+      () "Contoh"
+  type style id=0a entryCount=2
+    resource 0x7f0a0000 style/Dasar
+      () (style) size=1 parent=0x01030012
+        0x01010095=14.000000sp
+    resource 0x7f0a0001 style/Dasar.Besar
+      () (style) size=2 parent=style/Dasar (0x7f0a0000)
+        0x01010098=@color/utama
+        bebas(0x7f020000)="ya"

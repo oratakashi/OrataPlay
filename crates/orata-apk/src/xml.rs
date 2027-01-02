@@ -201,7 +201,11 @@ fn children<'a>(open: &'a mut [Node], top: &'a mut Vec<Node>) -> &'a mut Vec<Nod
     }
 }
 
-fn typed(data_type: u8, data: u32, string: impl Fn(u32) -> Result<Rc<str>>) -> Result<Value> {
+pub(crate) fn typed(
+    data_type: u8,
+    data: u32,
+    string: impl Fn(u32) -> Result<Rc<str>>,
+) -> Result<Value> {
     Ok(match data_type {
         0x00 => Value::Null,
         // 0x07 dan 0x08: referensi yang package ID-nya diisi saat dimuat.
@@ -226,7 +230,7 @@ fn complex(data: u32) -> f32 {
     mantissa / (1u64 << shift) as f32
 }
 
-fn string_pool(chunk: &[u8]) -> Result<Vec<Rc<str>>> {
+pub(crate) fn string_pool(chunk: &[u8]) -> Result<Vec<Rc<str>>> {
     let count = u32_at(chunk, 8)? as usize;
     let utf8 = u32_at(chunk, 16)? & 0x100 != 0;
     let start = u32_at(chunk, 20)? as usize;
