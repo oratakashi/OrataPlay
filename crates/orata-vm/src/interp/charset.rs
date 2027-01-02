@@ -483,7 +483,7 @@ impl Cx<'_, '_, '_, '_> {
         self.check(created)
     }
 
-    fn new_bytes(&mut self, bytes: &[u8]) -> Exec<(u64, ObjRef)> {
+    pub(super) fn new_bytes(&mut self, bytes: &[u8]) -> Exec<(u64, ObjRef)> {
         let array = self.new_array_of("[B", bytes.len())?;
         let values: Vec<u64> = bytes.iter().map(|&b| b.into()).collect();
         self.set_array_values(array, 0, &values)?;

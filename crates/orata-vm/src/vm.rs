@@ -449,6 +449,10 @@ impl<'a> Vm<'a> {
         self.collections += 1;
     }
 
+    pub(crate) fn heap_limit(&self) -> usize {
+        self.limit
+    }
+
     pub fn stats(&self) -> HeapStats {
         HeapStats {
             objects: self.heap.objects,
@@ -733,6 +737,36 @@ impl<'a> Vm<'a> {
         self.heap.write_u32(object, 0, class_object.0);
         self.heap.write_u32(object, ARRAY_LENGTH, length as u32);
         Ok(self.local(object))
+    }
+
+    /// Apakah `width` byte mulai `offset` berada di isi `object`, di luar headernya.
+    pub(crate) fn in_bounds(&self, object: ObjRef, offset: u64, width: u64) -> bool {
+        let class = self.types.class_of(&self.heap, object);
+        let Some((shape, _)) = self.types.shape(class) else {
+            return false;
+        };
+        let length = || u64::from(self.array_length_of(object));
+        let (start, end) = match shape {
+            Shape::Instance { size, .. } => (8, u64::from(*size)),
+            Shape::Array { element, .. } => {
+                let data = u64::from(array_data(*element));
+                (data, data + length() * u64::from(*element))
+            }
+            // Batas atas: isi String bisa satu byte per karakter.
+            Shape::String => {
+                let chars = u64::from(STRING_CHARS);
+                (chars, chars + length() * 2)
+            }
+            Shape::Class { .. } => {
+                let represented = self.heap.read_u32(object, self.types.class_index) as usize;
+                let size = self.types.shape(represented).map_or(0, |(_, statics)| {
+                    let id = ClassId(represented as u32);
+                    u64::from(statics.base + self.linker.class(id).static_size)
+                });
+                (8, size)
+            }
+        };
+        offset >= start && offset.checked_add(width).is_some_and(|last| last <= end)
     }
 
     /// Ukuran elemen, huruf pertama tipenya, dan panjangnya.

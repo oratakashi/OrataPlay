@@ -118,7 +118,7 @@ cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
 
 ### Inventaris native
 
-`orata-vm natives [--log <log>] <file.dex>...` menulis satu baris TSV per method `native`: `ada` atau `belum` di VM, dipanggil saat boot (`ya`, `-`, atau `?` tanpa log), lalu signature-nya. Log VM saat ini hanya mencatat native yang belum ada. Untuk seluruh image P2-01, jalankan dari root repo:
+`orata-vm natives [--log <log>] <file.dex>...` menulis satu baris TSV per method `native`: `ada` atau `belum` di VM, dipanggil saat boot (`ya`, `-`, atau `?` tanpa log), lalu signature-nya. Log bisa berupa stderr biasa (native yang belum ada) atau `run --trace` (semua panggilan). Untuk seluruh image P2-01, jalankan dari root repo; tanpa argumen log, skrip mem-boot VM dengan image itu dan menandai semua panggilan sebelum `main` aplikasi:
 
 ```powershell
 python tools/system-image/natives.py \\wsl.localhost\Ubuntu-24.04\home\oratakashi\android\orata-image tools/system-image/natives.tsv
@@ -137,9 +137,12 @@ Memuat semua boot jar memakan sekitar 0,6 detik per proses pada build release, d
 Native-nya dibagi per berkas di `src/interp/`:
 
 - `core.rs`: `Unsafe`, `String`, `Character`, `Class`, dan `Thread`.
-- `reflect.rs`: `java.lang.reflect`.
+- `reflect.rs`: `java.lang.reflect`. Akses (`private`, `final`) tidak diperiksa.
+- `platform.rs`: `Runtime`, `Thread.holdsLock`, `System.mapLibraryName`, dan `SystemProperties` (P2-04). Properti disimpan di memori: identitas `OrataPlay` dan versi Android; `build.prop` image belum dibaca.
 - `os.rs`: `VMRuntime`, `libcore.io.Linux` (hanya stdout dan stderr), dan `StringFactory`.
 - `charset.rs`: pengganti ICU4C untuk enam charset standar Java.
+
+`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, dan `Props.txt` ditulis tangan.
 
 Banyak yang masih stub dan ditandai `shortcut:`, di antaranya anotasi kelas dalam, konstanta `OsConstants`, dan file sungguhan.
 

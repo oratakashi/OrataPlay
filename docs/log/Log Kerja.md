@@ -11,9 +11,11 @@ Satu catatan per pekerjaan, dibuat dari [[Template Log]]. Bagian "Sebelum" ditul
 
 | Tanggal | Pekerjaan | Status |
 | --- | --- | --- |
+| 2027-01-02 | [[P2-04 Native inti]] | Berjalan |
+| 2027-01-02 | [[P2-02 Native saat boot]] | Selesai |
 | 2027-01-02 | [[P2-03 Tanpa bootstrap]] | Selesai |
 | 2027-01-02 | [[P2-03 Core-oj]] | Berjalan |
-| 2027-01-02 | [[P2-02 Inventaris native]] | Berjalan |
+| 2027-01-02 | [[P2-02 Inventaris native]] | Selesai |
 | 2027-01-01 | [[P2-01 System image]] | Berjalan |
 | 2027-01-01 | [[Gate Fase 1]] | Disetujui |
 | 2027-01-01 | [[Perbaikan tes autostart di CI]] | Selesai |

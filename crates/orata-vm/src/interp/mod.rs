@@ -10,6 +10,7 @@ mod handles;
 mod lang;
 mod monitor;
 mod os;
+mod platform;
 mod reflect;
 mod thread;
 mod throw;
@@ -83,6 +84,8 @@ struct Stack<'a> {
     thread: ObjRef,
     /// Objek yang monitornya dipegang, satu entri per `monitor-enter`.
     locked: Vec<ObjRef>,
+    /// Objek yang dipegang native selama memanggil kode Java.
+    held: Vec<ObjRef>,
 }
 
 /// Method `native` yang diimplementasikan VM.
@@ -110,6 +113,7 @@ enum Native {
     Lang(lang::Lang),
     Core(core::Core),
     Reflect(reflect::Reflect),
+    Platform(platform::Platform),
     Os(os::Os),
     Icu(charset::Icu),
 }
@@ -208,8 +212,25 @@ fn natives() -> NativeRegistry<Native> {
     {
         registry.register(name, Native::Core(native));
     }
+    // `sun.misc.Unsafe` punya native yang sama dengan nama lama.
+    for (name, native) in [core::UNSAFE, core::ACCESSORS].concat() {
+        let sun = name
+            .replace("Ljdk/internal/misc/", "Lsun/misc/")
+            .replace("compareAndSet", "compareAndSwap")
+            .replace("Reference", "Object");
+        if sun.contains(";.put") && sun.contains("Volatile:") {
+            let ordered = sun
+                .replace(";.put", ";.putOrdered")
+                .replace("Volatile:", ":");
+            registry.register(ordered, Native::Core(native));
+        }
+        registry.register(sun, Native::Core(native));
+    }
     for (name, native) in reflect::NATIVES {
         registry.register(*name, Native::Reflect(*native));
+    }
+    for (name, native) in [platform::NATIVES, platform::PROPERTIES].concat() {
+        registry.register(name, Native::Platform(native));
     }
     for (name, native) in os::NATIVES {
         registry.register(*name, Native::Os(*native));
@@ -238,6 +259,7 @@ pub(crate) struct Machine<'a> {
     bound: HashMap<MethodRef, Native>,
     registry: NativeRegistry<Native>,
     converters: Vec<charset::Converter>,
+    properties: platform::Properties,
 }
 
 impl Machine<'_> {
@@ -257,6 +279,7 @@ impl Machine<'_> {
             bound: HashMap::new(),
             registry: natives(),
             converters: Vec::new(),
+            properties: Default::default(),
         }
     }
 
@@ -270,6 +293,7 @@ impl Machine<'_> {
                     .refs
                     .iter()
                     .chain(&stack.locked)
+                    .chain(&stack.held)
                     .copied()
                     .chain(single)
             })

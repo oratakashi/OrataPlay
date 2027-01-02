@@ -55,7 +55,7 @@ fn natives_marks_status_and_boot() {
 
     let mut object = Class::new("Ljava/lang/Object;");
     object.superclass = None;
-    for (name, descriptor) in [("hashCode", "()I"), ("lain", "()V")] {
+    for (name, descriptor) in [("hashCode", "()I"), ("lain", "()V"), ("notify", "()V")] {
         object
             .methods
             .push(Method::new(name, descriptor, NATIVE, None));
@@ -68,7 +68,7 @@ fn natives_marks_status_and_boot() {
     std::fs::write(&dex, build(&file)).unwrap();
     std::fs::write(
         &log,
-        "orata-vm: native method belum ada: Ljava/lang/Object;.lain:()V\n",
+        "orata-vm: native method belum ada: Ljava/lang/Object;.lain:()V\n  Ljava/lang/Object;.hashCode:()I\n",
     )
     .unwrap();
     let (dex, log) = (dex.to_str().unwrap(), log.to_str().unwrap());
@@ -77,7 +77,9 @@ fn natives_marks_status_and_boot() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
-        "ada\t-\tLjava/lang/Object;.hashCode:()I\nbelum\tya\tLjava/lang/Object;.lain:()V\n"
+        "ada\tya\tLjava/lang/Object;.hashCode:()I\n\
+         belum\tya\tLjava/lang/Object;.lain:()V\n\
+         ada\t-\tLjava/lang/Object;.notify:()V\n"
     );
     let output = orata_vm(&["natives", dex]);
     assert!(String::from_utf8_lossy(&output.stdout).starts_with("ada\t?\t"));
