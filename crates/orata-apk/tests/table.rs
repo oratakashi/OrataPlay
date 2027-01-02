@@ -219,3 +219,32 @@ fn damaged_input_never_panics() {
         }
     }
 }
+
+/// Offset dan jumlah ekstrem di tiap kata tidak boleh meluap (temuan fuzzing).
+#[test]
+fn extreme_fields_never_panic() {
+    let data = table_bytes();
+    let device = Config::default();
+    for at in (0..data.len() - 3).step_by(4) {
+        for value in [u32::MAX, 0x7fff_ffff] {
+            let mut damaged = data.clone();
+            damaged[at..at + 4].copy_from_slice(&value.to_le_bytes());
+            let Ok(table) = Table::parse(damaged) else {
+                continue;
+            };
+            for package in &table.packages {
+                for (&type_id, kind) in &package.types {
+                    for variant in &kind.variants {
+                        for index in table.indices(variant) {
+                            let id = u32::from(package.id) << 24
+                                | u32::from(type_id) << 16
+                                | u32::from(index);
+                            let _ = table.resolve(id, &device);
+                            let _ = table.name(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

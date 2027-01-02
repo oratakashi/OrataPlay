@@ -146,3 +146,13 @@ Rencana di atas disetujui user.
 
 **Belum dikerjakan:** feature flag di XML diabaikan. `XmlBlock` dari byte array (`nativeCreate`) dan atribut `class`/`style` belum punya program uji.
 
+## Perbaikan temuan fuzzing (PR 24)
+
+### Sebelum
+
+Job `fuzz` gagal: `attempt to add with overflow` di `table.rs`, dari offset tipe di header package.
+
+### Sesudah
+
+Offset dijumlahkan tanpa meluap. Tes `extreme_fields_never_panic` menimpa tiap kata 32-bit dengan nilai ekstrem; tes itu mereproduksi panic-nya sebelum diperbaiki.
+

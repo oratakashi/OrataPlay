@@ -286,7 +286,7 @@ fn package(chunk: &[u8], base: usize) -> Result<Package> {
         let id = slice(child, 8, 1)?[0];
         let found = types.entry(id).or_default();
         if found.name.is_empty() {
-            let index = u32::from(id).checked_sub(1 + type_offset);
+            let index = u32::from(id).checked_sub(type_offset.saturating_add(1));
             let names = slice(chunk, type_names.chunk.start - base, type_names.chunk.len())?;
             let index = index.ok_or(Error("tipe tanpa nama"))?;
             found.name = type_names.pool.get(names, index as usize)?;
