@@ -12,6 +12,8 @@ mod core;
 mod files;
 mod fonts;
 mod framework;
+#[cfg(windows)]
+mod graphics;
 mod handles;
 mod lang;
 mod mapped;
@@ -139,6 +141,8 @@ enum Native {
     Regex(regex::RegexCall),
     Font(fonts::FontCall),
     Node(nodes::NodeCall),
+    #[cfg(windows)]
+    Graphics(graphics::GraphicsCall),
     Os(os::Os),
     Icu(charset::Icu),
 }
@@ -263,6 +267,11 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in fonts::NATIVES {
         registry.register(*name, Native::Font(*native));
     }
+    // Skia hanya di-build untuk Windows, satu-satunya host produk.
+    #[cfg(windows)]
+    for (name, native) in graphics::NATIVES {
+        registry.register(*name, Native::Graphics(*native));
+    }
     for (name, native) in nodes::NATIVES {
         registry.register(*name, Native::Node(*native));
     }
@@ -322,6 +331,8 @@ pub(crate) struct Machine<'a> {
     pub(crate) mappings: mapped::Mappings,
     pub(crate) fonts: fonts::Fonts,
     pub(crate) nodes: nodes::Nodes,
+    #[cfg(windows)]
+    pub(crate) graphics: graphics::Graphics,
     pub(crate) activity: Option<crate::ActivityListener>,
     pub(crate) regexes: regex::Regexes,
     queues: Vec<framework::Queue>,
@@ -351,6 +362,8 @@ impl Machine<'_> {
             mappings: Default::default(),
             fonts: Default::default(),
             nodes: Default::default(),
+            #[cfg(windows)]
+            graphics: Default::default(),
             activity: None,
             regexes: Default::default(),
             queues: Vec::new(),

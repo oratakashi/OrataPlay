@@ -149,7 +149,9 @@ fn platform_programs_on_core_oj() {
     ];
     match std::env::var_os("ORATA_SYSTEM") {
         // `run` membaca `ORATA_SYSTEM` sendiri.
-        Some(_) => classes.extend(["Res", "Xml", "Theme", "App", "Services", "Icu", "Launch"]),
+        Some(_) => classes.extend([
+            "Res", "Xml", "Theme", "App", "Services", "Icu", "Launch", "Draw",
+        ]),
         None => {
             eprintln!(
                 "Res, Xml, Theme, App, Services, Icu, dan Launch dilewati: ORATA_SYSTEM kosong"

@@ -613,6 +613,8 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Regex(call) => result = self.regex_native(call, arguments)?,
             Native::Font(call) => result = self.font_native(call, arguments)?,
             Native::Node(call) => result = self.node_native(call, arguments)?,
+            #[cfg(windows)]
+            Native::Graphics(call) => result = self.graphics_native(call, arguments)?,
             Native::Os(native) => result = self.os_native(native, arguments)?,
             Native::File(native) => result = self.file_native(native, arguments)?,
             Native::Framework(native) => result = self.framework_native(native, arguments)?,

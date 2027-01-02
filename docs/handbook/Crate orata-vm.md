@@ -144,6 +144,7 @@ Native-nya dibagi per berkas di `src/interp/`:
 - Activity (P2-07): `ActivityManager` mengirim `ClientTransaction` berisi launch lalu resume, jalur yang dipakai system server. Activity yang dijalankan adalah `<activity>` pertama di manifest. `Launch` selesai sesudah resume: activity memanggil `finish()`, jadi window tidak ditambahkan. `run --apk` memuat `classes*.dex` ke loader aplikasi.
 - Compat change yang mati dibaca `ActivityManager` dari `compatconfig` di `system`, `system_ext`, dan `apex`, jadi `--system` juga butuh folder itu.
 - `launch.rs`: jalur yang sama untuk `orata-vm run` dan [[Crate orata-runtime]]. Laporan state activity dari `IActivityClientController` diteruskan ke `Options::activity`.
+- `graphics.rs` (P2-08, hanya Windows): `Bitmap` ARGB_8888, `Canvas.drawColor`, `drawRect` berisi penuh, dan warna serta anti-alias `Paint`, di atas [[Crate orata-graphics]].
 - `annotations.rs`: `Field.getAnnotation` dan `Method.getDefaultValue`. Anotasi kelas, method, dan parameter belum.
 - `nodes.rs`: properti `RenderNode`. Native gambar lain (`Paint`, `Path`, `Matrix`, `VectorDrawable`) hanya memberi handle sampai P2-08.
 - `files.rs` membaca `/system` dan `/apex` dari folder `--system` (hanya baca). `mapped.rs` melayani `FileChannel.map` dan `libcore.io.Memory` di atas file itu, sehingga data ICU dari image terbaca. Folder `--system` harus berisi `apex/com.android.i18n/etc/icu`, `system/etc`, dan `system/fonts`.
