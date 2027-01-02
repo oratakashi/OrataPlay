@@ -349,7 +349,7 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 ### Milestone 2C: Kerangka framework
 
 **P2-05 Looper dan Parcel (M)**
-- [ ] `MessageQueue` native dengan wait yang bisa dibangunkan. Aplikasi diam tidak memakai CPU (PERF-05).
+- [x] `MessageQueue` native dengan wait yang bisa dibangunkan. Aplikasi diam tidak memakai CPU (PERF-05).
 - [ ] `Choreographer` mengikuti sinyal frame. Di fase ini sumbernya timer.
 - [ ] `Parcel` lengkap termasuk objek binder lokal dan file descriptor.
 

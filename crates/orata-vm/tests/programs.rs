@@ -134,7 +134,7 @@ fn programs_match_the_jvm_under_gc_stress() {
 }
 
 /// API platform yang tidak ada di core library mini. Jawaban `Platform` dari JVM
-/// (`core/make.ps1`), jawaban `Props` ditulis tangan.
+/// (`core/make.ps1`), jawaban `Props` dan `Loop` ditulis tangan.
 #[test]
 fn platform_programs_on_core_oj() {
     let Ok(boot) = std::env::var("ORATA_BOOT") else {
@@ -143,7 +143,7 @@ fn platform_programs_on_core_oj() {
     };
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/core");
     let data = Path::new(env!("CARGO_TARGET_TMPDIR")).join("data");
-    for class in ["Platform", "Props", "Files"] {
+    for class in ["Platform", "Props", "Files", "Loop"] {
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(&data).unwrap();
         let output = Command::new(env!("CARGO_BIN_EXE_orata-vm"))
