@@ -10,3 +10,7 @@ IllegalArgumentException
 IllegalArgumentException
 IllegalArgumentException
 IllegalArgumentException
+tidak-ada: open failed: ENOENT (No such file or directory)
+/etc/hosts: open failed: EACCES (Permission denied)
+../luar: open failed: EACCES (Permission denied)
+.: open failed: EISDIR (Is a directory)

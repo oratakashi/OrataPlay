@@ -1,0 +1,8 @@
+pesan 1
+runnable
+pesan 2
+pesan 3
+dari thread lain
+pesan 4
+selesai true
+false

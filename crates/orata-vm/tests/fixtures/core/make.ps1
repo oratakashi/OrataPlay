@@ -16,15 +16,17 @@ function Invoke-Tool([string]$Program, [string[]]$Arguments) {
 
 try {
     $sources = Get-ChildItem $PSScriptRoot -Filter *.java | Sort-Object Name
-    Invoke-Tool "$Jdk\bin\javac.exe" (@('--release', '17', '-nowarn', '-encoding', 'UTF-8', '-d', "$work\classes") +
+    Invoke-Tool "$Jdk\bin\javac.exe" (@('--release', '17', '-nowarn', '-encoding', 'UTF-8', '-cp', "$Sdk\platforms\android-37.0\android.jar", '-d', "$work\classes") +
         $sources.FullName)
     Invoke-Tool "$Jdk\bin\java.exe" (@('-cp', "$Sdk\build-tools\37.0.0\lib\d8.jar", 'com.android.tools.r8.D8',
         '--min-api', '28', '--release', '--lib', "$Sdk\platforms\android-37.0\android.jar",
         '--output', "$work\dex") + (Get-ChildItem "$work\classes" -Filter *.class).FullName)
     Copy-Item "$work\dex\classes.dex" "$PSScriptRoot\core.dex"
-    # Props memakai API Android, jawabannya ditulis tangan.
-    foreach ($source in $sources | Where-Object BaseName -ne Props) {
+    # Props, Loop, dan Parcels memakai API Android, jawabannya ditulis tangan.
+    foreach ($source in $sources | Where-Object BaseName -notin Props, Loop, Parcels) {
+        Push-Location $work
         $output = & "$Jdk\bin\java.exe" '-Dstdout.encoding=UTF-8' -cp "$work\classes" $source.BaseName
+        Pop-Location
         if ($LASTEXITCODE -ne 0) { throw "$($source.BaseName) gagal di JVM" }
         [IO.File]::WriteAllText("$PSScriptRoot\$($source.BaseName).txt", ($output -join "`n") + "`n", $utf8)
     }

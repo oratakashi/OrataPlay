@@ -1,0 +1,240 @@
+//! Native framework Android: `MessageQueue`, `SystemClock`, `Log`, dan `Trace` (P2-05).
+
+use std::sync::LazyLock;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use super::Exec;
+use super::thread::Cx;
+use crate::heap::ObjRef;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Framework {
+    QueueInit,
+    QueueDestroy,
+    QueuePoll,
+    QueueWake,
+    QueueIsPolling,
+    UptimeMillis,
+    UptimeNanos,
+    CurrentTimeMicro,
+    Loggable,
+    LogPayload,
+    Log,
+    ThreadId,
+    ProcessId,
+    Nothing,
+    One,
+}
+
+macro_rules! natives {
+    ($(($class:literal, $name:literal, $native:ident)),* $(,)?) => {
+        &[$((concat!($class, ";.", $name), Framework::$native)),*]
+    };
+}
+
+pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    ("Llibcore/io/Linux", "nativeGettid:()I", ThreadId),
+    ("Llibcore/io/Linux", "nativeGetpid:()I", ProcessId),
+    ("Landroid/os/Binder", "clearCallingIdentity:()J", Nothing),
+    ("Landroid/os/Binder", "restoreCallingIdentity:(J)V", Nothing),
+    ("Ldalvik/system/VMRuntime", "is64Bit:()Z", One),
+    (
+        "Landroid/os/Process",
+        "setThreadPriorityNative:(II)V",
+        Nothing
+    ),
+    ("Landroid/os/Binder", "flushPendingCommands:()V", Nothing),
+    (
+        "Landroid/os/Binder",
+        "isDirectlyHandlingTransactionNative:()Z",
+        Nothing
+    ),
+    ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
+    ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
+    ("Landroid/os/MessageQueue", "nativeInit:()J", QueueInit),
+    (
+        "Landroid/os/MessageQueue",
+        "nativeDestroy:(J)V",
+        QueueDestroy
+    ),
+    (
+        "Landroid/os/MessageQueue",
+        "nativePollOnce:(JI)V",
+        QueuePoll
+    ),
+    ("Landroid/os/MessageQueue", "nativeWake:(J)V", QueueWake),
+    (
+        "Landroid/os/MessageQueue",
+        "nativeIsPolling:(J)Z",
+        QueueIsPolling
+    ),
+    // `timeout` 0 memang tidak menunggu.
+    (
+        "Landroid/os/MessageQueue",
+        "nativeSetSkipEpollWaitForZeroTimeout:(J)V",
+        Nothing
+    ),
+    // shortcut: tidur yang berhenti saat perangkat tidur (`uptime`) dan yang tidak
+    // (`elapsedRealtime`) memakai jam yang sama.
+    ("Landroid/os/SystemClock", "uptimeMillis:()J", UptimeMillis),
+    (
+        "Landroid/os/SystemClock",
+        "elapsedRealtime:()J",
+        UptimeMillis
+    ),
+    ("Landroid/os/SystemClock", "uptimeNanos:()J", UptimeNanos),
+    (
+        "Landroid/os/SystemClock",
+        "elapsedRealtimeNanos:()J",
+        UptimeNanos
+    ),
+    (
+        "Landroid/os/SystemClock",
+        "currentTimeMicro:()J",
+        CurrentTimeMicro
+    ),
+    (
+        "Landroid/util/Log",
+        "isLoggable:(Ljava/lang/String;I)Z",
+        Loggable
+    ),
+    (
+        "Landroid/util/Log",
+        "logger_entry_max_payload_native:()I",
+        LogPayload
+    ),
+    (
+        "Landroid/util/Log",
+        "println_native:(IILjava/lang/String;Ljava/lang/String;)I",
+        Log
+    ),
+    // Tracing selalu mati.
+    ("Landroid/os/Trace", "nativeIsTagEnabled:(J)Z", Nothing),
+    (
+        "Landroid/os/Trace",
+        "nativeSetAppTracingAllowed:(Z)V",
+        Nothing
+    ),
+    ("Landroid/os/Trace", "nativeSetTracingEnabled:(Z)V", Nothing),
+    (
+        "Landroid/os/Trace",
+        "nativeTraceBegin:(JLjava/lang/String;)V",
+        Nothing
+    ),
+    ("Landroid/os/Trace", "nativeTraceEnd:(J)V", Nothing),
+    (
+        "Landroid/os/Trace",
+        "nativeTraceCounter:(JLjava/lang/String;J)V",
+        Nothing
+    ),
+    (
+        "Landroid/os/Trace",
+        "nativeInstant:(JLjava/lang/String;)V",
+        Nothing
+    ),
+];
+
+/// Antrean pesan native: hanya penanda bangun. Pesannya sendiri ada di Java.
+#[derive(Default)]
+pub(crate) struct Queue {
+    woken: bool,
+    polling: bool,
+}
+
+/// Jam monoton, mulai dari 1 detik supaya 0 tetap berarti "belum diisi".
+fn uptime() -> Duration {
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    START.elapsed() + Duration::from_secs(1)
+}
+
+impl Cx<'_, '_, '_, '_> {
+    pub(super) fn framework_native(
+        &mut self,
+        native: Framework,
+        arguments: &[(u32, ObjRef)],
+    ) -> Exec<(u64, ObjRef)> {
+        let word = |at: usize| arguments.get(at).map_or(0, |a| a.0);
+        let object = |at: usize| arguments.get(at).map_or(ObjRef::NULL, |a| a.1);
+        // Handle `long` antrean, dihitung dari akhir karena sebagian native bukan static.
+        let queue = |after: usize| {
+            let at = arguments.len().saturating_sub(after + 2);
+            (u64::from(word(at)) | u64::from(word(at + 1)) << 32) as usize
+        };
+        let number = |value: u64| Ok((value, ObjRef::NULL));
+        match native {
+            Framework::Nothing => number(0),
+            Framework::One => number(1),
+            Framework::ThreadId => number(self.tid.into()),
+            Framework::ProcessId => number(std::process::id().into()),
+            Framework::QueueInit => {
+                let queues = &mut self.vm().machine.queues;
+                queues.push(Queue::default());
+                number(queues.len() as u64)
+            }
+            // shortcut: slot antrean yang dihancurkan tidak dipakai ulang.
+            Framework::QueueDestroy => number(0),
+            Framework::QueueWake => {
+                if let Some(queue) = self.queue(queue(0)) {
+                    queue.woken = true;
+                    self.wake();
+                }
+                number(0)
+            }
+            Framework::QueueIsPolling => {
+                let polling = self.queue(queue(0)).is_some_and(|queue| queue.polling);
+                number(polling.into())
+            }
+            Framework::QueuePoll => {
+                let handle = queue(1);
+                let timeout = word(arguments.len().saturating_sub(1)) as i32;
+                self.poll(handle, timeout)?;
+                number(0)
+            }
+            Framework::UptimeMillis => number(uptime().as_millis() as u64),
+            Framework::UptimeNanos => number(uptime().as_nanos() as u64),
+            Framework::CurrentTimeMicro => {
+                let now = SystemTime::now().duration_since(UNIX_EPOCH);
+                number(now.map_or(0, |now| now.as_micros() as u64))
+            }
+            // Bawaan Android: `INFO` (4) ke atas.
+            Framework::Loggable => number((word(1) as i32 >= 4).into()),
+            Framework::LogPayload => number(4068),
+            // Argumen: buffer, prioritas, tag, pesan.
+            Framework::Log => {
+                let mut text = |at: usize| match object(at) {
+                    value if value.is_null() => Ok(String::new()),
+                    value => self.units(value).map(|u| String::from_utf16_lossy(&u)),
+                };
+                let (tag, message) = (text(2)?, text(3)?);
+                let level = b"??VDIWEF".get(word(1) as usize).copied().unwrap_or(b'?');
+                eprintln!("{}/{tag}: {message}", char::from(level));
+                number(message.len() as u64)
+            }
+        }
+    }
+
+    fn queue(&mut self, handle: usize) -> Option<&mut Queue> {
+        let at = handle.checked_sub(1)?;
+        self.vm().machine.queues.get_mut(at)
+    }
+
+    /// Menunggu `wake` atau `timeout` milidetik; negatif berarti tanpa batas. Lock VM dilepas
+    /// selama menunggu, jadi antrean yang diam tidak memakai CPU.
+    fn poll(&mut self, handle: usize, timeout: i32) -> Exec {
+        let deadline = u64::try_from(timeout)
+            .ok()
+            .map(|millis| Instant::now() + Duration::from_millis(millis));
+        loop {
+            let Some(queue) = self.queue(handle) else {
+                return Ok(());
+            };
+            let expired = deadline.is_some_and(|deadline| Instant::now() >= deadline);
+            if std::mem::take(&mut queue.woken) || expired {
+                queue.polling = false;
+                return Ok(());
+            }
+            queue.polling = true;
+            self.block(deadline)?;
+        }
+    }
+}

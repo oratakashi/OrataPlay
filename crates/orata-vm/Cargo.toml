@@ -13,6 +13,7 @@ orata-dex.workspace = true
 libc = "=0.2.192"
 
 [target.'cfg(windows)'.dependencies]
+orata-sandbox = { path = "../orata-sandbox" }
 windows-sys = { version = "=0.61.2", features = ["Win32_System_Memory"] }
 
 [dev-dependencies]

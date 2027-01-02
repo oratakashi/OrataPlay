@@ -108,7 +108,7 @@ Kalau daftar rujukan JDK berubah, jalankan tes sekali dengan `$env:ORATA_BLESS =
 cargo run --release -p orata-vm -- run --boot java/bootstrap/bootstrap.dex crates/orata-vm/tests/fixtures/programs/java.dex Lambdas
 ```
 
-`run` butuh boot classpath: `--boot <file.dex atau folder>` (boleh diulang, folder dibaca urut nama), atau env `ORATA_BOOT` kalau `--boot` tidak ada. Ia juga menerima `--heap-mb N`, `--trace` (setiap pemanggilan ditulis ke stderr), dan `--gc-stress`. Exit code-nya milik program; exception yang tidak tertangkap menjadi 1.
+`--data <folder>` memberi aplikasi folder data (lihat di bawah). `run` butuh boot classpath: `--boot <file.dex atau folder>` (boleh diulang, folder dibaca urut nama), atau env `ORATA_BOOT` kalau `--boot` tidak ada. Ia juga menerima `--heap-mb N`, `--trace` (setiap pemanggilan ditulis ke stderr), dan `--gc-stress`. Exit code-nya milik program; exception yang tidak tertangkap menjadi 1.
 
 ```powershell
 cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
@@ -139,10 +139,15 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `core.rs`: `Unsafe`, `String`, `Character`, `Class`, dan `Thread`.
 - `reflect.rs`: `java.lang.reflect`. Akses (`private`, `final`) tidak diperiksa.
 - `platform.rs`: `Runtime`, `Thread.holdsLock`, `System.mapLibraryName`, dan `SystemProperties` (P2-04). Properti disimpan di memori: identitas `OrataPlay` dan versi Android; `build.prop` image belum dibaca.
-- `os.rs`: `VMRuntime`, `libcore.io.Linux` (hanya stdout dan stderr), dan `StringFactory`.
+- `os.rs`: `VMRuntime`, identitas di `libcore.io.Linux`, dan `StringFactory`.
+- `framework.rs`: `MessageQueue`, `SystemClock`, `Log` (ke stderr), `Trace` (mati), dan stub `Binder`/`Process` yang dipakai `Looper` (P2-05). Antrean yang menunggu melepas lock VM, jadi tidak memakai CPU.
+- `parcel.rs`: `android.os.Parcel` (P2-05), dengan tata letak byte seperti Android. Binder dan file descriptor disimpan sebagai referensi objek dan menjadi root GC.
+- `files.rs`: file di `libcore.io.Linux` dan `java.io` (P2-04), dengan errno Linux. Lihat bagian di bawah.
 - `charset.rs`: pengganti ICU4C untuk enam charset standar Java.
 
-`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, dan `Props.txt` ditulis tangan.
+`run --data <folder>` menjadikan folder itu `/data/data/app`, sekaligus folder kerja aplikasi. Tanpa opsi itu semua akses file gagal dengan `EACCES`, begitu juga path di luar folder itu, `..`, dan nama yang tidak sah di NTFS. VM masih membuka file sendiri; di sandbox pembukaan harus lewat broker ([[0011-akses-file|ADR 0011]]), yang belum disambungkan.
+
+`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, sedangkan `Props.txt`, `Loop.txt`, dan `Parcels.txt` ditulis tangan.
 
 Banyak yang masih stub dan ditandai `shortcut:`, di antaranya anotasi kelas dalam, konstanta `OsConstants`, dan file sungguhan.
 

@@ -111,9 +111,18 @@ impl Default for Properties {
             ("ro.product.model", "OrataPlay"),
             ("ro.product.name", "orataplay"),
             ("ro.product.device", "orataplay"),
+            ("ro.product.cpu.abi", "x86_64"),
+            ("ro.product.cpu.abilist", "x86_64"),
+            ("ro.product.cpu.abilist64", "x86_64"),
+            ("ro.system.product.cpu.abilist", "x86_64"),
             ("ro.build.version.release", "17"),
             ("ro.build.version.sdk", "37"),
             ("ro.build.version.codename", "REL"),
+            ("ro.build.version.sdk_full", "37.0"),
+            ("ro.build.version.release_or_codename", "17"),
+            ("ro.build.version.release_or_preview_display", "17"),
+            ("ro.build.version.all_codenames", "REL"),
+            ("ro.build.version.min_supported_target_sdk", "28"),
         ] {
             properties.set(name, value);
         }

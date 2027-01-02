@@ -1,0 +1,11 @@
+84 84
+7 -2 1.5 2.25
+true halo null
+[1, 2, 3] [4, 5]
+[a, null]
+0 0
+orata 42 2
+true null
+tidak bisa marshall
+token ditolak
+true true

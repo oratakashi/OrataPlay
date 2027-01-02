@@ -72,6 +72,7 @@ dependencies = [
  "libc",
  "orata-dex",
  "orata-dex-testkit",
+ "orata-sandbox",
  "windows-sys",
 ]
 
