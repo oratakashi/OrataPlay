@@ -13,6 +13,7 @@ Proses tepercaya: satu instance per pengguna, tabel proses aplikasi, penerusan p
 - `run` menjadi instance utama atau meneruskan argumen ke yang sudah ada. Perintah dijalankan `handler` milik pemanggil.
 - `Apps::start`, `stop`, dan `send` adalah yang bisa dilakukan sebuah perintah.
 - `orata-broker.exe` belum mengenal perintah apa pun.
+- Permintaan `Activity` menyimpan activity terakhir tiap proses. `app_exit` mencatatnya, dan tiap state dicatat sekali per proses (P2-07).
 - Permintaan `Open` dijawab dengan handle file di folder `data` milik peminta. Path-nya path Android, seperti `/data/data/<package>/x`. Aturannya di [[0011-akses-file|ADR 0011]].
 - Skema pesan aplikasi, `AppRequest` dan `BrokerEvent`, ada di [[Crate orata-ipc]].
 

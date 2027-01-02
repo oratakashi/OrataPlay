@@ -31,7 +31,9 @@ flowchart TD
 | [[Crate orata-apk]] | Pembaca ZIP, binary XML, dan `resources.arsc` | Belum ada signature dan ekstraksi |
 | [[Crate orata-ipc]] | Framing, handshake, permintaan, event, batas, dan pembatalan | Transportnya dua pipe anonim. Skema baru untuk pesan antar aplikasi |
 | [[Crate orata-sandbox]] | AppContainer, ACL folder, job object, dan pewarisan handle | Dipakai broker; `orata-vm` memakai daftar nama perangkatnya |
-| [[Crate orata-broker]] | Instance tunggal, siklus hidup proses, pesan antar aplikasi, akses file, dan log | Binary-nya belum punya perintah, dan `orata-runtime` belum ada |
+| [[Crate orata-broker]] | Instance tunggal, siklus hidup proses, pesan antar aplikasi, akses file, state activity, dan log | Binary-nya belum punya perintah |
+| [[Crate orata-graphics]] | Gambar 2D di atas Skia CPU | Baru warna dan persegi; teks, path, dan gambar belum |
+| [[Crate orata-runtime]] | Proses aplikasi di AppContainer: VM, framework, dan laporan ke broker | Belum ada window, dan belum ada perintah yang menjalankannya |
 
 Crate lain dibuat saat fasenya tiba, sesuai [[Plan]].
 

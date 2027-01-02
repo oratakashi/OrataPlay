@@ -13,7 +13,9 @@ use std::sync::mpsc::SyncSender;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orata_ipc::{AppRequest, BrokerEvent, IpcError, Message, OpenMode, Peer, Request};
+use orata_ipc::{
+    ActivityState, AppRequest, BrokerEvent, IpcError, Message, OpenMode, Peer, Request,
+};
 use orata_sandbox::{Child, DataRoot, Profile, spawn};
 
 use crate::files;
@@ -22,6 +24,8 @@ use crate::log::Log;
 const HANDSHAKE: Duration = Duration::from_secs(10);
 /// Waktu untuk keluar sendiri setelah sambungannya tertutup.
 const EXIT_GRACE: Duration = Duration::from_secs(5);
+/// Panjang nama component terbesar yang disimpan. Nilainya dari aplikasi.
+const COMPONENT_LIMIT: usize = 512;
 const CRASH_LIMIT: usize = 3;
 const CRASH_WINDOW: Duration = Duration::from_secs(60);
 
@@ -56,6 +60,8 @@ struct App {
     generation: u64,
     child: Arc<Child>,
     state: State,
+    /// Activity terakhir yang dilaporkan aplikasi, beserta state-nya.
+    activity: Option<(String, ActivityState)>,
     /// Jenis pesan tak dikenal yang sudah dicatat.
     reported: Vec<&'static str>,
 }
@@ -115,6 +121,7 @@ impl Apps {
                 generation: self.generation,
                 child,
                 state: State::Starting,
+                activity: None,
                 reported: Vec::new(),
             },
         );
@@ -204,6 +211,30 @@ impl Apps {
             .map_err(|error| error.to_string())
     }
 
+    /// Mencatat state activity. Log hanya sekali per state per proses, seperti [`Apps::report`].
+    fn activity(
+        &mut self,
+        package: &str,
+        component: String,
+        state: ActivityState,
+    ) -> Result<(), String> {
+        if component.len() > COMPONENT_LIMIT {
+            return Err("nama component terlalu panjang".into());
+        }
+        let app = self.table.get_mut(package).ok_or("aplikasi tidak jalan")?;
+        app.activity = Some((component, state));
+        self.report(
+            package,
+            match state {
+                ActivityState::Resumed => "activity_resumed",
+                ActivityState::Paused => "activity_paused",
+                ActivityState::Stopped => "activity_stopped",
+                ActivityState::Destroyed => "activity_destroyed",
+            },
+        );
+        Ok(())
+    }
+
     pub(crate) fn handle(&mut self, package: &str, generation: u64, event: AppEvent) {
         let Some(app) = self
             .table
@@ -228,6 +259,12 @@ impl Apps {
             }
             AppEvent::Exited(code) => {
                 let stopped = matches!(app.state, State::Stopping);
+                let activity = app
+                    .activity
+                    .take()
+                    .map_or(String::new(), |(component, state)| {
+                        format!("{component} {state:?}")
+                    });
                 self.table.remove(package);
                 let code_text = code.map_or("?".to_owned(), |code| code.to_string());
                 let event = if stopped || code == Some(0) {
@@ -236,8 +273,14 @@ impl Apps {
                     self.crashes.record(package, Instant::now());
                     "app_crash"
                 };
-                self.log
-                    .write(event, &[("package", package), ("code", &code_text)]);
+                self.log.write(
+                    event,
+                    &[
+                        ("package", package),
+                        ("code", &code_text),
+                        ("activity", &activity),
+                    ],
+                );
             }
         }
     }
@@ -263,6 +306,12 @@ impl Apps {
                 Ok(handle) => request.reply(&handle),
                 Err(reason) => request.reject(&reason),
             },
+            Ok(AppRequest::Activity { component, state }) => {
+                match self.activity(from, component, state) {
+                    Ok(()) => request.reply(&()),
+                    Err(reason) => request.reject(&reason),
+                }
+            }
             Err(_) => {
                 self.report(from, "app_request_unknown");
                 request.reject("permintaan tidak dikenal")

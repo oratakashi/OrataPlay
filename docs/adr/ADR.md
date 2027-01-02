@@ -23,3 +23,4 @@ Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulan
 | [[0010-broker\|0010 Broker]] | Named pipe untuk instance tunggal, satu thread pemilik state, tanpa start ulang otomatis | Diterima |
 | [[0011-akses-file\|0011 Akses file]] | `NtCreateFile` tanpa reparse point relatif terhadap akar data, handle dengan hak minimum | Diterima |
 | [[0012-halaman-jit\|0012 Halaman JIT]] | Satu section, view tulis dan view jalan terpisah, tanpa mengubah sandbox | Diterima |
+| [[0013-binding-skia\|0013 Binding Skia]] | `skia-safe` di balik `orata-graphics`, dengan binary Skia siap pakai | Diterima |

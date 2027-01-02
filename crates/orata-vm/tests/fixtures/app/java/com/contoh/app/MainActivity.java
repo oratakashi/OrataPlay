@@ -2,8 +2,9 @@ package com.contoh.app;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
 
-/** Mencatat urutan lifecycle; proses berhenti di {@code onResume}. */
+/** Mencatat urutan lifecycle; proses berhenti sesudah resume. */
 public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
@@ -21,7 +22,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         System.out.println("onResume");
-        // shortcut: sebelum window ditambahkan, yang baru dikerjakan irisan 5.
-        System.exit(0);
+        // shortcut: window belum ada (P2-09), jadi activity selesai sebelum ditambahkan. Keluar
+        // sesudah transaksinya tuntas, supaya "sudah resume" sempat dilaporkan.
+        finish();
+        new Handler().post(new Runnable() {
+            @Override
+            public void run() {
+                System.exit(0);
+            }
+        });
     }
 }

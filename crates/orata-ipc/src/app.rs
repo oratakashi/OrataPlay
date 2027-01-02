@@ -11,6 +11,19 @@ pub enum AppRequest {
     /// Membuka file dengan path Android virtual. Dibalas `u64`: nilai handle yang
     /// sudah diduplikasi ke proses peminta.
     Open { path: String, mode: OpenMode },
+    /// Activity milik pengirim berpindah state. `component` seperti `a.b/.C`. Dibalas `()`.
+    Activity {
+        component: String,
+        state: ActivityState,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ActivityState {
+    Resumed,
+    Paused,
+    Stopped,
+    Destroyed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

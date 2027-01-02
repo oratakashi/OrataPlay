@@ -22,6 +22,7 @@ pub(super) enum Framework {
     Log,
     ThreadId,
     ProcessId,
+    ActivityState,
     NoConfigurations,
     LinearPath,
     FloatOne,
@@ -44,6 +45,51 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeSetGainmap:(JJ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeIsPremultiplied:(J)Z",
+        One
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeIsImmutable:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeSetHasAlpha:(JZZ)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeGetAllocationByteCount:(J)I",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeGetNativeNoop:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeGetSourceId:(J)J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeGetNativeFinalizer:()J",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Canvas",
+        "nGetNativeFinalizer:()J",
+        Nothing
+    ),
     (
         "Landroid/content/res/AssetManager",
         "nativeGetResourceConfigurations:(J)[Landroid/content/res/Configuration;",
@@ -658,11 +704,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nGetNativeFinalizer:()J",
         Nothing
     ),
-    ("Landroid/graphics/Paint", "nReset:(J)V", Nothing),
-    ("Landroid/graphics/Paint", "nSet:(JJ)V", Nothing),
-    ("Landroid/graphics/Paint", "nSetAlpha:(JI)V", Nothing),
-    ("Landroid/graphics/Paint", "nSetAntiAlias:(JZ)V", Nothing),
-    ("Landroid/graphics/Paint", "nSetColor:(JI)V", Nothing),
     ("Landroid/graphics/Paint", "nSetColor:(JJJ)V", Nothing),
     ("Landroid/graphics/Paint", "nSetColorFilter:(JJ)J", Nothing),
     ("Landroid/graphics/Paint", "nSetDither:(JZ)V", Nothing),
@@ -678,7 +719,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     ),
     ("Landroid/graphics/Paint", "nSetFakeBoldText:(JZ)V", Nothing),
     ("Landroid/graphics/Paint", "nSetFilterBitmap:(JZ)V", Nothing),
-    ("Landroid/graphics/Paint", "nSetFlags:(JI)V", Nothing),
     (
         "Landroid/graphics/Paint",
         "nSetFontFeatureSettings:(JLjava/lang/String;)V",
@@ -743,8 +783,6 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
     ("Landroid/graphics/Paint", "nSetWordSpacing:(JF)V", Nothing),
     ("Landroid/graphics/Paint", "nSetXfermode:(JI)V", Nothing),
     ("Landroid/graphics/Paint", "nSetXfermode:(JJ)V", Nothing),
-    ("Landroid/graphics/Paint", "nInit:()J", One),
-    ("Landroid/graphics/Paint", "nInitWithPaint:(J)J", One),
     (
         "Landroid/graphics/drawable/VectorDrawable",
         "nSetAllowCaching:(JZ)V",
@@ -902,6 +940,11 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "Landroid/util/PathParser",
         "nCreatePathDataFromString:(Ljava/lang/String;I)J",
         One
+    ),
+    (
+        "Lorata/ActivityManager",
+        "report:(Ljava/lang/String;I)V",
+        ActivityState
     ),
     ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
     ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
@@ -1073,6 +1116,20 @@ impl Cx<'_, '_, '_, '_> {
                         .write_raw(array, offset, ty, value.to_bits().into());
                 }
                 Ok((array.0.into(), array))
+            }
+            Framework::ActivityState => {
+                use orata_ipc::ActivityState as State;
+                let component = String::from_utf16_lossy(&self.units(object(0))?);
+                let state = match arguments[1].0 {
+                    0 => State::Resumed,
+                    1 => State::Paused,
+                    2 => State::Stopped,
+                    _ => State::Destroyed,
+                };
+                if let Some(listener) = &self.vm().machine.activity {
+                    listener(&component, state);
+                }
+                Ok((0, ObjRef::NULL))
             }
             // Daftar ukuran layar yang punya resource sendiri, hanya untuk dilaporkan ke
             // system server. shortcut: kosong, sampai ukuran window bisa berubah (P2-09).

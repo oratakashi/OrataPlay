@@ -103,3 +103,25 @@ Fixture `Launch` sekarang mencetak `Application.onCreate`, `onCreate`, `onStart`
 - Memori puncak `Launch`: 144 MB private, 151 MB working set, 2,1 detik (PERF-02: 150 MB private).
 - `cargo test --workspace`, clippy, dan `cargo deny` lulus. Inventaris: 745 dari 6303 native ada.
 - CI `fuzz` di PR 27 gagal karena `fuzz/Cargo.lock` belum memuat `fancy-regex`. Lock diperbarui dengan versi yang sama seperti lock utama.
+
+### Irisan 5: state activity di broker, rencana (2027-01-02)
+
+Sebelum menulis kode. PR 27 sudah di-merge; branch `p2-07-broker` dari `main`.
+
+1. `orata-runtime` (baru, sudah ada di arsitektur [[PRD]]): dijalankan broker dengan `--ipc`, mencari image, APK, dan folder data dari letak exe-nya, menjalankan `orata.AppMain`, dan melapor ke broker.
+2. `AppRequest::Activity` di `orata-ipc`; broker menyimpan activity terakhir per proses.
+3. Proxy `IActivityClientController` memanggil native yang diteruskan VM ke runtime.
+4. Bukti: broker sungguhan menjalankan APK contoh di AppContainer sampai activity `resumed` tercatat. Butuh `ORATA_BOOT` dan `ORATA_SYSTEM`.
+
+State window, display, dan input menyusul setelah ada window (P2-09).
+
+### Irisan 5 selesai: broker melihat activity resume (2027-01-02)
+
+- `orata-runtime` dijalankan broker di AppContainer dan membawa APK contoh sampai resume. Broker mencatat `activity_resumed`, dan `app_exit` dengan kode 0 serta activity terakhirnya.
+- Protokol IPC versi 3: `AppRequest::Activity`.
+- `orata-vm run` dan runtime memakai satu jalur (`launch.rs`).
+- Fixture memanggil `finish()` di `onResume`, supaya tidak ada window.
+- Bukti: `cargo test -p orata-runtime` dengan image. CI tidak punya image, jadi tes ini dilewati di sana.
+- Belum: state window, display, dan input (setelah ada window), dan perintah broker untuk menjalankan aplikasi.
+
+Lihat [[Crate orata-runtime]].

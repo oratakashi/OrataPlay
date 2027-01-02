@@ -10,11 +10,13 @@ publish.workspace = true
 fancy-regex = "=0.22.0"
 orata-apk = { path = "../orata-apk" }
 orata-dex.workspace = true
+orata-ipc = { path = "../orata-ipc" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.192"
 
 [target.'cfg(windows)'.dependencies]
+orata-graphics = { path = "../orata-graphics" }
 orata-sandbox = { path = "../orata-sandbox" }
 windows-sys = { version = "=0.61.2", features = ["Win32_System_Memory"] }
 

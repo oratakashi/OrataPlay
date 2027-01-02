@@ -1,0 +1,15 @@
+[package]
+name = "orata-graphics"
+description = "Gambar 2D OrataPlay: trait milik sendiri di atas Skia CPU"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# `pdf` tidak dipakai, tetapi binary jadi hanya ada dengan fitur itu.
+# Binary Skia diunduh saat build dari rust-skia/skia-binaries (disetujui 2027-01-02).
+skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "embed-icudtl", "pdf", "textlayout"] }
+
+[lints]
+workspace = true
