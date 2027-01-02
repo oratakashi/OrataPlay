@@ -132,6 +132,31 @@ fn programs_match_the_jvm_under_gc_stress() {
     run_all(&["--boot", MINI, "--gc-stress"]);
 }
 
+/// API platform yang tidak ada di core library mini. Jawaban `Platform` dari JVM
+/// (`core/make.ps1`), jawaban `Props` ditulis tangan.
+#[test]
+fn platform_programs_on_core_oj() {
+    let Ok(boot) = std::env::var("ORATA_BOOT") else {
+        eprintln!("dilewati: ORATA_BOOT tidak diisi");
+        return;
+    };
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/core");
+    for class in ["Platform", "Props"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_orata-vm"))
+            .args(["run", "--boot", &boot])
+            .args([&format!("{folder}/core.dex"), class])
+            .output()
+            .expect("orata-vm bisa dijalankan");
+        let expected = std::fs::read_to_string(format!("{folder}/{class}.txt")).unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected.replace('\r', ""),
+            "{class}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
 /// Batas lingkup `java/bootstrap`: setiap method dan field JDK yang dirujuk program uji,
 /// termasuk lewat `kotlin-stdlib`. Yang diawali `!` belum ada.
 #[test]

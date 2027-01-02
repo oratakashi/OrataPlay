@@ -4,6 +4,8 @@
 use super::handles::widen;
 use super::thread::Cx;
 use super::{Exec, Unwind};
+use crate::class::flags;
+
 use crate::InvokeKind;
 use crate::class::{ClassId, FieldRef, MethodRef};
 use crate::heap::ObjRef;
@@ -23,6 +25,17 @@ pub(super) enum Reflect {
     FieldName,
     ArtField,
     Invoke,
+    DeclaredConstructors,
+    PublicField,
+    Interfaces,
+    NewInstance,
+    ParameterCount,
+    MethodName,
+    ReturnType,
+    /// `Field.get*`, dengan tipe hasil yang diminta (`L` untuk `get`).
+    Get(u8),
+    /// `Field.set*`, dengan tipe nilai yang diberikan (`L` untuk `set`).
+    Set(u8),
 }
 
 pub(super) const NATIVES: &[(&str, Reflect)] = &[
@@ -57,6 +70,106 @@ pub(super) const NATIVES: &[(&str, Reflect)] = &[
     (
         "Ljava/lang/reflect/Method;.invoke:(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",
         Reflect::Invoke,
+    ),
+    (
+        "Ljava/lang/Class;.getDeclaredConstructorsInternal:(Z)[Ljava/lang/reflect/Constructor;",
+        Reflect::DeclaredConstructors,
+    ),
+    (
+        "Ljava/lang/Class;.getPublicFieldRecursive:(Ljava/lang/String;)Ljava/lang/reflect/Field;",
+        Reflect::PublicField,
+    ),
+    (
+        "Ljava/lang/Class;.getInterfacesInternal:()[Ljava/lang/Class;",
+        Reflect::Interfaces,
+    ),
+    (
+        "Ljava/lang/reflect/Constructor;.newInstance0:([Ljava/lang/Object;)Ljava/lang/Object;",
+        Reflect::NewInstance,
+    ),
+    (
+        "Ljava/lang/reflect/Executable;.getParameterCountInternal:()I",
+        Reflect::ParameterCount,
+    ),
+    (
+        "Ljava/lang/reflect/Executable;.getMethodNameInternal:()Ljava/lang/String;",
+        Reflect::MethodName,
+    ),
+    (
+        "Ljava/lang/reflect/Executable;.getMethodReturnTypeInternal:()Ljava/lang/Class;",
+        Reflect::ReturnType,
+    ),
+    (
+        "Ljava/lang/reflect/Field;.get:(Ljava/lang/Object;)Ljava/lang/Object;",
+        Reflect::Get(b'L'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.set:(Ljava/lang/Object;Ljava/lang/Object;)V",
+        Reflect::Set(b'L'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getBoolean:(Ljava/lang/Object;)Z",
+        Reflect::Get(b'Z'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setBoolean:(Ljava/lang/Object;Z)V",
+        Reflect::Set(b'Z'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getByte:(Ljava/lang/Object;)B",
+        Reflect::Get(b'B'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setByte:(Ljava/lang/Object;B)V",
+        Reflect::Set(b'B'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getChar:(Ljava/lang/Object;)C",
+        Reflect::Get(b'C'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setChar:(Ljava/lang/Object;C)V",
+        Reflect::Set(b'C'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getShort:(Ljava/lang/Object;)S",
+        Reflect::Get(b'S'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setShort:(Ljava/lang/Object;S)V",
+        Reflect::Set(b'S'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getInt:(Ljava/lang/Object;)I",
+        Reflect::Get(b'I'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setInt:(Ljava/lang/Object;I)V",
+        Reflect::Set(b'I'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getLong:(Ljava/lang/Object;)J",
+        Reflect::Get(b'J'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setLong:(Ljava/lang/Object;J)V",
+        Reflect::Set(b'J'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getFloat:(Ljava/lang/Object;)F",
+        Reflect::Get(b'F'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setFloat:(Ljava/lang/Object;F)V",
+        Reflect::Set(b'F'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.getDouble:(Ljava/lang/Object;)D",
+        Reflect::Get(b'D'),
+    ),
+    (
+        "Ljava/lang/reflect/Field;.setDouble:(Ljava/lang/Object;D)V",
+        Reflect::Set(b'D'),
     ),
 ];
 
@@ -137,6 +250,55 @@ impl Cx<'_, '_, '_, '_> {
                 return Ok((index, ObjRef::NULL));
             }
             Reflect::Invoke => self.invoke_reflected(object(0), object(1), object(2))?,
+            Reflect::NewInstance => self.new_instance(object(0), object(1))?,
+            Reflect::DeclaredConstructors => {
+                let class = self.represented(object(0))?;
+                let public_only = arguments.get(1).is_some_and(|a| a.0 != 0);
+                self.declared_constructors(class, public_only)?
+            }
+            Reflect::PublicField => {
+                let class = self.represented(object(0))?;
+                let name = String::from_utf16_lossy(&self.units(object(1))?);
+                // `fields` sudah termasuk warisan; yang paling turunan ada di akhir.
+                let linker = &self.vm().linker;
+                let found = linker.class(class).fields.iter().rev().find(|&&field| {
+                    linker.field(field).access_flags & flags::PUBLIC != 0
+                        && linker.field_name(field) == name
+                });
+                match found.copied() {
+                    Some(field) => self.new_field(field)?,
+                    None => ObjRef::NULL,
+                }
+            }
+            Reflect::Interfaces => {
+                let class = self.represented(object(0))?;
+                let interfaces = self.vm().linker.class(class).interfaces.clone();
+                self.class_array(&interfaces)?
+            }
+            Reflect::ParameterCount => {
+                let method = self.executable_method(object(0))?;
+                let count = parameters(self.vm().linker.proto(method)).len();
+                return Ok((count as u64, ObjRef::NULL));
+            }
+            Reflect::MethodName => {
+                let method = self.executable_method(object(0))?;
+                let name = self.vm().linker.simple_name(method).to_owned();
+                return self.string_result(&name.encode_utf16().collect::<Vec<_>>());
+            }
+            Reflect::ReturnType => {
+                let method = self.executable_method(object(0))?;
+                let class = self.return_class(method)?;
+                let created = self.vm().scope(|vm| {
+                    let class = vm.class_object(class)?;
+                    Ok::<_, VmError>(vm.deref(class))
+                });
+                self.check(created)?
+            }
+            Reflect::Get(wanted) => return self.get_reflected(wanted, object(0), object(1)),
+            Reflect::Set(given) => {
+                self.set_reflected(given, arguments)?;
+                return Ok((0, ObjRef::NULL));
+            }
             Reflect::DeclaredFields => {
                 let class = self.represented(object(0))?;
                 self.declared_fields(class)?
@@ -257,15 +419,6 @@ impl Cx<'_, '_, '_, '_> {
         let declared = self.vm().linker.method(method);
         let (owner, is_static) = (declared.class, declared.is_static());
         let proto = self.vm().linker.proto(method).to_vec();
-        let wanted = parameters(&proto);
-        let given = if array.is_null() {
-            0
-        } else {
-            self.vm().array_length_of(array) as usize
-        };
-        if given != wanted.len() {
-            return Err(self.illegal_argument("wrong number of arguments"));
-        }
         let mut words = Vec::new();
         let target = if is_static {
             self.ensure_initialized(owner)?;
@@ -289,6 +442,64 @@ impl Cx<'_, '_, '_, '_> {
             let selected = self.vm().linker.select_method(class, method, kind);
             self.check(selected)?
         };
+        words.extend(self.unpack(method, array)?);
+        if self.call(target, &words) == Err(Unwind::Thrown) {
+            return Err(self.invocation_target());
+        }
+        let (bits, result) = self.stack().result;
+        let returned = proto
+            .iter()
+            .position(|&b| b == b')')
+            .map_or(b'V', |at| proto[at + 1]);
+        match returned {
+            b'V' => Ok(ObjRef::NULL),
+            b'L' | b'[' => Ok(result),
+            primitive => self.boxed(primitive, bits),
+        }
+    }
+
+    /// `Constructor.newInstance`.
+    ///
+    /// shortcut: `java.lang.String` tidak bisa dibuat lewat jalur ini.
+    fn new_instance(&mut self, reflected: ObjRef, array: ObjRef) -> Exec<ObjRef> {
+        let method = self.executable_method(reflected)?;
+        let owner = self.vm().linker.method(method).class;
+        let class = self.vm().linker.class(owner);
+        if class.is_abstract() || class.is_interface() {
+            return Err(self.throw("Ljava/lang/InstantiationException;", None));
+        }
+        self.ensure_initialized(owner)?;
+        let arguments = self.unpack(method, array)?;
+        let created = self.vm().scope(|vm| {
+            let object = vm.new_object(owner)?;
+            Ok::<_, VmError>(vm.deref(object))
+        });
+        let object = self.check(created)?;
+        let mut words = vec![(object.0, object)];
+        words.extend(arguments);
+        // Konstruktor boleh menimpa register `this`, jadi dipegang terpisah.
+        self.stack().held.push(object);
+        let called = self.call(method, &words);
+        self.stack().held.pop();
+        match called {
+            Err(Unwind::Thrown) => Err(self.invocation_target()),
+            called => called.map(|()| object),
+        }
+    }
+
+    /// Argumen `Object[]` menjadi kata register, sesuai parameter `method`.
+    fn unpack(&mut self, method: MethodRef, array: ObjRef) -> Exec<Vec<(u32, ObjRef)>> {
+        let proto = self.vm().linker.proto(method).to_vec();
+        let wanted = parameters(&proto);
+        let given = if array.is_null() {
+            0
+        } else {
+            self.vm().array_length_of(array) as usize
+        };
+        if given != wanted.len() {
+            return Err(self.illegal_argument("wrong number of arguments"));
+        }
+        let mut words = Vec::new();
         let types = self.parameter_classes(method)?;
         for (index, (descriptor, class)) in wanted.iter().zip(types).enumerate() {
             let slot = self.vm().element(array, index as i32);
@@ -311,19 +522,135 @@ impl Cx<'_, '_, '_, '_> {
                 words.push(((bits >> 32) as u32, ObjRef::NULL));
             }
         }
-        if self.call(target, &words) == Err(Unwind::Thrown) {
-            return Err(self.invocation_target());
+        Ok(words)
+    }
+
+    fn return_class(&mut self, method: MethodRef) -> Exec<ClassId> {
+        let linker = &self.vm().linker;
+        let loader = linker.class(linker.method(method).class).loader;
+        let proto = linker.proto(method);
+        let at = proto.iter().position(|&b| b == b')').map_or(0, |at| at + 1);
+        let descriptor = proto[at..].to_vec();
+        let loaded = self.vm().linker.load(loader, &descriptor);
+        self.check(loaded)
+    }
+
+    fn declared_constructors(&mut self, class: ClassId, public_only: bool) -> Exec<ObjRef> {
+        let linker = &self.vm().linker;
+        let mut methods = linker.class(class).methods.clone();
+        methods.retain(|&method| {
+            let declared = linker.method(method);
+            declared.class == class
+                && linker.simple_name(method) == "<init>"
+                && (!public_only || declared.access_flags & flags::PUBLIC != 0)
+        });
+        let array_class = self.boot_class("[Ljava/lang/reflect/Constructor;")?;
+        let created = self.vm().scope(|vm| {
+            let array = vm.new_array(array_class, methods.len() as i32)?;
+            Ok::<_, VmError>(vm.deref(array))
+        });
+        let array = self.check(created)?;
+        self.stack().held.push(array);
+        for (index, method) in (0..).zip(methods) {
+            let reflected = self.new_executable("Ljava/lang/reflect/Constructor;", method);
+            let stored =
+                reflected.and_then(|reflected| self.store_element(array, index, reflected));
+            if let Err(unwind) = stored {
+                self.stack().held.pop();
+                return Err(unwind);
+            }
         }
-        let (bits, result) = self.stack().result;
-        let returned = proto
-            .iter()
-            .position(|&b| b == b')')
-            .map_or(b'V', |at| proto[at + 1]);
-        match returned {
-            b'V' => Ok(ObjRef::NULL),
-            b'L' | b'[' => Ok(result),
-            primitive => self.boxed(primitive, bits),
+        self.stack().held.pop();
+        Ok(array)
+    }
+
+    fn store_element(&mut self, array: ObjRef, index: i32, value: ObjRef) -> Exec {
+        let slot = self.vm().element(array, index);
+        let (offset, ty) = self.check(slot)?;
+        self.vm().write_raw(array, offset, ty, value.0.into());
+        Ok(())
+    }
+
+    /// Objek penampung, offset, dan tipe field yang ditunjuk objek `Field`.
+    ///
+    /// shortcut: akses dan `final` tidak diperiksa.
+    fn field_slot(&mut self, reflected: ObjRef, receiver: ObjRef) -> Exec<(ObjRef, u32, FieldRef)> {
+        let index = self.boot_field("Ljava/lang/reflect/Field;", "artFieldIndex", "I")?;
+        let field = FieldRef(self.vm().read_raw(reflected, index, b'I') as u32);
+        let declared = self.vm().linker.field(field);
+        let (owner, offset) = (declared.class, declared.offset);
+        if declared.is_static() {
+            self.ensure_initialized(owner)?;
+            let found = self.vm().static_field(field);
+            let (holder, offset, _) = self.check(found)?;
+            return Ok((holder, offset, field));
         }
+        if receiver.is_null() {
+            return Err(self.raise(VmError::NullPointer));
+        }
+        let class = self.class_of(receiver);
+        if !self.vm().linker.is_assignable(class, owner) {
+            return Err(self.illegal_argument("object is not an instance of declaring class"));
+        }
+        Ok((receiver, offset, field))
+    }
+
+    fn get_reflected(
+        &mut self,
+        wanted: u8,
+        reflected: ObjRef,
+        receiver: ObjRef,
+    ) -> Exec<(u64, ObjRef)> {
+        let (holder, offset, field) = self.field_slot(reflected, receiver)?;
+        let ty = self.vm().linker.field_type(field)[0];
+        let bits = self.vm().read_raw(holder, offset, ty);
+        if matches!(ty, b'L' | b'[') {
+            if wanted != b'L' {
+                return Err(self.illegal_argument("field is not primitive"));
+            }
+            let value = ObjRef(bits as u32);
+            return Ok((bits, value));
+        }
+        if wanted == b'L' {
+            let value = self.boxed(ty, bits)?;
+            return Ok((value.0.into(), value));
+        }
+        let widened = widen(ty, wanted, bits);
+        let widened = widened.ok_or_else(|| self.illegal_argument("field type mismatch"))?;
+        Ok((widened, ObjRef::NULL))
+    }
+
+    /// `arguments`: `Field`, objek penerima, lalu nilai baru.
+    fn set_reflected(&mut self, given: u8, arguments: &[(u32, ObjRef)]) -> Exec {
+        let at = |at: usize| arguments.get(at).copied().unwrap_or((0, ObjRef::NULL));
+        let (holder, offset, field) = self.field_slot(at(0).1, at(1).1)?;
+        let descriptor = self.vm().linker.field_type(field).to_vec();
+        let ty = descriptor[0];
+        let bits = if matches!(ty, b'L' | b'[') {
+            if given != b'L' {
+                return Err(self.illegal_argument("field is not primitive"));
+            }
+            let value = at(2).1;
+            if !value.is_null() {
+                let linker = &self.vm().linker;
+                let loader = linker.class(linker.field(field).class).loader;
+                let loaded = self.vm().linker.load(loader, &descriptor);
+                let wanted = self.check(loaded)?;
+                let actual = self.class_of(value);
+                if !self.vm().linker.is_assignable(actual, wanted) {
+                    return Err(self.illegal_argument("field type mismatch"));
+                }
+            }
+            value.0.into()
+        } else if given == b'L' {
+            self.unbox(at(2).1, ty)?
+        } else {
+            let value = u64::from(at(2).0) | u64::from(at(3).0) << 32;
+            let widened = widen(given, ty, value);
+            widened.ok_or_else(|| self.illegal_argument("field type mismatch"))?
+        };
+        self.vm().write_raw(holder, offset, ty, bits);
+        Ok(())
     }
 
     fn illegal_argument(&mut self, why: &str) -> Unwind {

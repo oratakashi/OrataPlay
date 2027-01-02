@@ -1,0 +1,29 @@
+p2,5
+p97,5
+dibungkus negatif
+tipe salah
+2
+2 true
+p0,0
+abstrak
+4 4 4
+7 int x
+11 true
+1.5
+3
+8
+q7,11
+tipe salah
+bukan boolean
+objek salah
+5
+name String
+p1,2
+[Named]
+3
+true
+true
+true
+true
+false
+true

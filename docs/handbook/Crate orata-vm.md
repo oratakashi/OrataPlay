@@ -137,9 +137,12 @@ Memuat semua boot jar memakan sekitar 0,6 detik per proses pada build release, d
 Native-nya dibagi per berkas di `src/interp/`:
 
 - `core.rs`: `Unsafe`, `String`, `Character`, `Class`, dan `Thread`.
-- `reflect.rs`: `java.lang.reflect`.
+- `reflect.rs`: `java.lang.reflect`. Akses (`private`, `final`) tidak diperiksa.
+- `platform.rs`: `Runtime`, `Thread.holdsLock`, `System.mapLibraryName`, dan `SystemProperties` (P2-04). Properti disimpan di memori: identitas `OrataPlay` dan versi Android; `build.prop` image belum dibaca.
 - `os.rs`: `VMRuntime`, `libcore.io.Linux` (hanya stdout dan stderr), dan `StringFactory`.
 - `charset.rs`: pengganti ICU4C untuk enam charset standar Java.
+
+`Unsafe` menolak offset di luar objek dengan `IllegalArgumentException` (ART tidak memeriksanya). API yang tidak ada di core library mini diuji oleh `platform_programs_on_core_oj` dengan program di `tests/fixtures/core`; jawaban JVM-nya dibuat ulang dengan `make.ps1` di folder itu, dan `Props.txt` ditulis tangan.
 
 Banyak yang masih stub dan ditandai `shortcut:`, di antaranya anotasi kelas dalam, konstanta `OsConstants`, dan file sungguhan.
 

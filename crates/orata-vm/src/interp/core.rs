@@ -479,8 +479,14 @@ impl Cx<'_, '_, '_, '_> {
                 // shortcut: alamat mentah (objek null) belum didukung; butuh memori native.
                 Err(self.raise(VmError::NullPointer))
             }
-            // shortcut: offset tidak diperiksa terhadap ukuran objek, jadi bisa mengenai objek lain;
-            // di luar heap hanya panic. Periksa di sini sebelum `Unsafe` bisa dicapai aplikasi.
+            // ART tidak memeriksa ini dan bisa crash; VM menolaknya supaya objek lain tidak rusak.
+            // shortcut: menulis angka ke slot referensi di dalam objek tetap tidak dicegah.
+            Core::Get(ty) | Core::Put(ty) | Core::Cas(ty)
+                if !self.vm().in_bounds(target, long(2), width(ty)) =>
+            {
+                let message = format!("offset Unsafe {} di luar objek", long(2) as i64);
+                Err(self.throw("Ljava/lang/IllegalArgumentException;", Some(message)))
+            }
             Core::Get(ty) => {
                 let bits = self.vm().read_raw(target, long(2) as u32, ty);
                 let object = if ty == b'L' {
@@ -573,4 +579,14 @@ fn nested(vm: &mut Vm<'_>, classes: &[ClassId], sizes: &[i32]) -> Result<Handle,
         }
     }
     Ok(array)
+}
+
+/// Lebar field bertipe `ty` di heap, dalam byte.
+fn width(ty: u8) -> u64 {
+    match ty {
+        b'Z' | b'B' => 1,
+        b'C' | b'S' => 2,
+        b'J' | b'D' => 8,
+        _ => 4,
+    }
 }
