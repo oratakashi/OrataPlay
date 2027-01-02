@@ -145,6 +145,7 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `assets.rs`: native `ApkAssets`, `StringBlock`, dan `AssetManager` (P2-06) di atas [[Crate orata-apk]]. `run --system <folder image>` (atau `ORATA_SYSTEM`) menunjuk folder berisi `system/framework`, dan sekaligus menyisipkan kelas pengganti dari `java/framework` di depan boot classpath.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.
 - `theme.rs`: style dan tema, serta `nativeApplyStyle`, `nativeResolveAttrs`, dan `nativeRetrieveAttributes` dengan urutan pencarian AOSP.
+  `overlay.tsv` di sebelahnya mengganti string bernama LineageOS (dicocokkan menurut package dan nama, berlaku untuk semua locale). Teks legal LineageOS sengaja tidak diganti. Tes `lineage_names_are_all_replaced` memeriksa image kalau `ORATA_SYSTEM` diisi; tambahkan barisnya kalau image baru membawa nama lain.
 - `asset_files.rs`: `AssetManager.open`, `openNonAsset`, dan `list`. `run --apk <file>` memetakan satu APK ke `/data/app/base.apk`; path lain di luar folder image ditolak.
 - `files.rs`: file di `libcore.io.Linux` dan `java.io` (P2-04), dengan errno Linux. Lihat bagian di bawah.
 - `charset.rs`: pengganti ICU4C untuk enam charset standar Java.

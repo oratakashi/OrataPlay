@@ -12,6 +12,11 @@ public class Res {
         System.out.println(res.getResourceName(android.R.string.ok));
         System.out.println(res.getIdentifier("cancel", "string", "android") == android.R.string.cancel);
         System.out.println(res.getBoolean(res.getIdentifier("config_sf_slowBlur", "bool", "android")));
+        // Nama LineageOS diganti.
+        for (String name : new String[] {"lineage_version", "permlab_writeSettings"}) {
+            System.out.println(res.getString(res.getIdentifier(name, "string", "lineageos.platform")));
+        }
+
         try {
             res.getString(0x7f000000);
         } catch (Resources.NotFoundException error) {

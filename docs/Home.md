@@ -32,6 +32,10 @@ OrataPlay menjalankan aplikasi Android di Windows sebagai aplikasi biasa, tanpa 
 - [[Crate orata-sandbox]]
 - [[Crate orata-broker]]
 
+## Kredit
+
+Framework, resource, dan aplikasi sistem berasal dari [LineageOS](https://lineageos.org), yang dibangun di atas [Android Open Source Project](https://source.android.com). Teks legal LineageOS ditampilkan apa adanya.
+
 ## Keputusan
 
 - [[ADR]]: daftar keputusan arsitektur.

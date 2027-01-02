@@ -22,6 +22,6 @@ Membaca isi APK. Semua isinya tidak tepercaya, dan crate ini `#![forbid(unsafe_c
 
 ## Belum ada
 
-- Overlay nama LineageOS (sisa P2-06). Native-nya ada di [[Crate orata-vm]].
+- Penerapan overlay nama ada di [[Crate orata-vm]], bersama native-nya.
 - Chunk resource di balik feature flag, dan package dinamis.
 - Signature, split APK, dan ekstraksi ke disk beserta pemeriksaan path-nya (P3-01). `names` mengembalikan nama apa adanya.

@@ -190,3 +190,29 @@ Offset dijumlahkan tanpa meluap. Tes `extreme_fields_never_panic` menimpa tiap k
 
 **Belum dikerjakan:** isi aset dimuat utuh ke memori, `openFd` tidak ada, dan `run` belum memuat `classes.dex` dari APK.
 
+## Irisan 7: overlay nama
+
+### Sebelum
+
+**Temuan:** angka "68 dan 258" dari [[P2-01 System image]] adalah jumlah nilai lintas locale. Nama resource yang terlihat pengguna hanya 10: 1 di `Settings.apk` dan 9 di `org.lineageos.platform-res.apk`. Nilai `config_*` berisi nama kelas, bukan teks.
+
+**Rencana:** daftar nama dan teks pengganti di `overlay.tsv`, dicocokkan berdasarkan nama saat APK dimuat, berlaku untuk semua locale. Tanpa APK overlay, supaya cookie di sisi Java tidak berubah. Satu tes memeriksa tidak ada string bernama LineageOS yang terlewat di image.
+
+### Sesudah
+
+**Hasil:** 10 string diganti menjadi OrataPlay. `Res` membacanya lewat `Resources.getSystem()`, dan tes `lineage_names_are_all_replaced` lulus terhadap image (`org.lineageos.platform-res.apk` dan `Settings.apk`).
+
+**Akibat:** teks pengganti hanya bahasa Inggris, jadi 10 string itu tidak diterjemahkan di locale lain. Logo dan nama di gambar belum diperiksa.
+
+P2-06 selesai dengan irisan ini.
+
+## Judul legal dan kredit LineageOS
+
+### Sebelum
+
+**Diputuskan user:** yang berhubungan dengan legal LineageOS tetap memakai nama LineageOS, dan proyek memberi kredit ke mereka.
+
+### Sesudah
+
+`lineagelicense_title` tidak lagi diganti, jadi yang diganti tinggal 9 string. Kredit untuk LineageOS dan AOSP ditulis di `README.md` (baru) dan [[Home]]. [[PRD]] dan [[Plan]] menyebut pengecualian teks legal dan kredit.
+

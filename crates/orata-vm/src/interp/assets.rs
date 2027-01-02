@@ -4,6 +4,7 @@
 //! shortcut: file APK dibuka VM sendiri (lihat `files.rs`), tabel dibaca seluruhnya, dan
 //! bag belum digabung dengan parent-nya (irisan style).
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Component, PathBuf};
 use std::sync::Arc;
@@ -32,6 +33,9 @@ const STYLE_ENTRIES: usize = 7;
 const MAX_TABLE: usize = 256 << 20;
 const MAX_XML: usize = 16 << 20;
 const APP_APK: &str = "/data/app/base.apk";
+/// `package<TAB>nama<TAB>teks`: string yang diganti di semua locale, supaya nama LineageOS
+/// tidak ikut tampil sebagai nama produk. Teks legal mereka tidak diganti.
+const OVERLAY: &str = include_str!("overlay.tsv");
 
 #[derive(Default)]
 pub(crate) struct Assets {
@@ -51,6 +55,73 @@ pub(super) struct Apk {
     path: String,
     pub(super) archive: Archive<File>,
     table: Table,
+    /// Resource ID ke posisi penggantinya di `texts`.
+    renamed: BTreeMap<u32, u32>,
+    /// String tambahan, bernomor sesudah pool tabel.
+    texts: Vec<Arc<str>>,
+}
+
+impl Apk {
+    fn new(path: String, archive: Archive<File>, table: Table) -> Self {
+        let mut renamed = BTreeMap::new();
+        let mut texts = Vec::new();
+        for line in OVERLAY.lines() {
+            let mut fields = line.split('\t');
+            let (Some(package), Some(name), Some(text)) =
+                (fields.next(), fields.next(), fields.next())
+            else {
+                continue;
+            };
+            if let Some(id) = identifier_in(&table, package, "string", name) {
+                renamed.insert(id, texts.len() as u32);
+                texts.push(text.into());
+            }
+        }
+        Self {
+            path,
+            archive,
+            table,
+            renamed,
+            texts,
+        }
+    }
+
+    fn string_count(&self) -> usize {
+        self.table.string_count() + self.texts.len()
+    }
+
+    fn string(&self, index: u32) -> Option<Arc<str>> {
+        match (index as usize).checked_sub(self.table.string_count()) {
+            Some(extra) => self.texts.get(extra).cloned(),
+            None => self.table.string(index),
+        }
+    }
+
+    /// Entri terbaik di APK ini, sesudah penggantian nama.
+    fn get(&self, id: u32, config: &Config) -> Option<(Config, Entry)> {
+        let (found, mut entry) = self.table.get(id, config)?;
+        if let Some(&at) = self.renamed.get(&id) {
+            entry.data = Data::Value(Raw {
+                kind: STRING,
+                data: self.table.string_count() as u32 + at,
+            });
+        }
+        Some((*found, entry))
+    }
+}
+
+/// ID resource dari nama di satu tabel. shortcut: pencarian linear; buat indeks kalau terasa.
+fn identifier_in(table: &Table, package: &str, kind: &str, name: &str) -> Option<u32> {
+    let found = table.packages.iter().find(|p| p.name == package)?;
+    let (&type_id, kind) = found.types.iter().find(|(_, t)| &*t.name == kind)?;
+    kind.variants.iter().find_map(|variant| {
+        let mut all = table.indices(variant);
+        let index = all.find(|&index| {
+            let entry = table.entry(variant, index);
+            entry.is_some_and(|entry| &*entry.name == name)
+        })?;
+        Some(u32::from(found.id) << 24 | u32::from(type_id) << 16 | u32::from(index))
+    })
 }
 
 #[derive(Default, Clone)]
@@ -79,15 +150,14 @@ impl Assets {
     ) -> Option<(i32, Config, Entry)> {
         let mut best: Option<(i32, Config, Entry)> = None;
         for (cookie, &apk) in (1..).zip(&manager.apks) {
-            let Some((found, entry)) = self.apks.get(apk).and_then(|a| a.table.get(id, config))
-            else {
+            let Some((found, entry)) = self.apks.get(apk).and_then(|a| a.get(id, config)) else {
                 continue;
             };
             if !best
                 .as_ref()
-                .is_some_and(|(_, previous, _)| previous.is_better_than(found, config))
+                .is_some_and(|(_, previous, _)| previous.is_better_than(&found, config))
             {
-                best = Some((cookie, *found, entry));
+                best = Some((cookie, found, entry));
             }
         }
         best
@@ -145,7 +215,7 @@ impl Assets {
 
     fn string(&self, manager: &Manager, cookie: i32, index: u32) -> Option<Arc<str>> {
         let apk = manager.apks.get(usize::try_from(cookie - 1).ok()?)?;
-        self.apks.get(*apk)?.table.string(index)
+        self.apks.get(*apk)?.string(index)
     }
 
     /// Package, tipe, dan nama entri sebuah resource.
@@ -164,21 +234,9 @@ impl Assets {
         })
     }
 
-    /// ID resource dari nama. shortcut: pencarian linear; buat indeks kalau terasa.
     fn identifier(&self, manager: &Manager, package: &str, kind: &str, name: &str) -> Option<u32> {
-        manager.apks.iter().find_map(|&apk| {
-            let table = &self.apks[apk].table;
-            let found = table.packages.iter().find(|p| p.name == package)?;
-            let (&type_id, kind) = found.types.iter().find(|(_, t)| &*t.name == kind)?;
-            kind.variants.iter().find_map(|variant| {
-                let mut all = table.indices(variant);
-                let index = all.find(|&index| {
-                    let entry = table.entry(variant, index);
-                    entry.is_some_and(|entry| &*entry.name == name)
-                })?;
-                Some(u32::from(found.id) << 24 | u32::from(type_id) << 16 | u32::from(index))
-            })
-        })
+        let mut apks = manager.apks.iter();
+        apks.find_map(|&apk| identifier_in(&self.apks[apk].table, package, kind, name))
     }
 
     /// `path` milik Android menjadi file di folder image, atau APK aplikasi.
@@ -361,14 +419,14 @@ impl Cx<'_, '_, '_, '_> {
             Call::StringCount => {
                 let count = match self.xml_pool(handle) {
                     Some(block) => block.strings.len(),
-                    None => self.apk(handle)?.table.string_count(),
+                    None => self.apk(handle)?.string_count(),
                 };
                 number(count as u64)
             }
             Call::StringAt => {
                 let found = match self.xml_pool(handle) {
                     Some(block) => block.string(id).cloned(),
-                    None => self.apk(handle)?.table.string(id),
+                    None => self.apk(handle)?.string(id),
                 };
                 self.optional_string(found.as_deref())
             }
@@ -587,11 +645,7 @@ impl Cx<'_, '_, '_, '_> {
         };
         match loaded {
             Ok((archive, table)) => {
-                assets.apks.push(Apk {
-                    path,
-                    archive,
-                    table,
-                });
+                assets.apks.push(Apk::new(path, archive, table));
                 Ok((assets.apks.len() as u64, ObjRef::NULL))
             }
             Err(error) => {
@@ -790,5 +844,52 @@ mod tests {
             ..assets
         };
         assert_eq!(assets.host_path(APP_APK), Some("app.apk".into()));
+    }
+
+    /// Tiap string bernama LineageOS di image punya pengganti. Butuh `ORATA_SYSTEM`.
+    #[test]
+    fn lineage_names_are_all_replaced() {
+        let Some(system) = std::env::var_os("ORATA_SYSTEM").map(PathBuf::from) else {
+            eprintln!("dilewati: ORATA_SYSTEM tidak diisi");
+            return;
+        };
+        for path in [
+            "system/framework/org.lineageos.platform-res.apk",
+            "system_ext/priv-app/Settings/Settings.apk",
+        ] {
+            let Ok((archive, table)) = load(&system.join(path)) else {
+                eprintln!("dilewati: {path} tidak ada");
+                continue;
+            };
+            let apk = Apk::new(path.to_owned(), archive, table);
+            for package in &apk.table.packages {
+                for (&type_id, kind) in &package.types {
+                    for variant in kind.variants.iter().filter(|_| &*kind.name == "string") {
+                        for index in apk.table.indices(variant) {
+                            let Some(entry) = apk.table.entry(variant, index) else {
+                                continue;
+                            };
+                            let Data::Value(raw) = entry.data else {
+                                continue;
+                            };
+                            let text = apk.table.string(raw.data).unwrap_or_default();
+                            // `config_*` berisi nama kelas, bukan teks yang tampil.
+                            if raw.kind != STRING
+                                || entry.name.starts_with("config_")
+                                // Judul teks legal milik LineageOS sengaja dibiarkan.
+                                || &*entry.name == "lineagelicense_title"
+                                || !text.to_lowercase().contains("lineage")
+                            {
+                                continue;
+                            }
+                            let id = u32::from(package.id) << 24
+                                | u32::from(type_id) << 16
+                                | u32::from(index);
+                            assert!(apk.renamed.contains_key(&id), "{path}: {}", entry.name);
+                        }
+                    }
+                }
+            }
+        }
     }
 }

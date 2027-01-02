@@ -1,0 +1,9 @@
+lineageos.platform	lineage_api_level	OrataPlay API level
+lineageos.platform	lineage_updates	OrataPlay updates
+lineageos.platform	lineage_version	OrataPlay version
+lineageos.platform	lineageos_system_label	OrataPlay System
+lineageos.platform	permdesc_useHardwareFramework	Allows an app access to the OrataPlay hardware framework.
+lineageos.platform	permdesc_writeSecureSettings	Allows an app to modify OrataPlay secure system settings. Not for use by normal apps.
+lineageos.platform	permdesc_writeSettings	Allows an app to modify OrataPlay system settings.
+lineageos.platform	permlab_writeSecureSettings	modify OrataPlay secure system settings
+lineageos.platform	permlab_writeSettings	modify OrataPlay system settings

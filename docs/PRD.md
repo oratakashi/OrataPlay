@@ -267,7 +267,7 @@ Ada tujuh fase. Fase 2 adalah titik keputusan: kalau framework Android tidak bis
 
 **Tujuan:** satu APK buatan sendiri menampilkan `TextView` dan tombol yang bisa diklik.
 
-- [ ] **P2-01** `tools/`: bangun system image Android 17 dari source LineageOS 24.0 di Linux, dengan target lineage\_sdk\_phone\_x86\_64. Simpan manifest dengan semua revisi terkunci (repo manifest -r). Ambil hanya framework, core library, ICU, resource, font, `ExternalStorageProvider`, serta aplikasi Settings dan DocumentsUI. Aplikasi lain serta nama dan logo LineageOS tidak ikut. Catat kebutuhan disk dan semua lisensi.
+- [ ] **P2-01** `tools/`: bangun system image Android 17 dari source LineageOS 24.0 di Linux, dengan target lineage\_sdk\_phone\_x86\_64. Simpan manifest dengan semua revisi terkunci (repo manifest -r). Ambil hanya framework, core library, ICU, resource, font, `ExternalStorageProvider`, serta aplikasi Settings dan DocumentsUI. Aplikasi lain serta nama dan logo LineageOS tidak ikut, kecuali di teks legal dan kredit untuk LineageOS. Catat kebutuhan disk dan semua lisensi.
 - [x] **P2-02** Alat inventaris: daftar native method yang dideklarasikan framework, ditandai mana yang dipanggil saat boot.
 - [ ] **P2-03** Ganti core library mini dengan `core-oj`, `core-libart`, dan ICU dari image P2-01.
 - [ ] **P2-04** Native method inti: `Runtime`, `Thread`, `Unsafe`, `Libcore.os`, reflection, dan `SystemProperties`.

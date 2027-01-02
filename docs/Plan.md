@@ -325,7 +325,7 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 - [ ] Sync `lineage-24.0` dan bangun `lineage_sdk_phone_x86_64`. Simpan `repo manifest -r` di repo.
 - [ ] Skrip di `tools/` yang mengambil hanya framework, core library, ICU, resource, font, `ExternalStorageProvider`, Settings, dan DocumentsUI, ditambah modul dari C14.
 - [ ] Image diberi hash dan versi. Hasil ekstraksi yang sama harus menghasilkan hash yang sama.
-- [ ] Pemeriksaan otomatis bahwa aplikasi selain Settings dan DocumentsUI, serta nama dan logo LineageOS, tidak ikut. Ini termasuk teks dan gambar di dalam kedua aplikasi itu.
+- [ ] Pemeriksaan otomatis bahwa aplikasi selain Settings dan DocumentsUI, serta nama dan logo LineageOS (di luar teks legal dan kredit), tidak ikut. Ini termasuk teks dan gambar di dalam kedua aplikasi itu.
 - [ ] Daftar lisensi per komponen, kebutuhan disk, dan waktu build.
 
 **P2-02 Inventaris native (M)**
@@ -355,11 +355,12 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 
 **P2-06 Resource (L)**
 - [x] `orata-apk`: pembaca ZIP dan binary XML (C4), dengan fuzzing.
-- [ ] `resources.arsc`: pencarian sesuai konfigurasi, overlay tema, atribut, style, density, dan locale.
+- [x] `resources.arsc`: pencarian sesuai konfigurasi, overlay tema, atribut, style, density, dan locale.
 - [x] `AssetManager` membaca resource framework (`run --system`).
 - [x] `Resources.getXml` membaca XML framework (`XmlBlock`).
 - [x] Style dan tema framework (`obtainStyledAttributes`).
 - [x] Resource framework dan aplikasi digabung dengan package ID yang benar.
+- [x] Nama LineageOS di string resource diganti (keputusan [[P2-01 System image]]); teks legalnya dibiarkan, dan LineageOS diberi kredit.
 - Urutan irisan dan yang ditunda ada di [[P2-06 APK]].
 - **Bukti:** nilai resource dibandingkan dengan hasil `aapt2 dump`.
 
