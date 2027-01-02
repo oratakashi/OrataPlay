@@ -9,12 +9,15 @@ use std::time::{Duration, Instant};
 
 use orata_broker::{Config, run};
 use orata_sandbox::{DataRoot, Profile};
-use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::Foundation::RECT;
+use windows_sys::Win32::Foundation::{HWND, POINT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetKeyboardState, VK_CONTROL};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, PostMessageW, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEWHEEL, WM_SETFOCUS,
+    FindWindowW, GetClientRect, GetWindowRect, GetWindowThreadProcessId, PostMessageW,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_SETFOCUS,
 };
 
 const PACKAGE: &str = "com.contoh.app";
@@ -105,6 +108,9 @@ fn click_the_button() -> bool {
         unsafe { GetClientRect(window, &mut client) };
         let (x, y) = (60 * client.right / 360, 107 * client.bottom / 640);
         let position = (y << 16 | x) as isize;
+        // Kolom teks; mengetuknya meminta keyboard layar.
+        let field = (218 * client.bottom / 640) << 16 | (100 * client.right / 360);
+        let field = field as isize;
         // `VK_BACK`, dan satu takik roda ke arah pengguna.
         let back = 0x08;
         let wheel = usize::from(-120_i16 as u16) << 16;
@@ -117,19 +123,106 @@ fn click_the_button() -> bool {
             (WM_SETFOCUS, 0, 0),
             (WM_CHAR, usize::from(b'a'), 0),
             (WM_CHAR, usize::from(b'b'), 0),
+            // Mengetuk di belakang teksnya: kursor dicari lewat `getTextRunCursor`.
+            (WM_LBUTTONDOWN, 0, field),
+            (WM_LBUTTONUP, 0, field),
             (WM_KEYDOWN, back, 0),
             (WM_KEYUP, back, 0),
+            // Tinggi 640 menjadi 720: activity dibuat ulang, dan teksnya harus selamat.
+            (RESIZE, 0, 0),
+            (WM_LBUTTONDOWN, 0, field),
+            (WM_LBUTTONUP, 0, field),
+            // Ctrl+A lalu mengetik mengganti seluruh isinya; tanpa seleksi menjadi "aa".
+            (SELECT_ALL, 0, 0),
+            (WM_CHAR, usize::from(b'a'), 0),
+            // Salin lalu tempel menimpa seleksinya: tetap "a".
+            (SELECT_ALL, 0, 0),
+            (CTRL, usize::from(b'C'), 0),
+            (CTRL, usize::from(b'V'), 0),
+            // Menyeret mouse melewati teksnya juga memilihnya.
+            (WM_LBUTTONDOWN, 0, field),
+            (WM_MOUSEMOVE, 1, field - 40),
+            (WM_MOUSEMOVE, 1, field - 90),
+            (WM_LBUTTONUP, 0, field - 90),
+            (WM_CHAR, usize::from(b'a'), 0),
+            // Sesudah menimpa seleksi, kursor ada di belakangnya: "b" menambah, bukan menimpa.
+            (WM_CHAR, usize::from(b'b'), 0),
+            (WM_KEYDOWN, back, 0),
+            (WM_KEYUP, back, 0),
+            // Tombol sesudah klik mouse mengakhiri mode sentuh.
+            (WM_KEYDOWN, 0x25, 0),
+            (WM_KEYUP, 0x25, 0),
             (WM_MOUSEWHEEL, wheel, on_screen),
             (WM_LBUTTONDOWN, 0, position),
             (WM_LBUTTONUP, 0, position),
         ] {
-            // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
-            unsafe { PostMessageW(window, message, value, extra) };
-            std::thread::sleep(Duration::from_millis(200));
+            match message {
+                SELECT_ALL => ctrl(window, b'A'),
+                CTRL => ctrl(window, value as u8),
+                RESIZE => {
+                    resize(window, 80);
+                    std::thread::sleep(Duration::from_secs(8));
+                }
+                _ => {
+                    // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
+                    unsafe { PostMessageW(window, message, value, extra) };
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+            }
         }
         return true;
     }
     false
+}
+
+/// Bukan pesan Windows: penanda langkah resize di daftar pesan.
+const RESIZE: u32 = 0;
+const SELECT_ALL: u32 = u32::MAX;
+const CTRL: u32 = u32::MAX - 1;
+
+/// Menambah tinggi window sebanyak `extra` piksel, seperti pengguna menariknya.
+fn resize(window: HWND, extra: i32) {
+    // SAFETY: struktur C yang sah kalau semua byte-nya nol.
+    let mut bounds: RECT = unsafe { std::mem::zeroed() };
+    // SAFETY: `bounds` tempat hasil yang sah.
+    unsafe { GetWindowRect(window, &mut bounds) };
+    let (width, height) = (bounds.right - bounds.left, bounds.bottom - bounds.top);
+    let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+    // SAFETY: handle yang sudah mati ditolak.
+    unsafe {
+        SetWindowPos(
+            window,
+            std::ptr::null_mut(),
+            0,
+            0,
+            width,
+            height + extra,
+            flags,
+        )
+    };
+}
+
+/// Ctrl bersama `key`. Status tombol Ctrl tidak ikut pesan, jadi dipasang di antrean input thread window.
+fn ctrl(window: HWND, key: u8) {
+    // SAFETY: handle yang sudah mati menghasilkan nol.
+    let thread = unsafe { GetWindowThreadProcessId(window, std::ptr::null_mut()) };
+    // SAFETY: tanpa argumen.
+    let own = unsafe { GetCurrentThreadId() };
+    let mut keys = [0_u8; 256];
+    keys[usize::from(VK_CONTROL)] = 0x80;
+    // SAFETY: kedua id thread sah.
+    unsafe { AttachThreadInput(own, thread, 1) };
+    // SAFETY: `keys` 256 byte seperti yang diminta.
+    unsafe { SetKeyboardState(keys.as_ptr()) };
+    for message in [WM_KEYDOWN, WM_KEYUP] {
+        // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
+        unsafe { PostMessageW(window, message, usize::from(key), 0) };
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    // SAFETY: 256 byte nol.
+    unsafe { SetKeyboardState([0_u8; 256].as_ptr()) };
+    // SAFETY: sama seperti saat menempelkannya.
+    unsafe { AttachThreadInput(own, thread, 0) };
 }
 
 fn copy(from: &Path, to: &Path) {

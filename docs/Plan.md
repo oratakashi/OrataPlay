@@ -396,7 +396,7 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 - [x] HWND milik broker, frame lewat shared memory (C5), di belakang trait presenter.
 - [x] Mouse menjadi `MotionEvent`, keyboard menjadi `KeyEvent`, serta scroll dan fokus.
 - [ ] Per-Monitor DPI v2. Resize dan pindah monitor memicu configuration change.
-- Status 2027-01-02: window, mouse kiri, roda, keyboard, dan fokus sudah jalan ([[P2-09 Input]], [[0016-viewrootimpl-asli|ADR 0016]]); IME belum ada.
+- Status 2027-01-02: window, mouse kiri, roda, keyboard, dan fokus sudah jalan ([[P2-09 Input]], [[0016-viewrootimpl-asli|ADR 0016]]), begitu juga resize dengan configuration change ([[P2-09 Resize]]); IME dan DPI per monitor belum ada.
 
 ### Gate Fase 2: lanjut atau berhenti
 

@@ -26,24 +26,31 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
     GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW,
-    PostQuitMessage, RegisterClassW, SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow,
-    TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETFOCUS, WNDCLASSW,
-    WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+    PostQuitMessage, RegisterClassW, SIZE_MINIMIZED, SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow,
+    TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+    WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_PAINT, WM_SETFOCUS, WM_SIZE, WNDCLASSW, WS_OVERLAPPEDWINDOW,
 };
 
 use crate::Frame;
 
 /// Diminta pemilik `Window`: tutup tanpa memanggil `on_close`.
 const WM_DROP: u32 = WM_APP + 1;
-/// Ukuran tetap dulu; resize butuh configuration change (irisan berikutnya).
-const STYLE: u32 = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+const STYLE: u32 = WS_OVERLAPPEDWINDOW;
+/// Sisi terpendek yang dilaporkan ke aplikasi.
+const MIN_SIDE: i32 = 160;
 
-struct State {
-    /// Piksel BGRA yang terakhir ditampilkan.
-    pixels: Arc<Mutex<Vec<u8>>>,
+/// Yang sedang tampil: piksel BGRA dan ukurannya.
+struct Screen {
+    pixels: Vec<u8>,
     width: i32,
     height: i32,
+}
+
+struct State {
+    screen: Arc<Mutex<Screen>>,
+    /// Selama tepi window ditarik; ukurannya dilaporkan sesudah dilepas.
+    sizing: std::cell::Cell<bool>,
     on_close: Box<dyn Fn() + Send>,
     on_input: Box<dyn Fn(Input) + Send>,
     /// Paruh pertama pasangan surrogate dari `WM_CHAR`.
@@ -52,7 +59,7 @@ struct State {
 
 pub struct Window {
     frame: Frame,
-    pixels: Arc<Mutex<Vec<u8>>>,
+    screen: Arc<Mutex<Screen>>,
     /// `HWND` sebagai angka, supaya bisa dipakai dari thread lain.
     handle: usize,
     thread: Option<JoinHandle<()>>,
@@ -74,11 +81,14 @@ impl Window {
             .chain([0])
             .collect();
         let (width, height) = frame.size();
-        let pixels = Arc::new(Mutex::new(vec![0; width as usize * height as usize * 4]));
-        let state = State {
-            pixels: pixels.clone(),
+        let screen = Arc::new(Mutex::new(Screen {
+            pixels: vec![0; width as usize * height as usize * 4],
             width: width as i32,
             height: height as i32,
+        }));
+        let state = State {
+            screen: screen.clone(),
+            sizing: Default::default(),
             on_close: Box::new(on_close),
             on_input: Box::new(on_input),
             surrogate: Default::default(),
@@ -92,10 +102,16 @@ impl Window {
             .map_err(|_| io::Error::other("thread window berhenti"))??;
         Ok(Self {
             frame,
-            pixels,
+            screen,
             handle,
             thread: Some(thread),
         })
+    }
+
+    /// Mengganti frame, sesudah ukuran window berubah. Gambar lama tetap tampil sampai
+    /// [`Window::present`] berikutnya.
+    pub fn resize(&mut self, frame: Frame) {
+        self.frame = frame;
     }
 
     /// Menampilkan isi frame saat ini.
@@ -105,10 +121,19 @@ impl Window {
         for pixel in pixels.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
-        *self.pixels.lock().unwrap_or_else(PoisonError::into_inner) = pixels;
+        let (width, height) = self.frame.size();
+        *lock(&self.screen) = Screen {
+            pixels,
+            width: width as i32,
+            height: height as i32,
+        };
         // SAFETY: `InvalidateRect` boleh dari thread mana pun; handle yang sudah mati ditolak.
         unsafe { InvalidateRect(self.handle as HWND, null(), 0) };
     }
+}
+
+fn lock(screen: &Mutex<Screen>) -> std::sync::MutexGuard<'_, Screen> {
+    screen.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Drop for Window {
@@ -165,11 +190,15 @@ fn create(title: &[u16], state: &State) -> io::Result<HWND> {
     // SAFETY: tanpa argumen.
     let dpi = unsafe { GetDpiForSystem() };
     let scaled = |side: i32| side * dpi as i32 / 96;
+    let (width, height) = {
+        let screen = lock(&state.screen);
+        (screen.width, screen.height)
+    };
     let mut bounds = RECT {
         left: 0,
         top: 0,
-        right: scaled(state.width),
-        bottom: scaled(state.height),
+        right: scaled(width),
+        bottom: scaled(height),
     };
     // SAFETY: `bounds` tempat hasil yang sah.
     unsafe { AdjustWindowRectExForDpi(&mut bounds, STYLE, 0, 0, dpi) };
@@ -270,6 +299,24 @@ unsafe extern "system" fn procedure(
             (state.on_input)(Input::Focus(message == WM_SETFOCUS));
             0
         }
+        (WM_ENTERSIZEMOVE, Some(state)) => {
+            state.sizing.set(true);
+            0
+        }
+        (WM_EXITSIZEMOVE, Some(state)) => {
+            state.sizing.set(false);
+            resized(window, state);
+            0
+        }
+        // Maximize dan restore tidak lewat tarikan tepi.
+        (WM_SIZE, Some(state)) => {
+            // SAFETY: window milik thread ini.
+            unsafe { InvalidateRect(window, null(), 0) };
+            if !state.sizing.get() && wparam != SIZE_MINIMIZED as WPARAM {
+                resized(window, state);
+            }
+            0
+        }
         (WM_DROP, _) => {
             // SAFETY: window milik thread ini.
             unsafe { DestroyWindow(window) };
@@ -290,18 +337,43 @@ fn pointer(window: HWND, state: &State, action: PointerAction, lparam: LPARAM) {
     (state.on_input)(Input::Pointer { action, x, y });
 }
 
-/// Posisi di client area menjadi piksel frame.
-fn position(window: HWND, state: &State, lparam: LPARAM) -> (i32, i32) {
+/// Melaporkan ukuran client area kalau tidak lagi cocok dengan gambar yang tampil.
+fn resized(window: HWND, state: &State) {
+    let client = client_area(window);
+    // SAFETY: tanpa argumen.
+    let dpi = unsafe { GetDpiForSystem() } as i32;
+    let (width, height) = {
+        let screen = lock(&state.screen);
+        (screen.width, screen.height)
+    };
+    if (client.right, client.bottom) == (width * dpi / 96, height * dpi / 96) {
+        return;
+    }
+    let side = |pixels: i32| (pixels * 96 / dpi).clamp(MIN_SIDE, crate::MAX_SIDE as i32) as u32;
+    (state.on_input)(Input::Resize {
+        width: side(client.right),
+        height: side(client.bottom),
+    });
+}
+
+fn client_area(window: HWND) -> RECT {
     // SAFETY: struktur C yang sah kalau semua byte-nya nol.
     let mut client: RECT = unsafe { std::mem::zeroed() };
     // SAFETY: `client` tempat hasil yang sah.
     unsafe { GetClientRect(window, &mut client) };
+    client
+}
+
+/// Posisi di client area menjadi piksel frame.
+fn position(window: HWND, state: &State, lparam: LPARAM) -> (i32, i32) {
+    let client = client_area(window);
+    let screen = lock(&state.screen);
     // Dua bagian bertanda 16 bit: negatif kalau di kiri atau di atas window.
     let scaled =
         |value: isize, size: i32, client: i32| i32::from(value as i16) * size / client.max(1);
     (
-        scaled(lparam, state.width, client.right),
-        scaled(lparam >> 16, state.height, client.bottom),
+        scaled(lparam, screen.width, client.right),
+        scaled(lparam >> 16, screen.height, client.bottom),
     )
 }
 
@@ -340,20 +412,17 @@ fn paint(window: HWND, state: &State) {
     let mut painting: PAINTSTRUCT = unsafe { std::mem::zeroed() };
     // SAFETY: dipanggil dari `WM_PAINT` window ini.
     let context = unsafe { BeginPaint(window, &mut painting) };
-    // SAFETY: struktur C yang sah kalau semua byte-nya nol.
-    let mut client: RECT = unsafe { std::mem::zeroed() };
-    // SAFETY: `client` tempat hasil yang sah.
-    unsafe { GetClientRect(window, &mut client) };
+    let client = client_area(window);
     // SAFETY: struktur C yang sah kalau semua byte-nya nol.
     let mut info: BITMAPINFO = unsafe { std::mem::zeroed() };
+    let screen = lock(&state.screen);
     info.bmiHeader.biSize = size_of_val(&info.bmiHeader) as u32;
-    info.bmiHeader.biWidth = state.width;
+    info.bmiHeader.biWidth = screen.width;
     // Negatif: baris pertama di atas.
-    info.bmiHeader.biHeight = -state.height;
+    info.bmiHeader.biHeight = -screen.height;
     info.bmiHeader.biPlanes = 1;
     info.bmiHeader.biBitCount = 32;
     info.bmiHeader.biCompression = BI_RGB;
-    let pixels = state.pixels.lock().unwrap_or_else(PoisonError::into_inner);
     // SAFETY: `pixels` berisi `width * height` piksel 32 bit, sesuai `info`.
     unsafe {
         StretchDIBits(
@@ -364,9 +433,9 @@ fn paint(window: HWND, state: &State) {
             client.bottom,
             0,
             0,
-            state.width,
-            state.height,
-            pixels.as_ptr().cast(),
+            screen.width,
+            screen.height,
+            screen.pixels.as_ptr().cast(),
             &info,
             DIB_RGB_COLORS,
             SRCCOPY,

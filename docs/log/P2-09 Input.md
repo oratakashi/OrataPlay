@@ -33,3 +33,26 @@ Hasil: mengetik, menghapus, menggulir, lalu mengklik di window sungguhan sampai 
 - Latar bawaan `EditText` gagal dimuat: gambarnya 9-patch dan `ImageDecoder` belum membaca dari `InputStream`. APK contoh memakai latar polos; ini celah terbuka.
 - `Paint.nGetCharArrayBounds` masih stub dengan kotak kosong.
 - Belum: IME, tombol mouse kanan, roda horizontal, resize, DPI, dan configuration change.
+
+## Perbaikan: klik di kolom teks (2027-01-02)
+
+Sebelum: dicoba user, mengklik `EditText` mematikan aplikasi. `InputMethodManager.showSoftInput` memakai `ThreadLocalRandom`, yang butuh `Thread.currentCarrierThread` yang belum ada. Tes window belum pernah mengklik kolom itu.
+
+Sesudah: `currentCarrierThread` sama dengan `currentThread`, panggilan keyboard layar ke `input_method` dijawab kosong, dan tes window sekarang mengklik kolomnya. Percobaan sementara dengan Enter, Tab, panah, tahan lama, klik ganda, seret, klik kanan, maximize, dan restore tidak menimbulkan crash lagi. Percobaan itu tidak mencakup menu seleksi. Dicoba user lagi, pintasan tombol mematikan aplikasi karena native `KeyCharacterMap` belum ada; semuanya kini dijawab kosong, sesuai peta karakter yang memang kosong. Lalu mengetuk di tengah teks mematikan aplikasi: `Paint.getTextRunCursor` belum ada, dan kini diimplementasikan (hanya pasangan surrogate yang dianggap satu karakter). Percobaan sementara dengan kalimat panjang, ketuk, klik ganda, tahan lama, seret, dan panah masih menemukan satu celah: menu seleksi teks (salin, tempel) mematikan aplikasi. Ia butuh clipboard, drawable vektor, dan penggambaran window tumpuk, jadi tidak ditambal di sini. Pegangan kursor, yang menelan semua input sesudah teks diketuk, sekarang dilewati.
+
+## Perbaikan: seleksi teks (2027-01-02)
+
+Sebelum: dicoba user, teks di `EditText` tidak bisa dipilih, juga dengan Ctrl+A.
+
+Sesudah: ada empat sebab.
+
+- Aplikasi contoh mengukur layarnya sebelum window terpasang, sehingga layout teksnya mengingat seleksi tidak didukung. Android asli juga begitu; contohnya yang diperbaiki.
+- `Path` masih kosong, jadi sorotan tidak tergambar. Kini diisi Skia, beserta `drawPath` (hanya isi, belum stroke).
+- Mouse dikirim sebagai sentuhan. Kini sebagai `SOURCE_MOUSE` dengan posisi kursor, sehingga menyeret memilih teks.
+- Sesudah resize, window baru tidak diberi tahu bahwa ia difokus, jadi keyboard mati. Tes yang lulus sebelumnya tidak membuktikan apa-apa karena ketikannya dibuang.
+
+Dimatikan dengan sengaja: menu seleksi melayang dan seret-pindah teks (butuh window tumpuk). Clipboard hanya di dalam aplikasi, dan toast diabaikan. Celah yang ditemukan dan belum dikerjakan: `SecureRandom` (penyedia Conscrypt) belum ada, jadi `UUID.randomUUID` mematikan aplikasi.
+
+Dicoba user lagi: tombol keyboard sesudah klik mouse mematikan aplikasi (`IWindowManager.setInTouchMode` belum ada). Sudah ditambahkan, dan `drawCircle` kini menggambar.
+
+Lalu: mengetik di atas seleksi meninggalkan hurufnya tetap terpilih, sehingga huruf berikutnya menimpanya. Teks kini dikirim lewat `InputConnection.commitText` seperti keyboard Android, dan tombol diproses seketika supaya urutannya terjaga.

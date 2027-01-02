@@ -22,7 +22,17 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         System.out.println("onCreate " + getApplication().getClass().getName());
+        restored = saved != null && saved.getInt("tanda") == 7;
         setContentView(getResources().getIdentifier("screen", "layout", getPackageName()));
+    }
+
+    /** Dibuat ulang sesudah ukuran window berubah, dengan state dari instance sebelumnya. */
+    private boolean restored;
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("tanda", 7);
     }
 
     @Override
@@ -53,16 +63,17 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        // Klik tombolnya mengakhiri proses: status 0 kalau ketikan dan gulirannya sampai, 4
-        // kalau tidak. Tanpa klik prosesnya berhenti sendiri dengan status 3.
+        // Klik tombolnya mengakhiri proses: status 0 kalau activity sudah dibuat ulang karena
+        // resize dan ketikan serta gulirannya sampai, 4 kalau tidak. Tanpa klik prosesnya berhenti sendiri dengan status 3.
         findViewById(getResources().getIdentifier("press", "id", getPackageName()))
                 .setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
                         ((Button) view).setText("Ditekan");
                         android.util.Log.i("uji", "teks [" + field.getText() + "] guliran " + scrolled[0]);
-                        final boolean received =
-                                field.getText().toString().equals("a")
+                        final boolean received = restored
+                                && getResources().getConfiguration().screenHeightDp == 720
+                                && field.getText().toString().equals("a")
                                         // Layout ikut tersusun ulang, jadi hurufnya tergambar.
                                         && field.getLayout().getLineEnd(0) == 1
                                         && scrolled[0] == -1;
@@ -80,7 +91,7 @@ public class MainActivity extends Activity {
             public void run() {
                 System.exit(3);
             }
-        }, 15000);
+        }, 60000);
     }
 
     /** Hierarki {@code View} asli digambar ke bitmap, tanpa window (P2-08). */
@@ -199,9 +210,11 @@ public class MainActivity extends Activity {
     /** Seluruh window seukuran layar ponsel. */
     private void drawScreen() {
         View decor = getWindow().getDecorView();
-        decor.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+        // Lebarnya sengaja bukan lebar window: layout teks yang dibuat sebelum window terpasang
+        // mengingat bahwa seleksi tidak didukung, jadi harus disusun ulang saat terpasang.
+        decor.measure(View.MeasureSpec.makeMeasureSpec(340, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY));
-        decor.layout(0, 0, 360, 640);
+        decor.layout(0, 0, 340, 640);
         Bitmap bitmap = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888);
         decor.draw(new Canvas(bitmap));
         System.out.println(Integer.toHexString(bitmap.getPixel(2, 2)));

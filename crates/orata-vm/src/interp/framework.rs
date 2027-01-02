@@ -50,6 +50,95 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    // Diganti linker: menu seleksi dan seret-pindah teks dimatikan.
+    (
+        "Landroid/widget/Editor",
+        "startSelectionActionModeAsync:(Z)V",
+        Nothing
+    ),
+    (
+        "Landroid/widget/Editor",
+        "startInsertionActionMode:()V",
+        Nothing
+    ),
+    ("Landroid/widget/Editor", "startDragAndDrop:()V", Nothing),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetEvents:(J[C)[Landroid/view/KeyEvent;",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetFallbackAction:(JIILandroid/view/KeyCharacterMap$FallbackAction;)Z",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetMappedKey:(JI)I",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetMatch:(JI[CI)C",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetNumber:(JI)C",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetDisplayLabel:(JI)C",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeDispose:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyEvent",
+        "nativeKeyCodeToString:(I)Ljava/lang/String;",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeIsSameSurfaceControl:(JJ)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Bitmap",
+        "nativeSetHasMipMap:(JZ)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Bitmap", "nativeHasMipMap:(J)Z", Nothing),
+    (
+        "Landroid/app/ActivityThread",
+        "nPurgePendingResources:()V",
+        Nothing
+    ),
+    (
+        "Landroid/view/InputEventReceiver",
+        "nativeDispose:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/BLASTBufferQueue",
+        "nativeDestroy:(J)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/NinePatch",
+        "nativeFinalize:(J)V",
+        Nothing
+    ),
+    // shortcut: tanpa daerah transparan, jadi latarnya selalu digambar ulang.
+    (
+        "Landroid/graphics/NinePatch",
+        "nativeGetTransparentRegion:(JJLandroid/graphics/Rect;)J",
+        Nothing
+    ),
     (
         "Ljdk/internal/misc/Unsafe",
         "unpark:(Ljava/lang/Object;)V",
@@ -479,16 +568,7 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nUpdateGroupProperties:(JFFFFFFF)V",
         Nothing
     ),
-    ("Landroid/graphics/Path", "nInit:()J", One),
-    ("Landroid/graphics/Path", "nInit:(J)J", One),
     ("Landroid/graphics/Path", "nGetFinalizer:()J", Nothing),
-    ("Landroid/graphics/Path", "nReset:(J)V", Nothing),
-    ("Landroid/graphics/Path", "nMoveTo:(JFF)V", Nothing),
-    ("Landroid/graphics/Path", "nLineTo:(JFF)V", Nothing),
-    ("Landroid/graphics/Path", "nCubicTo:(JFFFFFF)V", Nothing),
-    ("Landroid/graphics/Path", "nQuadTo:(JFFFF)V", Nothing),
-    ("Landroid/graphics/Path", "nClose:(J)V", Nothing),
-    ("Landroid/graphics/Path", "nRewind:(J)V", Nothing),
     ("Landroid/graphics/Path", "nApproximate:(JF)[F", LinearPath),
     (
         "Landroid/graphics/Paint",

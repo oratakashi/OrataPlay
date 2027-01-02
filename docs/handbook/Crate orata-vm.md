@@ -147,6 +147,7 @@ Native-nya dibagi per berkas di `src/interp/`:
 - Compat change yang mati dibaca `ActivityManager` dari `compatconfig` di `system`, `system_ext`, dan `apex`, jadi `--system` juga butuh folder itu.
 - `launch.rs`: jalur yang sama untuk `orata-vm run` dan [[Crate orata-runtime]]. Laporan state activity dari `IActivityClientController` diteruskan ke `Options::activity`.
 - `graphics.rs` (P2-08, hanya Windows): `Bitmap` ARGB_8888, `Canvas.drawColor`, `drawRect` berisi penuh, dan warna serta anti-alias `Paint`, ukuran teks, lebar, ascent, descent, dan `drawText` dengan Roboto dari image (`Typeface` diabaikan), serta `save`, `restore`, `translate`, `scale`, `rotate`, `skew`, dan `clipRect`, metrik yang dipakai `TextView`, persegi bersudut bulat dan `ColorFilter` satu warna yang dipakai `Button`, decode gambar (`BitmapFactory` dari `byte[]` dan `ImageDecoder` dari resource) dan `drawBitmap`, `Matrix`, serta `MeasuredText` dan `LineBreaker` (pemotong baris greedy di `interp/lines.rs`, dipakai `StaticLayout`), di atas [[Crate orata-graphics]].
+- Nine-patch (P2-09): `ImageDecoder` dari aliran aset dan `Canvas.drawPatch`; yang diskala belum didukung.
 - `annotations.rs`: `Field.getAnnotation` dan `Method.getDefaultValue`. Anotasi kelas, method, dan parameter belum.
 - `nodes.rs`: properti `RenderNode`. Native gambar lain (`Paint`, `Path`, `Matrix`, `VectorDrawable`) hanya memberi handle sampai P2-08.
 - `files.rs` membaca `/system` dan `/apex` dari folder `--system` (hanya baca). `mapped.rs` melayani `FileChannel.map` dan `libcore.io.Memory` di atas file itu, sehingga data ICU dari image terbaca. Folder `--system` harus berisi `apex/com.android.i18n/etc/icu`, `system/etc`, dan `system/fonts`.
@@ -159,6 +160,8 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `vsync.rs`: vsync untuk `DisplayEventReceiver` dari dalam `nativePollOnce`, dan input window ke `orata.Input` (P2-09).
 - `motion.rs`: native `MotionEvent`, satu pointer tanpa riwayat.
 - `Class.isInstance` dan `isAssignableFrom` milik `core-oj` diganti native VM di `linker.rs`: badan aslinya membaca `ifTable`, yang tidak diisi.
+- `linker.rs` juga mengganti `Editor.startSelectionActionModeAsync`, `startInsertionActionMode`, dan `startDragAndDrop` dengan native kosong: menu seleksi melayang dan seret-pindah teks butuh window yang menumpuk, yang belum ada.
+- Mouse sampai ke aplikasi sebagai `SOURCE_MOUSE`, dan teks yang diketik lewat `InputConnection.commitText`. Clipboard hanya di dalam aplikasi, dan toast diabaikan (`orata.Services`).
 - `Unsafe.park` bangun sendiri tiap 1 ms; `unpark` tidak berbuat apa-apa.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.
 - `regex.rs`: `java.util.regex` di atas `fancy-regex` (P2-07). Perbedaan dengan ICU ditulis di kepala file.

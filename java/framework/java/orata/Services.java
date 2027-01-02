@@ -1,5 +1,6 @@
 package orata;
 
+import android.content.ClipData;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.ColorSpace;
@@ -40,9 +41,14 @@ public final class Services {
         {"input_method", "com.android.internal.view.IInputMethodManager"},
         {"audio", "android.media.IAudioService"},
         {"content", "android.content.IContentService"},
+        {"clipboard", "android.content.IClipboard"},
+        {"notification", "android.app.INotificationManager"},
     };
 
     private static final Set<String> missing = new HashSet<>();
+
+    /** shortcut: clipboard hanya di dalam aplikasi; belum tersambung ke clipboard Windows. */
+    private static ClipData clip;
 
     private Services() {}
 
@@ -181,6 +187,35 @@ public final class Services {
             case "IAudioService.playSoundEffectVolume":
                 // Belum ada audio (P4).
                 return null;
+            // Keyboard fisik saja: tidak ada keyboard layar yang bisa ditampilkan atau dilacak.
+            // Tombol keyboard mengakhiri mode sentuh; keadaannya disimpan `ViewRootImpl` sendiri.
+            case "IWindowManager.setInTouchMode":
+                return null;
+            case "IClipboard.setPrimaryClip":
+                clip = (ClipData) arguments[0];
+                return null;
+            case "IClipboard.getPrimaryClip":
+                return clip;
+            case "IClipboard.getPrimaryClipDescription":
+                return clip == null ? null : clip.getDescription();
+            case "IClipboard.hasPrimaryClip":
+                return clip != null;
+            case "IClipboard.hasClipboardText":
+                return clip != null && clip.getItemAt(0).getText() != null;
+            case "IClipboard.addPrimaryClipChangedListener":
+            case "IClipboard.removePrimaryClipChangedListener":
+                return null;
+            // Toast belum digambar.
+            case "INotificationManager.enqueueTextToast":
+            case "INotificationManager.enqueueToast":
+                return false;
+            case "INotificationManager.cancelToast":
+                return null;
+            case "IInputMethodManager.getImeTrackerService":
+                return null;
+            case "IInputMethodManager.showSoftInput":
+            case "IInputMethodManager.hideSoftInput":
+                return false;
             case "IInputMethodManager.startInputOrWindowGainedFocus":
                 // Belum ada IME: ketikan datang sebagai KeyEvent. Nilainya nomor urut.
                 return 0;

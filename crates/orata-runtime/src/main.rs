@@ -74,14 +74,15 @@ fn start(args: &[String]) -> Result<i32, String> {
     let window = peer.clone();
     let mut frame: Option<Frame> = None;
     let present = move |width: u32, height: u32, pixels: &[u8]| {
+        // Ukuran baru berarti section baru dari broker.
         let frame = match &mut frame {
-            Some(frame) => frame,
-            none => {
+            Some(frame) if frame.size() == (width, height) => frame,
+            stale => {
                 let request = AppRequest::Window { width, height };
                 let handle: u64 = window.request(&request, TIMEOUT).map_err(text)?;
                 // SAFETY: broker menduplikasi handle ini khusus untuk proses ini.
                 let section = unsafe { from_value(handle) }.map_err(text)?;
-                none.insert(Frame::open(section, width, height).map_err(text)?)
+                stale.insert(Frame::open(section, width, height).map_err(text)?)
             }
         };
         if !frame.write(pixels) {

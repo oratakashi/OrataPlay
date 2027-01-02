@@ -22,7 +22,7 @@ final class WindowSession {
             Object frames = argument.getClass().getField("frames").get(argument);
             for (String name : new String[] {"frame", "displayFrame", "parentFrame"}) {
                 Rect rect = (Rect) frames.getClass().getField(name).get(frames);
-                rect.set(0, 0, DisplayManager.WIDTH, DisplayManager.HEIGHT);
+                rect.set(0, 0, DisplayManager.width, DisplayManager.height);
             }
         }
     }

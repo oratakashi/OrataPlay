@@ -5,9 +5,9 @@ import android.view.Display;
 
 /** Bagian {@code IDisplayManager}: satu layar berskala 100% (P2-07). */
 final class DisplayManager {
-    // shortcut: ukuran tetap. Ukuran dan kepadatan sebenarnya datang dari window (P2-09).
-    static final int WIDTH = 360;
-    static final int HEIGHT = 640;
+    /** Ukuran window, berubah lewat {@code Input.resize}. */
+    static int width = 360;
+    static int height = 640;
 
     private DisplayManager() {}
 
@@ -18,13 +18,13 @@ final class DisplayManager {
         }
         Class<?> type = Class.forName("android.view.DisplayInfo");
         Object info = type.getConstructor().newInstance();
-        for (String width : new String[] {"appWidth", "logicalWidth",
+        for (String field : new String[] {"appWidth", "logicalWidth",
                 "smallestNominalAppWidth", "largestNominalAppWidth"}) {
-            type.getField(width).setInt(info, WIDTH);
+            type.getField(field).setInt(info, width);
         }
-        for (String height : new String[] {"appHeight", "logicalHeight",
+        for (String field : new String[] {"appHeight", "logicalHeight",
                 "smallestNominalAppHeight", "largestNominalAppHeight"}) {
-            type.getField(height).setInt(info, HEIGHT);
+            type.getField(field).setInt(info, height);
         }
         type.getField("logicalDensityDpi").setInt(info, DisplayMetrics.DENSITY_DEFAULT);
         type.getField("physicalXDpi").setFloat(info, DisplayMetrics.DENSITY_DEFAULT);
