@@ -196,6 +196,7 @@ dependencies = [
  "libc",
  "orata-apk",
  "orata-dex",
+ "orata-ipc",
  "orata-sandbox",
  "windows-sys",
 ]

@@ -10,6 +10,7 @@ publish.workspace = true
 fancy-regex = "=0.22.0"
 orata-apk = { path = "../orata-apk" }
 orata-dex.workspace = true
+orata-ipc = { path = "../orata-ipc" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.192"

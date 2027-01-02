@@ -12,6 +12,7 @@ mod gc;
 mod heap;
 mod init;
 mod interp;
+mod launch;
 mod layout;
 mod linker;
 mod modifiers;
@@ -26,6 +27,7 @@ pub use class::{Class, ClassId, Field, FieldRef, LoaderId, Method, MethodRef, Sl
 pub use error::{ErrorKind, LinkError, Result};
 pub use init::{InitHost, InitState, InitStates, ThreadId, initialize};
 pub use interp::{RunError, builtin_natives};
+pub use launch::{ActivityListener, Options, run};
 pub use linker::Linker;
 pub use native::NativeRegistry;
 pub use resolve::InvokeKind;

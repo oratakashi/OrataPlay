@@ -2,7 +2,6 @@
 
 mod disasm;
 mod natives;
-mod run;
 
 use std::ffi::OsString;
 use std::process::ExitCode;
@@ -74,7 +73,7 @@ fn main() -> ExitCode {
 
 /// `None` berarti argumennya salah.
 fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
-    let mut options = run::Options {
+    let mut options = orata_vm::Options {
         heap: orata_vm::HeapConfig::default().limit,
         trace: false,
         gc_stress: false,
@@ -82,6 +81,7 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
         data: None,
         system: None,
         apk: None,
+        activity: None,
     };
     loop {
         match arguments {
@@ -123,7 +123,7 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
                 if options.system.is_none() {
                     options.system = std::env::var_os("ORATA_SYSTEM").map(Into::into);
                 }
-                return Some(run::run(path.as_ref(), class.to_str()?, &options));
+                return Some(orata_vm::run(Some(path.as_ref()), class.to_str()?, options));
             }
             _ => return None,
         }

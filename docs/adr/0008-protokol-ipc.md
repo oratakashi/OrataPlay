@@ -20,7 +20,7 @@ Proses aplikasi tidak tepercaya, jadi broker harus bisa membaca pesannya tanpa p
 | Field | Ukuran | Isi |
 | --- | --- | --- |
 | panjang | 4 | Byte setelah field ini, paling besar 1 MiB |
-| versi | 2 | Versi protokol |
+| versi | 3 | Versi protokol |
 | tipe | 1 | `Hello`, `Welcome`, `Request`, `Reply`, `Error`, `Event`, `Cancel` |
 | ID | 4 | ID permintaan, 0 untuk yang lain |
 | isi | sisanya | `postcard` |

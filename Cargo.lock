@@ -121,6 +121,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "orata-runtime"
+version = "0.0.0"
+dependencies = [
+ "orata-broker",
+ "orata-ipc",
+ "orata-sandbox",
+ "orata-vm",
+ "windows-sys",
+]
+
+[[package]]
 name = "orata-sandbox"
 version = "0.0.0"
 dependencies = [
@@ -137,6 +148,7 @@ dependencies = [
  "orata-apk",
  "orata-dex",
  "orata-dex-testkit",
+ "orata-ipc",
  "orata-sandbox",
  "windows-sys",
 ]

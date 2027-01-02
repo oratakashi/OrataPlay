@@ -22,6 +22,7 @@ pub(super) enum Framework {
     Log,
     ThreadId,
     ProcessId,
+    ActivityState,
     NoConfigurations,
     LinearPath,
     FloatOne,
@@ -903,6 +904,11 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "nCreatePathDataFromString:(Ljava/lang/String;I)J",
         One
     ),
+    (
+        "Lorata/ActivityManager",
+        "report:(Ljava/lang/String;I)V",
+        ActivityState
+    ),
     ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
     ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
     (
@@ -1073,6 +1079,20 @@ impl Cx<'_, '_, '_, '_> {
                         .write_raw(array, offset, ty, value.to_bits().into());
                 }
                 Ok((array.0.into(), array))
+            }
+            Framework::ActivityState => {
+                use orata_ipc::ActivityState as State;
+                let component = String::from_utf16_lossy(&self.units(object(0))?);
+                let state = match arguments[1].0 {
+                    0 => State::Resumed,
+                    1 => State::Paused,
+                    2 => State::Stopped,
+                    _ => State::Destroyed,
+                };
+                if let Some(listener) = &self.vm().machine.activity {
+                    listener(&component, state);
+                }
+                Ok((0, ObjRef::NULL))
             }
             // Daftar ukuran layar yang punya resource sendiri, hanya untuk dilaporkan ke
             // system server. shortcut: kosong, sampai ukuran window bisa berubah (P2-09).

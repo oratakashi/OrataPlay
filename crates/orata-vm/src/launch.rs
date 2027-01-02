@@ -1,11 +1,17 @@
-//! Perintah `orata-vm run`: menjalankan `main` di atas boot classpath yang diberikan.
+//! Menjalankan `main` di atas boot classpath yang diberikan. Dipakai `orata-vm run` dan
+//! `orata-runtime`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use orata_apk::zip::Archive;
 use orata_dex::DexContainer;
-use orata_vm::{HeapConfig, Linker, RunError, Value, Vm, VmError};
+use orata_ipc::ActivityState;
+
+use crate::{HeapConfig, Linker, RunError, Value, Vm, VmError};
+
+/// Dipanggil dengan nama component dan state barunya.
+pub type ActivityListener = Box<dyn Fn(&str, ActivityState) + Send>;
 
 pub struct Options {
     pub heap: usize,
@@ -17,14 +23,18 @@ pub struct Options {
     pub data: Option<PathBuf>,
     pub system: Option<PathBuf>,
     pub apk: Option<PathBuf>,
+    pub activity: Option<ActivityListener>,
 }
 
-/// `Ok` berisi exit code program.
 /// Kelas pengganti framework, dari `java/framework`.
 const FRAMEWORK: &[u8] = include_bytes!("../../../java/framework/framework.dex");
 
-pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
-    let data = std::fs::read(path).map_err(|error| error.to_string())?;
+/// `Ok` berisi exit code program. `path` `None` berarti `class` ada di boot classpath.
+pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, String> {
+    let data = path
+        .map(std::fs::read)
+        .transpose()
+        .map_err(|error| error.to_string())?;
     let parse = |data| DexContainer::parse(data).map_err(|error| error.to_string());
     let boot_data = boot_files(&options.boot)?
         .iter()
@@ -42,8 +52,8 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
         Some(file) => apk_dex(file)?,
         None => Vec::new(),
     };
-    let mut app = vec![parse(&data)?];
-    for data in &code {
+    let mut app = Vec::new();
+    for data in data.iter().chain(&code) {
         app.push(parse(data)?);
     }
     let mut linker = Linker::new(&boot).map_err(|error| error.to_string())?;
@@ -64,6 +74,9 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     }
     if let Some(folder) = &options.system {
         vm.set_system_dir(folder.clone());
+    }
+    if let Some(listener) = options.activity {
+        vm.set_activity_listener(listener);
     }
 
     let descriptor = format!("L{};", class.replace('.', "/"));

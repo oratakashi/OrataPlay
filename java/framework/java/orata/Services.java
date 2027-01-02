@@ -149,11 +149,16 @@ public final class Services {
             case "IWindowManager.hasNavigationBar":
                 return false;
             default:
-                // Laporan dari activity ("sudah resume", judul task). shortcut: belum ada
-                // yang memakainya; state ke broker dikerjakan di irisan 5.
-                if (type.getSimpleName().equals("IActivityClientController")
-                        && method.getReturnType() == void.class) {
-                    return null;
+                // Laporan dari activity. State diteruskan ke broker; yang lain (judul
+                // task, dan sebagainya) belum dipakai.
+                if (type.getSimpleName().equals("IActivityClientController")) {
+                    if (method.getName().equals("finishActivity")) {
+                        return true;
+                    }
+                    if (method.getReturnType() == void.class) {
+                        ActivityManager.activityState(method.getName());
+                        return null;
+                    }
                 }
                 throw missing(type, method);
         }

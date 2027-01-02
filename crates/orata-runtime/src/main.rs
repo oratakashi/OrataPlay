@@ -1,0 +1,84 @@
+//! Proses aplikasi, dijalankan broker di AppContainer dengan `--ipc <masuk> <keluar>`.
+//!
+//! Semua path diturunkan dari letak exe: `apps\<paket>\code` berisi exe dan `base.apk`,
+//! `apps\<paket>\data` bisa ditulis, dan `image\` berisi system image.
+
+#[cfg(windows)]
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let status = match start(&args) {
+        Ok(status) => status,
+        Err(error) => {
+            eprintln!("orata-runtime: {error}");
+            1
+        }
+    };
+    std::process::exit(status);
+}
+
+#[cfg(windows)]
+fn start(args: &[String]) -> Result<i32, String> {
+    use std::io::{PipeReader, PipeWriter};
+    use std::os::windows::io::AsRawHandle;
+    use std::path::Path;
+    use std::time::Duration;
+
+    use orata_ipc::{AppRequest, Peer};
+    use orata_sandbox::from_arg;
+    use windows_sys::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
+
+    const TIMEOUT: Duration = Duration::from_secs(10);
+    const FAILED: &str = "folder aplikasi tidak dikenal";
+
+    let [flag, input, output] = args else {
+        return Err("pemakaian: orata-runtime --ipc <masuk> <keluar>".into());
+    };
+    if flag != "--ipc" {
+        return Err("argumen pertama harus --ipc".into());
+    }
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let code = exe.parent().ok_or(FAILED)?;
+    let app = code.parent().ok_or(FAILED)?;
+    let root = app.parent().and_then(Path::parent).ok_or(FAILED)?;
+    let data = app.join("data");
+
+    // Proses ini tidak punya console, jadi kesalahan disimpan di folder datanya.
+    let log = std::fs::File::create(data.join("runtime.log")).map_err(|error| error.to_string())?;
+    // SAFETY: `log` hidup sampai proses keluar, karena tidak pernah dibuang.
+    unsafe { SetStdHandle(STD_ERROR_HANDLE, log.as_raw_handle()) };
+    std::mem::forget(log);
+
+    // SAFETY: nilai dari broker, diwariskan ke proses ini dan dibuka sekali.
+    let input = unsafe { from_arg(input) }.map_err(|error| error.to_string())?;
+    // SAFETY: sama seperti di atas.
+    let output = unsafe { from_arg(output) }.map_err(|error| error.to_string())?;
+    let (peer, messages) =
+        Peer::connect(PipeReader::from(input), PipeWriter::from(output), TIMEOUT)
+            .map_err(|error| error.to_string())?;
+    // shortcut: pesan dari broker belum dipakai; dibuang supaya balasan tidak tertahan.
+    drop(messages);
+
+    let image = root.join("image");
+    let options = orata_vm::Options {
+        heap: orata_vm::HeapConfig::default().limit,
+        trace: false,
+        gc_stress: false,
+        boot: vec![image.join("boot")],
+        data: Some(data),
+        system: Some(image),
+        apk: Some(code.join("base.apk")),
+        activity: Some(Box::new(move |component, state| {
+            let request = AppRequest::Activity {
+                component: component.to_owned(),
+                state,
+            };
+            if let Err(error) = peer.request::<_, ()>(&request, TIMEOUT) {
+                eprintln!("orata-runtime: lapor activity: {error}");
+            }
+        })),
+    };
+    orata_vm::run(None, "orata.AppMain", options)
+}
+
+#[cfg(not(windows))]
+fn main() {}

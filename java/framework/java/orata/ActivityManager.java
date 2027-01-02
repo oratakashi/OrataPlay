@@ -41,6 +41,23 @@ final class ActivityManager {
 
     private ActivityManager() {}
 
+    /** Meneruskan state activity ke broker. Urutannya sama dengan {@code ActivityState}. */
+    private static native void report(String component, int state);
+
+    /** Laporan dari {@code IActivityClientController}. */
+    static void activityState(String method) {
+        String[] methods = {
+            "activityResumed", "activityPaused", "activityStopped", "activityDestroyed"
+        };
+        int state = Arrays.asList(methods).indexOf(method);
+        if (state >= 0 && launcher != null) {
+            String name = launcher.name.startsWith(launcher.packageName + ".")
+                    ? launcher.name.substring(launcher.packageName.length())
+                    : launcher.name;
+            report(launcher.packageName + "/" + name, state);
+        }
+    }
+
     /** {@code attachApplication}: balas dengan {@code IApplicationThread.bindApplication}. */
     static void attachApplication(Object thread) throws Exception {
         ApplicationInfo info = applicationInfo();
