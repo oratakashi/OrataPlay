@@ -12,6 +12,7 @@ mod handles;
 mod lang;
 mod monitor;
 mod os;
+mod parcel;
 mod platform;
 mod reflect;
 mod thread;
@@ -117,6 +118,7 @@ enum Native {
     Reflect(reflect::Reflect),
     Platform(platform::Platform),
     File(files::Fs),
+    Parcel(parcel::Call),
     Framework(framework::Framework),
     Os(os::Os),
     Icu(charset::Icu),
@@ -239,6 +241,9 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in framework::NATIVES {
         registry.register(*name, Native::Framework(*native));
     }
+    for (name, native) in parcel::NATIVES {
+        registry.register(*name, Native::Parcel(*native));
+    }
     for (name, native) in files::NATIVES {
         registry.register(*name, Native::File(*native));
     }
@@ -272,6 +277,7 @@ pub(crate) struct Machine<'a> {
     properties: platform::Properties,
     pub(crate) files: files::Files,
     queues: Vec<framework::Queue>,
+    parcels: Vec<Option<parcel::Parcel>>,
 }
 
 impl Machine<'_> {
@@ -294,6 +300,7 @@ impl Machine<'_> {
             properties: Default::default(),
             files: Default::default(),
             queues: Vec::new(),
+            parcels: Vec::new(),
         }
     }
 
@@ -312,6 +319,12 @@ impl Machine<'_> {
                     .chain(single)
             })
             .chain([self.returned])
+            .chain(
+                self.parcels
+                    .iter()
+                    .flatten()
+                    .flat_map(parcel::Parcel::objects),
+            )
     }
 }
 

@@ -44,6 +44,13 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         Nothing
     ),
     ("Landroid/os/Binder", "flushPendingCommands:()V", Nothing),
+    (
+        "Landroid/os/Binder",
+        "isDirectlyHandlingTransactionNative:()Z",
+        Nothing
+    ),
+    ("Landroid/os/Binder", "getNativeBBinderHolder:()J", One),
+    ("Landroid/os/Binder", "getNativeFinalizer:()J", Nothing),
     ("Landroid/os/MessageQueue", "nativeInit:()J", QueueInit),
     (
         "Landroid/os/MessageQueue",

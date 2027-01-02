@@ -350,8 +350,8 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 
 **P2-05 Looper dan Parcel (M)**
 - [x] `MessageQueue` native dengan wait yang bisa dibangunkan. Aplikasi diam tidak memakai CPU (PERF-05).
-- [ ] `Choreographer` mengikuti sinyal frame. Di fase ini sumbernya timer.
-- [ ] `Parcel` lengkap termasuk objek binder lokal dan file descriptor.
+- [ ] `Choreographer` mengikuti sinyal frame. Di fase ini sumbernya timer. Butuh service `display` dari P2-07.
+- [x] `Parcel` lengkap termasuk objek binder lokal dan file descriptor.
 
 **P2-06 Resource (L)**
 - [ ] `orata-apk`: pembaca ZIP dan binary XML (C4), dengan fuzzing.

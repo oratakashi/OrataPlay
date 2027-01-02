@@ -33,3 +33,11 @@ Branch ini bertumpu pada `p2-04-libcore-os` yang belum di-merge.
 **Temuan:** `Looper` menarik `Build`, jadi properti versi dan ABI harus ada. Nilainya masih ditulis di kode; membaca `build.prop` dari image akan lebih tepat.
 
 **Belum dikerjakan:** `Choreographer`, `Parcel`, dan `nativeSetFileDescriptorEvents`. `clearCallingIdentity` dan `setThreadPriority` hanya stub. Item P2-05 di [[PRD]] belum dicentang.
+
+## Parcel
+
+**Hasil:** native `android.os.Parcel` lengkap; program `Parcels` lulus (semua tipe dasar, array, `Bundle` lewat `marshall`, binder lokal yang bertahan melewati GC, dan token interface). Aritmetika posisi dan panjang yang jahat punya tes unit.
+
+**Temuan:** `Choreographer` memanggil `DisplayManagerGlobal` di konstruktornya, jadi baru bisa jalan setelah ada service `display` (P2-07). `Parcel` dikerjakan lebih dulu.
+
+**Belum dikerjakan:** `Choreographer`, `transact` antar proses, blob lewat ashmem, dan parcel milik kelas lain (`Bitmap`, `Surface`, dan sebagainya).
