@@ -47,3 +47,16 @@ Sebelum menulis kode. `View` menggambar anaknya dengan `save`, `translate`, `cli
 
 - `save`, `restore`, `restoreToCount`, `translate`, `scale`, `rotate`, `skew`, `clipRect`, serta lebar dan tinggi canvas. Tes `Transform`.
 - Belum: `concat` dan `setMatrix` (butuh `Matrix` sungguhan), `clipPath`, `quickReject`, dan `saveLayer`.
+
+## Irisan 4: View menggambar, rencana (2027-01-02)
+
+PR 29 sudah di-merge; branch `p2-08-view` dari `main`. Sebelum menulis kode.
+
+Activity contoh menyusun `ViewGroup` dengan anak berwarna, lalu `measure`, `layout`, dan `draw` ke bitmap, dan memeriksa pikselnya. Ini jalur `View` asli, tanpa window. Sesudahnya `TextView` dicoba, dan yang kurang diisi sejauh muat dalam irisan ini.
+
+### Irisan 4 selesai (2027-01-02)
+
+- `View`, `LinearLayout`, dan `TextView` satu baris dari framework menggambar dirinya ke bitmap di dalam Activity contoh (tes `Launch`).
+- Ditambah: `quickReject`, `getClipBounds`, metrik font, lebar per karakter, batas tinta, serta `Character.getType` dan `getDirectionality` (crate `unicode-general-category` 1.1.0 dan `unicode-bidi` 0.3.18, versi terkunci).
+- Hyphenation, jarak huruf dan kata, shadow, serta teks kontras tinggi masih stub bernilai bawaan.
+- Belum: shaping, jadi teks Arab atau India tidak tersambung; teks banyak baris (`StaticLayout`); font selain Roboto Regular.

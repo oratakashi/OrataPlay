@@ -446,7 +446,12 @@ impl Cx<'_, '_, '_, '_> {
     }
 
     /// `count` elemen mulai `from`; tanpa `count` berarti sampai ujung.
-    fn array_values(&mut self, array: ObjRef, from: i32, count: Option<i32>) -> Exec<Vec<u64>> {
+    pub(super) fn array_values(
+        &mut self,
+        array: ObjRef,
+        from: i32,
+        count: Option<i32>,
+    ) -> Exec<Vec<u64>> {
         if array.is_null() {
             return Err(self.raise(VmError::NullPointer));
         }

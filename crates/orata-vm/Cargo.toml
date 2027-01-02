@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 fancy-regex = "=0.22.0"
+unicode-bidi = { version = "=0.3.18", default-features = false, features = ["std", "hardcoded-data"] }
+unicode-general-category = "=1.1.0"
 orata-apk = { path = "../orata-apk" }
 orata-dex.workspace = true
 orata-ipc = { path = "../orata-ipc" }

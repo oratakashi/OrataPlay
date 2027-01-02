@@ -6,7 +6,7 @@ tags: [handbook, crate]
 
 > [[Home]] · [[Arsitektur]] · [[0013-binding-skia|ADR 0013]]
 
-Gambar 2D di atas Skia CPU (P2-08). Sekarang `Bitmap` RGBA (`draw_color`, `fill_rect`, `draw_text`, `pixel`) `Font` (`ascent_descent`, `advance`), dan `State`: transformasi, clip, serta `save`/`restore` sebuah canvas.
+Gambar 2D di atas Skia CPU (P2-08). Sekarang `Bitmap` RGBA (`draw_color`, `fill_rect`, `draw_text`, `pixel`) `Font` (`metrics`, `advance`, `ink_bounds`), dan `State`: transformasi, clip, serta `save`/`restore` sebuah canvas.
 
 ## Yang perlu diingat
 

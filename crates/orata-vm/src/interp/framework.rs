@@ -46,6 +46,30 @@ macro_rules! natives {
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
     (
+        "Landroid/graphics/Canvas",
+        "nIsHighContrastText:(J)Z",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nGetStartHyphenEdit:(J)I",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nGetEndHyphenEdit:(J)I", Nothing),
+    (
+        "Landroid/graphics/Paint",
+        "nSetStartHyphenEdit:(JI)V",
+        Nothing
+    ),
+    (
+        "Landroid/graphics/Paint",
+        "nSetEndHyphenEdit:(JI)V",
+        Nothing
+    ),
+    ("Landroid/graphics/Paint", "nGetWordSpacing:(J)F", Nothing),
+    ("Landroid/graphics/Paint", "nGetLetterSpacing:(J)F", Nothing),
+    ("Landroid/graphics/Paint", "nHasShadowLayer:(J)Z", Nothing),
+    (
         "Landroid/graphics/Bitmap",
         "nativeSetGainmap:(JJ)V",
         Nothing

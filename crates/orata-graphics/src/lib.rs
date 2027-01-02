@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 
+use skia_safe::QuickReject;
 use skia_safe::{
     AlphaType, BlendMode, ClipOp, Color, ColorType, Data, FontHinting, FontMgr, ImageInfo, Paint,
     Rect, Typeface, surfaces,
@@ -14,6 +15,15 @@ pub type Argb = u32;
 
 /// Ukuran bitmap terbesar. Nilainya datang dari aplikasi.
 const LIMIT: usize = 256 << 20;
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Metrics {
+    pub top: f32,
+    pub ascent: f32,
+    pub descent: f32,
+    pub bottom: f32,
+    pub leading: f32,
+}
 
 /// Isi satu berkas font. Skia memprosesnya sekali per thread.
 pub struct Font {
@@ -55,24 +65,43 @@ impl Font {
         Some(font)
     }
 
-    /// Jarak dari garis dasar ke atas (negatif) dan ke bawah, untuk ukuran `size`.
+    /// Metrik vertikal untuk ukuran `size`, relatif terhadap garis dasar (ke atas negatif).
     ///
-    /// Dari tabel `hhea`, seperti Android. DirectWrite memberi metrik `OS/2`, yang lebih tinggi.
-    pub fn ascent_descent(&self, size: f32) -> (f32, f32) {
-        let hhea = || {
+    /// Dari tabel `hhea` dan `head`, seperti Android. DirectWrite memberi `ascent` dan
+    /// `descent` dari `OS/2`, yang lebih tinggi.
+    pub fn metrics(&self, size: f32) -> Metrics {
+        let read = || {
             let face = self.typeface()?;
             let per_em = f32::from(u16::try_from(face.units_per_em()?).ok()?);
-            let mut values = [0; 8];
-            // `ascender` dan `descender` ada di offset 4 dan 6, dua byte big-endian.
-            let tag = u32::from_be_bytes(*b"hhea");
-            if face.get_table_data(tag, &mut values) != values.len() {
+            // `hhea`: ascender, descender, lineGap di offset 4. `head`: yMin di 38, yMax di 42.
+            let mut hhea = [0; 10];
+            let mut head = [0; 44];
+            let table = |tag: &[u8; 4], into: &mut [u8]| {
+                face.get_table_data(u32::from_be_bytes(*tag), into) == into.len()
+            };
+            if !table(b"hhea", &mut hhea) || !table(b"head", &mut head) {
                 return None;
             }
-            let [_, _, _, _, a0, a1, d0, d1] = values;
-            let scaled = |high, low| f32::from(i16::from_be_bytes([high, low])) * size / per_em;
-            Some((-scaled(a0, a1), -scaled(d0, d1)))
+            let scaled = |table: &[u8], at: usize| {
+                f32::from(i16::from_be_bytes([table[at], table[at + 1]])) * size / per_em
+            };
+            Some(Metrics {
+                top: -scaled(&head, 42),
+                ascent: -scaled(&hhea, 4),
+                descent: -scaled(&hhea, 6),
+                bottom: -scaled(&head, 38),
+                leading: scaled(&hhea, 8),
+            })
         };
-        hhea().unwrap_or((0.0, 0.0))
+        read().unwrap_or_default()
+    }
+
+    /// Batas tinta `text` (kiri, atas, kanan, bawah) relatif terhadap titik awal di garis dasar.
+    pub fn ink_bounds(&self, text: &str, size: f32) -> [f32; 4] {
+        self.sized(size).map_or([0.0; 4], |font| {
+            let bounds = font.measure_str(text, None).1;
+            [bounds.left, bounds.top, bounds.right, bounds.bottom]
+        })
     }
 
     /// Lebar maju `text`. shortcut: tanpa shaping, jadi tanpa kerning dan ligatur.
@@ -220,6 +249,26 @@ impl Bitmap {
         let mut left = false;
         self.draw(state, |canvas| left = !canvas.is_clip_empty());
         left
+    }
+
+    /// Batas clip dalam koordinat lokal, dibulatkan, atau `None` kalau kosong.
+    pub fn clip_bounds(&mut self, state: &State) -> Option<[i32; 4]> {
+        let mut found = None;
+        self.draw(state, |canvas| {
+            found = canvas.local_clip_bounds().map(|bounds| {
+                let rounded = bounds.round();
+                [rounded.left, rounded.top, rounded.right, rounded.bottom]
+            });
+        });
+        found
+    }
+
+    /// `true` kalau `rect` seluruhnya di luar clip, jadi tidak perlu digambar.
+    pub fn rejects(&mut self, state: &State, [left, top, right, bottom]: [f32; 4]) -> bool {
+        let rect = Rect::new(left, top, right, bottom);
+        let mut outside = true;
+        self.draw(state, |canvas| outside = canvas.quick_reject(&rect));
+        outside
     }
 
     fn draw(&mut self, state: &State, draw: impl FnOnce(&skia_safe::Canvas)) {

@@ -2,3 +2,9 @@ Application.onCreate com.contoh.app
 onCreate com.contoh.app.App
 onStart com.contoh.app/.MainActivity
 onResume
+ffffffff
+ffff0000
+ffffffff
+ff0000ff
+ffffffff
+Halo true true

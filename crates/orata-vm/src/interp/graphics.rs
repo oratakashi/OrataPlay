@@ -7,6 +7,7 @@ use orata_graphics::{Bitmap, Blend, Font, Op, State};
 use super::Exec;
 use super::thread::Cx;
 use crate::heap::ObjRef;
+use crate::vm::VmError;
 
 /// `Paint.ANTI_ALIAS_FLAG`.
 const ANTI_ALIAS: u32 = 1;
@@ -49,6 +50,11 @@ pub(super) enum GraphicsCall {
     Rotate,
     Skew,
     ClipRect,
+    QuickReject,
+    FontMetricsInt,
+    RunAdvance,
+    FontMetricsForText,
+    ClipBounds,
 }
 
 macro_rules! graphics {
@@ -90,6 +96,11 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Canvas" "nRotate:(JF)V" => Rotate,
     "Canvas" "nSkew:(JFF)V" => Skew,
     "Canvas" "nClipRect:(JFFFFI)Z" => ClipRect,
+    "Canvas" "nQuickReject:(JFFFF)Z" => QuickReject,
+    "Paint" "nGetRunCharacterAdvance:(J[CIIIIZI[FILandroid/graphics/RectF;Landroid/graphics/Paint$RunInfo;)F" => RunAdvance,
+    "Paint" "nGetFontMetricsIntForText:(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V" => FontMetricsForText,
+    "Canvas" "nGetClipBounds:(JLandroid/graphics/Rect;)Z" => ClipBounds,
+    "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => FontMetricsInt,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -239,10 +250,10 @@ impl Cx<'_, '_, '_, '_> {
             }
             GraphicsCall::Ascent | GraphicsCall::Descent => {
                 let size = self.paint(slot(0))?.text_size;
-                let (ascent, descent) = self.font()?.ascent_descent(size);
+                let metrics = self.font()?.metrics(size);
                 let value = match native {
-                    GraphicsCall::Ascent => ascent,
-                    _ => descent,
+                    GraphicsCall::Ascent => metrics.ascent,
+                    _ => metrics.descent,
                 };
                 number(value.to_bits().into())
             }
@@ -313,6 +324,94 @@ impl Cx<'_, '_, '_, '_> {
                     .is_some_and(|(state, b)| b.has_clip(state));
                 number(left.into())
             }
+            // Canvas tanpa bitmap tidak menolak apa pun.
+            GraphicsCall::QuickReject => {
+                let rect = [2, 3, 4, 5].map(|at| f32::from_bits(word(at)));
+                let outside = self
+                    .target(slot(0))
+                    .is_some_and(|(state, b)| b.rejects(state, rect));
+                number(outside.into())
+            }
+            // Pembulatan seperti `GraphicsJNI::set_metrics_int`.
+            GraphicsCall::ClipBounds => {
+                let bounds = self
+                    .target(slot(0))
+                    .and_then(|(state, b)| b.clip_bounds(state));
+                let into = arguments.get(2).map_or(ObjRef::NULL, |a| a.1);
+                if into.is_null() {
+                    return Err(self.raise(VmError::NullPointer));
+                }
+                let values = bounds.unwrap_or_default();
+                for (name, value) in ["left", "top", "right", "bottom"].into_iter().zip(values) {
+                    let offset = self.boot_field("Landroid/graphics/Rect;", name, "I")?;
+                    self.vm().write_raw(into, offset, b'I', value as u32 as u64);
+                }
+                number(bounds.is_some().into())
+            }
+            // Hanya ada satu font, jadi metrik teks sama dengan metrik `Paint`.
+            GraphicsCall::FontMetricsInt | GraphicsCall::FontMetricsForText => {
+                let size = self.paint(slot(0))?.text_size;
+                let metrics = self.font()?.metrics(size);
+                let round = |value: f32| (value + 0.5).floor() as i32;
+                let (ascent, descent) = (round(metrics.ascent), round(metrics.descent));
+                let leading = round(metrics.leading);
+                let at = match native {
+                    GraphicsCall::FontMetricsForText => 8,
+                    _ => 2,
+                };
+                let into = arguments.get(at).map_or(ObjRef::NULL, |a| a.1);
+                if !into.is_null() {
+                    let values = [
+                        ("top", metrics.top.floor() as i32),
+                        ("ascent", ascent),
+                        ("descent", descent),
+                        ("bottom", metrics.bottom.ceil() as i32),
+                        ("leading", leading),
+                    ];
+                    for (name, value) in values {
+                        let class = "Landroid/graphics/Paint$FontMetricsInt;";
+                        let offset = self.boot_field(class, name, "I")?;
+                        self.vm().write_raw(into, offset, b'I', value as u32 as u64);
+                    }
+                }
+                number((descent - ascent + leading) as u32 as u64)
+            }
+            // `(paint, char[], awal, akhir, konteksAwal, konteksAkhir, rtl, offset, advances,
+            // indeks, drawBounds, runInfo)`. Mengembalikan lebar dari awal sampai offset.
+            GraphicsCall::RunAdvance => {
+                let object = |at: usize| arguments.get(at).map_or(ObjRef::NULL, |a| a.1);
+                let (start, end) = (word(3) as i32, word(4) as i32);
+                let units = self.array_values(object(2), start, Some(end.saturating_sub(start)))?;
+                let size = self.paint(slot(0))?.text_size;
+                let advances = advances(self.font()?, &units, size);
+                let until = (word(8) as i32).saturating_sub(start).max(0) as usize;
+                let total: f32 = advances.iter().take(until).sum();
+                if !object(9).is_null() {
+                    let bits: Vec<u64> = advances.iter().map(|a| a.to_bits().into()).collect();
+                    self.set_array_values(object(9), word(10) as i32, &bits)?;
+                }
+                if !object(11).is_null() {
+                    let text = units.iter().map(|&unit| unit as u16);
+                    let text: String = char::decode_utf16(text)
+                        .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+                        .collect();
+                    let bounds = self.font()?.ink_bounds(&text, size);
+                    for (name, value) in ["left", "top", "right", "bottom"].into_iter().zip(bounds)
+                    {
+                        let offset = self.boot_field("Landroid/graphics/RectF;", name, "F")?;
+                        self.vm()
+                            .write_raw(object(11), offset, b'F', value.to_bits().into());
+                    }
+                }
+                if !object(12).is_null() {
+                    let class = "Landroid/graphics/Paint$RunInfo;";
+                    let offset = self.boot_field(class, "mClusterCount", "I")?;
+                    let clusters = advances.iter().filter(|&&a| a != 0.0).count();
+                    self.vm()
+                        .write_raw(object(12), offset, b'I', clusters as u64);
+                }
+                number(total.to_bits().into())
+            }
         }
     }
 
@@ -380,4 +479,20 @@ impl Cx<'_, '_, '_, '_> {
         let bitmap = graphics.bitmaps.get_mut(canvas.bitmap?)?;
         Some((&canvas.state, bitmap))
     }
+}
+
+/// Lebar maju per satuan UTF-16. Separuh kedua pasangan surrogate bernilai 0.
+///
+/// shortcut: per karakter tanpa shaping, jadi tanpa kerning, ligatur, dan gabungan diakritik.
+fn advances(font: &Font, units: &[u64], size: f32) -> Vec<f32> {
+    let units = units.iter().map(|&unit| unit as u16);
+    let mut advances = Vec::new();
+    for decoded in char::decode_utf16(units) {
+        let c = decoded.unwrap_or(char::REPLACEMENT_CHARACTER);
+        advances.push(font.advance(c.encode_utf8(&mut [0; 4]), size));
+        if c.len_utf16() == 2 && c != char::REPLACEMENT_CHARACTER {
+            advances.push(0.0);
+        }
+    }
+    advances
 }
