@@ -665,6 +665,11 @@ impl<'a> Vm<'a> {
     }
 
     /// Folder image berisi `system/` dan `product/`, tempat resource framework dibaca.
+    /// APK aplikasi, yang terlihat sebagai `/data/app/base.apk`.
+    pub fn set_apk(&mut self, file: std::path::PathBuf) {
+        self.machine.assets.app = Some(file);
+    }
+
     pub fn set_system_dir(&mut self, folder: std::path::PathBuf) {
         self.machine.assets.system = Some(folder);
     }

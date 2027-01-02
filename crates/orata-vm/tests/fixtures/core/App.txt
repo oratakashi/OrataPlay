@@ -1,0 +1,14 @@
+Halo dari aplikasi
+OK
+[apel, mangga]
+12.0
+com.contoh.app:style/AppTheme
+ff336699 Halo dari aplikasi 12.0
+teks di XML
+Halo dari aplikasi
+true true
+[dua.txt]
+10 h4
+aset
+-1
+tidak ada: tidak-ada

@@ -3,6 +3,7 @@
 use orata_apk::xml::{Block, Kind, NO_STRING, RawAttribute, Tag};
 
 use super::Exec;
+use super::assets::Assets;
 use super::thread::Cx;
 use crate::heap::ObjRef;
 
@@ -108,6 +109,19 @@ pub(super) const NATIVES: &[(&str, Call)] = natives![
         FlagInfo
     ),
 ];
+
+impl Assets {
+    /// XML, tag yang sedang dibaca parser ini, dan resource ID filenya.
+    pub(super) fn tag(&self, parser: usize) -> Option<(&Block, &Tag, u32)> {
+        let parser = get(&self.parsers, parser)?;
+        let block = get(&self.blocks, parser.block)?;
+        let event = block.events.get(parser.next.checked_sub(1)?)?;
+        match &event.kind {
+            Kind::Start(tag) => Some((block, tag, parser.source)),
+            _ => None,
+        }
+    }
+}
 
 /// Atribut ke-`at` yang posisinya ditambah satu, seperti `idIndex`.
 fn marked(tag: &Tag, at: u16) -> Option<&RawAttribute> {

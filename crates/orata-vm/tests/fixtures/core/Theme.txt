@@ -1,0 +1,11 @@
+colorPrimary true 1c #fff5f5f5
+textColorPrimary true 3 res/color/text_color_primary.xml
+listPreferredItemHeightSmall true 5 48.0dip
+windowActionBar true 12 true
+20.0 de000000
+android:style/TextAppearance.Material.ListItem
+16 true -1 48.0 5
+2 16
+ff212121
+fff5f5f5
+14.0

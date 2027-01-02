@@ -25,6 +25,7 @@ pub(super) enum Framework {
     Nothing,
     One,
     UnpaddedArray,
+    AddressOf,
     EmptyStrings,
     NoClasses,
     NewInstance,
@@ -46,6 +47,16 @@ pub(super) const NATIVES: &[(&str, Framework)] = natives![
         "Ldalvik/system/VMRuntime",
         "newUnpaddedArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
         UnpaddedArray
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "newNonMovableArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
+        UnpaddedArray
+    ),
+    (
+        "Ldalvik/system/VMRuntime",
+        "addressOf:(Ljava/lang/Object;)J",
+        AddressOf
     ),
     (
         "Landroid/os/Process",
@@ -216,6 +227,8 @@ impl Cx<'_, '_, '_, '_> {
             Framework::UnpaddedArray => {
                 self.lang_native(super::lang::Lang::NewArray, &arguments[1..])
             }
+            // Heap tidak memindahkan objek, jadi referensinya sekaligus alamatnya.
+            Framework::AddressOf => number(arguments.get(1).map_or(0, |a| a.1.0.into())),
             Framework::ThreadId => number(self.tid.into()),
             Framework::ProcessId => number(std::process::id().into()),
             Framework::QueueInit => {

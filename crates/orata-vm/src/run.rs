@@ -15,6 +15,7 @@ pub struct Options {
     /// Folder data aplikasi.
     pub data: Option<PathBuf>,
     pub system: Option<PathBuf>,
+    pub apk: Option<PathBuf>,
 }
 
 /// `Ok` berisi exit code program.
@@ -49,6 +50,9 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     vm.set_trace(options.trace);
     if let Some(folder) = &options.data {
         vm.set_data_dir(folder.clone());
+    }
+    if let Some(file) = &options.apk {
+        vm.set_apk(file.clone());
     }
     if let Some(folder) = &options.system {
         vm.set_system_dir(folder.clone());

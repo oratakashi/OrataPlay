@@ -156,3 +156,63 @@ Job `fuzz` gagal: `attempt to add with overflow` di `table.rs`, dari offset tipe
 
 Offset dijumlahkan tanpa meluap. Tes `extreme_fields_never_panic` menimpa tiap kata 32-bit dengan nilai ekstrem; tes itu mereproduksi panic-nya sebelum diperbaiki.
 
+## Irisan 5: style dan tema
+
+### Sebelum
+
+**Tujuan:** `obtainStyledAttributes` dan tema framework jalan, jadi atribut layout seperti `?android:attr/textColorPrimary` teresolusi.
+
+**Rencana:** bag digabung dengan parent-nya, native tema (`ApplyStyle`, `GetAttribute`, `Copy`, `Rebase`), lalu `nativeApplyStyle`, `nativeResolveAttrs`, dan `nativeRetrieveAttributes` dengan urutan pencarian `AttributeResolution.cpp`: atribut XML, style dari XML, style bawaan, lalu tema. Program uji `Theme` dicocokkan dengan `aapt2 dump resources`. Branch `p2-06-tema`, dari `main` setelah PR 24.
+
+### Sesudah
+
+**Hasil:** tema framework jalan: `resolveAttribute`, `obtainStyledAttributes` dari style, dari XML, dan dari style bawaan, `obtainAttributes`, serta salin tema. Nilai program `Theme` cocok dengan `aapt2 dump resources`. Bag sekarang digabung dengan parent-nya.
+
+**Ikut ditambah:** `VMRuntime.newNonMovableArray` dan `addressOf`, yang dipakai `TypedArray`. Alamat yang diterima balik diperiksa: harus `int[]` hidup.
+
+**Ukuran:** program `Theme` 122 MB puncak (working set), 0,52 detik.
+
+**Belum dikerjakan:** tema tidak pernah dibebaskan, cookie tidak dipetakan ulang saat tema disalin antar `AssetManager`, dan `resolveAttributes` serta `rebase` belum punya program uji.
+
+## Irisan 6: resource aplikasi dan `assets/`
+
+### Sebelum
+
+**Tujuan:** aplikasi membaca resource miliknya sendiri (package 0x7f, termasuk style yang parent-nya framework) dan file di `assets/`.
+
+**Rencana:** `run --apk <file>` memetakan satu APK ke `/data/app/base.apk`; path lain di luar image tetap ditolak. Native aset (`open`, `openNonAsset`, `list`, `read`, `seek`) mengikuti `android_util_AssetManager.cpp`. APK tanpa `resources.arsc` tetap bisa dibuka. Program uji `App` memakai APK contoh buatan `aapt2`.
+
+### Sesudah
+
+**Hasil:** `run --apk` jalan: string, array, dimensi, style dengan parent framework, atribut buatan aplikasi, layout, serta `open`, `list`, dan baca aset. Diuji program `App` di atas `fixtures/app/app.apk`.
+
+**Temuan:** `aapt2 -A` di Windows menulis `\` di nama entri aset, jadi fixture memasukkan aset lewat `jar`.
+
+**Belum dikerjakan:** isi aset dimuat utuh ke memori, `openFd` tidak ada, dan `run` belum memuat `classes.dex` dari APK.
+
+## Irisan 7: overlay nama
+
+### Sebelum
+
+**Temuan:** angka "68 dan 258" dari [[P2-01 System image]] adalah jumlah nilai lintas locale. Nama resource yang terlihat pengguna hanya 10: 1 di `Settings.apk` dan 9 di `org.lineageos.platform-res.apk`. Nilai `config_*` berisi nama kelas, bukan teks.
+
+**Rencana:** daftar nama dan teks pengganti di `overlay.tsv`, dicocokkan berdasarkan nama saat APK dimuat, berlaku untuk semua locale. Tanpa APK overlay, supaya cookie di sisi Java tidak berubah. Satu tes memeriksa tidak ada string bernama LineageOS yang terlewat di image.
+
+### Sesudah
+
+**Hasil:** 10 string diganti menjadi OrataPlay. `Res` membacanya lewat `Resources.getSystem()`, dan tes `lineage_names_are_all_replaced` lulus terhadap image (`org.lineageos.platform-res.apk` dan `Settings.apk`).
+
+**Akibat:** teks pengganti hanya bahasa Inggris, jadi 10 string itu tidak diterjemahkan di locale lain. Logo dan nama di gambar belum diperiksa.
+
+P2-06 selesai dengan irisan ini.
+
+## Judul legal dan kredit LineageOS
+
+### Sebelum
+
+**Diputuskan user:** yang berhubungan dengan legal LineageOS tetap memakai nama LineageOS, dan proyek memberi kredit ke mereka.
+
+### Sesudah
+
+`lineagelicense_title` tidak lagi diganti, jadi yang diganti tinggal 9 string. Kredit untuk LineageOS dan AOSP ditulis di `README.md` (baru) dan [[Home]]. [[PRD]] dan [[Plan]] menyebut pengecualian teks legal dan kredit.
+

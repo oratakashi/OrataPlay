@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 const USAGE: &str = "pemakaian:
-  orata-vm run [--heap-mb N] [--gc-stress] [--trace] --boot <dex|folder>... [--data <folder>] [--system <folder>] <file.dex> <Class>
+  orata-vm run [--heap-mb N] [--gc-stress] [--trace] --boot <dex|folder>... [--data <folder>] [--system <folder>] [--apk <file>] <file.dex> <Class>
                                jalankan main; --gc-stress: GC di setiap alokasi
                                tanpa --boot dipakai ORATA_BOOT
   orata-vm disasm <file.dex>   tampilkan bytecode semua method
@@ -81,6 +81,7 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
         boot: Vec::new(),
         data: None,
         system: None,
+        apk: None,
     };
     loop {
         match arguments {
@@ -102,6 +103,10 @@ fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
             }
             [flag, value, rest @ ..] if flag == "--system" => {
                 options.system = Some(value.into());
+                arguments = rest;
+            }
+            [flag, value, rest @ ..] if flag == "--apk" => {
+                options.apk = Some(value.into());
                 arguments = rest;
             }
             [flag, value, rest @ ..] if flag == "--heap-mb" => {
