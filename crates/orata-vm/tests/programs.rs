@@ -144,7 +144,7 @@ fn platform_programs_on_core_oj() {
     };
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/core");
     let data = Path::new(env!("CARGO_TARGET_TMPDIR")).join("data");
-    let mut classes = vec!["Platform", "Props", "Files", "Loop", "Parcels"];
+    let mut classes = vec!["Platform", "Props", "Files", "Loop", "Parcels", "Proxies"];
     match std::env::var_os("ORATA_SYSTEM") {
         // `run` membaca `ORATA_SYSTEM` sendiri.
         Some(_) => classes.extend(["Res", "Xml", "Theme", "App"]),

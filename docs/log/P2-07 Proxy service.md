@@ -1,0 +1,39 @@
+---
+tags: [log, fase-2]
+tanggal: 2027-01-02
+status: berjalan
+---
+
+# P2-07 Proxy service
+
+> [[Log Kerja]] · [[Plan]]
+
+## Sebelum
+
+**Tujuan:** proses aplikasi mulai lewat `ActivityThread`, bind application, lalu launch activity sampai resume, dengan service activity, package, window, display, dan input sebagai proxy Java. State-nya tinggal di broker.
+
+**Rencana:** telusuri dulu apa yang dipanggil framework saat start, lalu tulis irisannya di sini. Branch `p2-07-proxy`, dari `main` setelah PR 25.
+
+**Belum diketahui:** bagaimana proxy AIDL dibuat tanpa menulis ratusan method kosong.
+
+### Irisan
+
+**Temuan:** kode AIDL memakai `queryLocalInterface`, jadi service bisa berupa objek Java di proses yang sama tanpa transaksi Binder. Satu `java.lang.reflect.Proxy` cukup untuk melayani interface apa pun dan mencatat method yang belum ada.
+
+1. `java.lang.reflect.Proxy` di VM (utang P2-04).
+2. `ServiceManager` diisi proxy dari `java/framework`, dengan pencatatan method yang belum ada.
+3. `ActivityThread.main` sampai `attachApplication` dan `bindApplication`.
+4. Launch activity sampai resume.
+5. State pindah ke broker lewat IPC, lalu window, display, dan input.
+
+Irisan 3 ke atas dirinci setelah log menunjukkan apa yang dipanggil.
+
+## Sesudah
+
+### Irisan 1: `java.lang.reflect.Proxy` (2027-01-02)
+
+- Native baru: `Proxy.generateProxy`, `Class.getDeclaredMethodsUnchecked`, dan `Method.getExceptionTypes` (selalu kosong).
+- `Class.forName` dengan loader bukan null sekarang memakai loader aplikasi, bukan loader pemanggil. Kode boot seperti `Proxy` jadi bisa melihat interface milik aplikasi.
+- Tes `Proxies` membandingkan hasilnya dengan JVM.
+- Belum: `UndeclaredThrowableException`, karena anotasi belum dibaca.
+

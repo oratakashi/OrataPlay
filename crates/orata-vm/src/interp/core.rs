@@ -540,13 +540,12 @@ impl Cx<'_, '_, '_, '_> {
                 } else {
                     format!("L{binary};")
                 };
-                // shortcut: belum ada objek `ClassLoader`; yang bukan null dianggap loader
-                // milik pemanggil. Cukup selama hanya ada loader boot dan satu aplikasi.
+                // shortcut: belum ada objek `ClassLoader` per loader; yang bukan null dianggap
+                // loader aplikasi, yang juga melihat kelas boot. Cukup selama hanya ada dua.
                 let loader = if arguments.get(2).is_none_or(|a| a.1.is_null()) {
                     Linker::BOOT
                 } else {
-                    let caller = self.current_class();
-                    self.vm().linker.class(caller).loader
+                    self.vm().linker.newest_loader()
                 };
                 let found = self.vm().linker.load_class(loader, &descriptor);
                 let class = match found {

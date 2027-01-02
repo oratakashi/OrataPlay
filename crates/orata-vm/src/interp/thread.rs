@@ -506,7 +506,10 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Some(&native) => native,
             None => {
                 let vm = self.vm();
-                let found = vm.machine.registry.lookup(&vm.linker, method).copied();
+                let found = match vm.linker.proxied(method) {
+                    Some(original) => Ok(Native::Proxy(original)),
+                    None => vm.machine.registry.lookup(&vm.linker, method).copied(),
+                };
                 let native = self.check(found)?;
                 self.vm().machine.bound.insert(method, native);
                 native
@@ -605,6 +608,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Lang(native) => result = self.lang_native(native, arguments)?,
             Native::Core(native) => result = self.core_native(native, arguments)?,
             Native::Reflect(native) => result = self.reflect_native(native, arguments)?,
+            Native::Proxy(original) => result = self.proxy_invoke(original, arguments)?,
             Native::Os(native) => result = self.os_native(native, arguments)?,
             Native::File(native) => result = self.file_native(native, arguments)?,
             Native::Framework(native) => result = self.framework_native(native, arguments)?,
