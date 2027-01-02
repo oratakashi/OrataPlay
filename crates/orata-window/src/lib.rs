@@ -6,6 +6,7 @@
 #![cfg(windows)]
 
 mod frame;
+mod keys;
 mod window;
 
 pub use frame::{Frame, MAX_SIDE};

@@ -26,3 +26,4 @@ Satu keputusan per file, dimulai dari [[Template ADR]]. Nomor tidak dipakai ulan
 | [[0013-binding-skia\|0013 Binding Skia]] | `skia-safe` di balik `orata-graphics`, dengan binary Skia siap pakai | Diterima |
 | [[0014-dex-boot-dipetakan\|0014 DEX boot dipetakan]] | Berkas DEX framework dipetakan hanya-baca, tidak disalin ke memori privat | Diterima |
 | [[0015-window-dan-frame\|0015 Window dan frame]] | `HWND` milik broker, piksel lewat section bersama, digambar GDI | Diterima |
+| [[0016-viewrootimpl-asli\|0016 ViewRootImpl asli]] | `ViewRootImpl` framework dengan window session, surface, dan vsync buatan | Diterima |

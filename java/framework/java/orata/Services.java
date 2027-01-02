@@ -7,6 +7,9 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.IInterface;
 import android.view.Display;
+import android.view.InputDevice;
+import android.view.KeyCharacterMap;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -34,6 +37,9 @@ public final class Services {
         {"display", "android.hardware.display.IDisplayManager"},
         {"user", "android.os.IUserManager"},
         {"input", "android.hardware.input.IInputManager"},
+        {"input_method", "com.android.internal.view.IInputMethodManager"},
+        {"audio", "android.media.IAudioService"},
+        {"content", "android.content.IContentService"},
     };
 
     private static final Set<String> missing = new HashSet<>();
@@ -82,6 +88,25 @@ public final class Services {
     }
 
     /** Method yang sudah ada. Yang lain dicatat lalu melempar exception. */
+    /**
+     * Keyboard virtual untuk {@code KeyEvent}. Peta karakternya kosong: karakter yang diketik
+     * datang terpisah sebagai teks, jadi tombolnya sendiri tidak boleh menghasilkan karakter.
+     */
+    private static InputDevice keyboard() throws ReflectiveOperationException {
+        Constructor<KeyCharacterMap> map =
+                KeyCharacterMap.class.getDeclaredConstructor(long.class);
+        map.setAccessible(true);
+        // `InputDevice.Builder` tersembunyi dari stub kompilasi.
+        Class<?> type = Class.forName("android.view.InputDevice$Builder");
+        Object builder = type.getConstructor().newInstance();
+        type.getMethod("setId", int.class).invoke(builder, KeyCharacterMap.VIRTUAL_KEYBOARD);
+        type.getMethod("setName", String.class).invoke(builder, "Virtual");
+        type.getMethod("setSources", int.class).invoke(builder, InputDevice.SOURCE_KEYBOARD);
+        type.getMethod("setKeyCharacterMap", KeyCharacterMap.class)
+                .invoke(builder, map.newInstance(0L));
+        return (InputDevice) type.getMethod("build").invoke(builder);
+    }
+
     private static Object call(Class<?> type, Method method, Object[] arguments)
             throws Exception {
         switch (type.getSimpleName() + "." + method.getName()) {
@@ -146,9 +171,46 @@ public final class Services {
             case "IActivityTaskManager.getActivityClientController":
                 Class<?> controller = Class.forName("android.app.IActivityClientController");
                 return stub(controller).queryLocalInterface(controller.getName());
+            case "IInputMethodManager.addClient":
+                // Belum ada keyboard layar; keyboard fisik tidak butuh method ini.
+                return null;
+            case "IAudioService.areNavigationRepeatSoundEffectsEnabled":
+            case "IAudioService.isHomeSoundEffectEnabled":
+                return false;
+            case "IAudioService.playSoundEffect":
+            case "IAudioService.playSoundEffectVolume":
+                // Belum ada audio (P4).
+                return null;
+            case "IInputMethodManager.startInputOrWindowGainedFocus":
+                // Belum ada IME: ketikan datang sebagai KeyEvent. Nilainya nomor urut.
+                return 0;
+            case "IInputManager.getVelocityTrackerStrategy":
+                return null;
+            case "IInputManager.registerInputDevicesChangedListener":
+                return null;
+            case "IInputManager.getInputDeviceIds":
+                return new int[] {KeyCharacterMap.VIRTUAL_KEYBOARD};
+            case "IInputManager.getInputDevice":
+                return keyboard();
+            case "IContentService.registerContentObserver":
+                // Pengaturan belum pernah berubah.
+                return null;
+            case "IInputManager.setPointerIcon":
+                // Kursornya tetap panah milik window host.
+                return false;
+            case "IWindowManager.openSession":
+                Class<?> session = Class.forName("android.view.IWindowSession");
+                return stub(session).queryLocalInterface(session.getName());
             case "IWindowManager.hasNavigationBar":
                 return false;
             default:
+                if (type.getSimpleName().equals("IWindowSession")) {
+                    Object result = WindowSession.call(method, arguments);
+                    // Method `void` yang lain diabaikan: tidak ada window manager di luar proses.
+                    if (result != null || method.getReturnType() == void.class) {
+                        return result;
+                    }
+                }
                 // Laporan dari activity. State diteruskan ke broker; yang lain (judul
                 // task, dan sebagainya) belum dipakai.
                 if (type.getSimpleName().equals("IActivityClientController")) {

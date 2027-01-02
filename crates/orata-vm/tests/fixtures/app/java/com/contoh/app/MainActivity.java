@@ -8,8 +8,10 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.TypedValue;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -39,20 +41,46 @@ public class MainActivity extends Activity {
         drawImage();
         drawResource();
         drawScreen();
-        // Keluar sesudah transaksinya tuntas dan window digambar, supaya keduanya sempat
-        // dilaporkan: dua kali `post`, karena gambarnya antre di belakang yang pertama.
-        final Handler handler = new Handler();
-        handler.post(new Runnable() {
+        // Diisi dari window: ketikan ke kolom teks, dan roda mouse di mana saja.
+        final EditText field = (EditText)
+                findViewById(getResources().getIdentifier("field", "id", getPackageName()));
+        field.requestFocus();
+        final float[] scrolled = {0};
+        getWindow().getDecorView().setOnGenericMotionListener(new View.OnGenericMotionListener() {
             @Override
-            public void run() {
-                handler.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        System.exit(0);
-                    }
-                });
+            public boolean onGenericMotion(View view, MotionEvent event) {
+                scrolled[0] += event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+                return true;
             }
         });
+        // Klik tombolnya mengakhiri proses: status 0 kalau ketikan dan gulirannya sampai, 4
+        // kalau tidak. Tanpa klik prosesnya berhenti sendiri dengan status 3.
+        findViewById(getResources().getIdentifier("press", "id", getPackageName()))
+                .setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        ((Button) view).setText("Ditekan");
+                        android.util.Log.i("uji", "teks [" + field.getText() + "] guliran " + scrolled[0]);
+                        final boolean received =
+                                field.getText().toString().equals("a")
+                                        // Layout ikut tersusun ulang, jadi hurufnya tergambar.
+                                        && field.getLayout().getLineEnd(0) == 1
+                                        && scrolled[0] == -1;
+                        // Sesudah teksnya tergambar.
+                        view.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                System.exit(received ? 0 : 4);
+                            }
+                        }, 500);
+                    }
+                });
+        new Handler().postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                System.exit(3);
+            }
+        }, 15000);
     }
 
     /** Hierarki {@code View} asli digambar ke bitmap, tanpa window (P2-08). */

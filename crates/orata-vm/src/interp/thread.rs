@@ -589,6 +589,9 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
                     None => 0,
                 };
             }
+            // shortcut: bangun sendiri tiap 1 ms (spurious wakeup yang sah); antrean park
+            // sungguhan kalau thread yang menunggu terlihat memakan CPU.
+            Native::Park => self.block(Some(Instant::now() + Duration::from_millis(1)))?,
             Native::Sleep => {
                 // `sleep(long)` di core library mini, `sleep(Object, long, int)` di `core-oj`.
                 let millis = long(usize::from(arguments.len() > 2));
@@ -612,6 +615,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Native::Memory(call) => result = self.memory_native(call, arguments)?,
             Native::Regex(call) => result = self.regex_native(call, arguments)?,
             Native::Font(call) => result = self.font_native(call, arguments)?,
+            Native::Motion(call) => result = self.motion_native(call, arguments)?,
             Native::Node(call) => result = self.node_native(call, arguments)?,
             #[cfg(windows)]
             Native::Graphics(call) => result = self.graphics_native(call, arguments)?,

@@ -75,6 +75,7 @@ fn main() -> ExitCode {
 fn run_command(mut arguments: &[OsString]) -> Option<Result<i32, String>> {
     let mut options = orata_vm::Options {
         present: None,
+        input: None,
         heap: orata_vm::HeapConfig::default().limit,
         trace: false,
         gc_stress: false,

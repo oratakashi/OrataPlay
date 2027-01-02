@@ -633,7 +633,9 @@ mod windows {
             let Message::Event(body) = message else {
                 break;
             };
-            let BrokerEvent::Message { data: text, .. } = decode(&body).unwrap();
+            let BrokerEvent::Message { data: text, .. } = decode(&body).unwrap() else {
+                panic!("bukan pesan");
+            };
             let text = String::from_utf8(text).unwrap();
             if text == "echo" {
                 note(data, "inbox", "echo");

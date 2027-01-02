@@ -23,7 +23,7 @@ fn start(args: &[String]) -> Result<i32, String> {
     use std::path::Path;
     use std::time::Duration;
 
-    use orata_ipc::{AppRequest, Peer};
+    use orata_ipc::{AppRequest, BrokerEvent, Message, Peer};
     use orata_sandbox::{from_arg, from_value};
     use orata_window::Frame;
     use windows_sys::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
@@ -56,8 +56,18 @@ fn start(args: &[String]) -> Result<i32, String> {
     let (peer, messages) =
         Peer::connect(PipeReader::from(input), PipeWriter::from(output), TIMEOUT)
             .map_err(|error| error.to_string())?;
-    // shortcut: pesan dari broker belum dipakai; dibuang supaya balasan tidak tertahan.
-    drop(messages);
+    // Thread ini juga mengosongkan antrean, supaya balasan tidak tertahan.
+    let (inputs, input_events) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for message in messages {
+            // shortcut: pesan dari aplikasi lain belum dipakai.
+            if let Message::Event(body) = message
+                && let Ok(BrokerEvent::Input(input)) = orata_ipc::decode(&body)
+            {
+                let _ = inputs.send(input);
+            }
+        }
+    });
 
     let peer = std::sync::Arc::new(peer);
     let image = root.join("image");
@@ -83,6 +93,7 @@ fn start(args: &[String]) -> Result<i32, String> {
     };
     let options = orata_vm::Options {
         present: Some(Box::new(present)),
+        input: Some(input_events),
         heap: orata_vm::HeapConfig::default().limit,
         trace: false,
         gc_stress: false,

@@ -13,11 +13,11 @@ use serde::{Serialize, de::DeserializeOwned};
 mod app;
 mod peer;
 
-pub use app::{ActivityState, AppRequest, BrokerEvent, OpenMode};
+pub use app::{ActivityState, AppRequest, BrokerEvent, Input, OpenMode, PointerAction};
 pub use peer::{Call, Message, Peer, Request};
 
 /// Versi protokol. Naikkan setiap kali arti frame atau isinya berubah.
-pub const VERSION: u16 = 4;
+pub const VERSION: u16 = 6;
 /// Nilai terbesar field panjang. Data yang lebih besar lewat shared memory atau handle.
 pub const MAX_FRAME: usize = 1 << 20;
 /// Permintaan dari satu lawan yang boleh belum dibalas.

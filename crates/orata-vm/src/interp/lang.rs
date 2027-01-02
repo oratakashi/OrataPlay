@@ -401,15 +401,14 @@ impl Cx<'_, '_, '_, '_> {
                         .into(),
                 )
             }
-            Lang::Millis | Lang::Nanos => {
+            Lang::Millis => {
                 let since = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .unwrap_or_default();
-                value(match native {
-                    Lang::Millis => since.as_millis() as u64,
-                    _ => since.as_nanos() as u64,
-                })
+                value(since.as_millis() as u64)
             }
+            // Monoton, sama dengan jam `SystemClock` dan vsync.
+            Lang::Nanos => value(super::framework::uptime().as_nanos() as u64),
             Lang::Exit => Err(self.exit(int(0))),
             Lang::DoubleText => {
                 let number = double(0);

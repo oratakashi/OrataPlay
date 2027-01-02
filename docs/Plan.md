@@ -365,7 +365,7 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 
 **P2-05 Looper dan Parcel (M)**
 - [x] `MessageQueue` native dengan wait yang bisa dibangunkan. Aplikasi diam tidak memakai CPU (PERF-05).
-- [ ] `Choreographer` mengikuti sinyal frame. Di fase ini sumbernya timer. Butuh service `display` dari P2-07.
+- [x] `Choreographer` mengikuti sinyal frame. Di fase ini sumbernya timer. Butuh service `display` dari P2-07.
 - [x] `Parcel` lengkap termasuk objek binder lokal dan file descriptor.
 
 **P2-06 Resource (L)**
@@ -380,22 +380,23 @@ Fase ini menjawab apakah proyek layak. Utamakan jalur terpendek menuju satu Acti
 - **Bukti:** nilai resource dibandingkan dengan hasil `aapt2 dump`.
 
 **P2-07 Proxy service (XL)**
-- [ ] Kerangka umum proxy AIDL di `java/`. Method yang belum ada dicatat dengan nama lengkap.
-- [ ] Alur minimum: proses mulai, `ActivityThread`, bind application, lalu launch activity sampai resume.
+- [x] Kerangka umum proxy AIDL di `java/`. Method yang belum ada dicatat dengan nama lengkap.
+- [x] Alur minimum: proses mulai, `ActivityThread`, bind application, lalu launch activity sampai resume.
 - [ ] Service: activity, package, window, display, dan input. State tinggal di broker.
 - [ ] Tambah method hanya ketika log menunjukkan ia dipanggil.
 
 ### Milestone 2D: Piksel dan klik
 
 **P2-08 Render (L)**
-- [ ] Trait grafis milik sendiri, dengan Skia CPU di belakangnya.
+- [x] Trait grafis milik sendiri, dengan Skia CPU di belakangnya.
 - [ ] `Canvas`, `Paint`, `Path`, `Bitmap`, `Matrix`, decode gambar, `Typeface`, serta text layout dengan shaping dan pemotongan baris.
-- [ ] Jalur gambar software lebih dulu. `RenderNode` ditangani secukupnya supaya `View` bisa tampil.
+- [x] Jalur gambar software lebih dulu. `RenderNode` ditangani secukupnya supaya `View` bisa tampil.
 
 **P2-09 Window (M)**
-- [ ] HWND milik broker, frame lewat shared memory (C5), di belakang trait presenter.
-- [ ] Mouse menjadi `MotionEvent`, keyboard menjadi `KeyEvent`, serta scroll dan fokus.
+- [x] HWND milik broker, frame lewat shared memory (C5), di belakang trait presenter.
+- [x] Mouse menjadi `MotionEvent`, keyboard menjadi `KeyEvent`, serta scroll dan fokus.
 - [ ] Per-Monitor DPI v2. Resize dan pindah monitor memicu configuration change.
+- Status 2027-01-02: window, mouse kiri, roda, keyboard, dan fokus sudah jalan ([[P2-09 Input]], [[0016-viewrootimpl-asli|ADR 0016]]); IME belum ada.
 
 ### Gate Fase 2: lanjut atau berhenti
 

@@ -156,6 +156,10 @@ Native-nya dibagi per berkas di `src/interp/`:
 - `framework.rs`: `MessageQueue`, `SystemClock`, `Log` (ke stderr), `Trace` (mati), dan stub `Binder`/`Process` yang dipakai `Looper` (P2-05). Antrean yang menunggu melepas lock VM, jadi tidak memakai CPU.
 - `parcel.rs`: `android.os.Parcel` (P2-05), dengan tata letak byte seperti Android. Binder dan file descriptor disimpan sebagai referensi objek dan menjadi root GC.
 - `assets.rs`: native `ApkAssets`, `StringBlock`, dan `AssetManager` (P2-06) di atas [[Crate orata-apk]]. `run --system <folder image>` (atau `ORATA_SYSTEM`) menunjuk folder berisi `system/framework`, dan sekaligus menyisipkan kelas pengganti dari `java/framework` di depan boot classpath.
+- `vsync.rs`: vsync untuk `DisplayEventReceiver` dari dalam `nativePollOnce`, dan input window ke `orata.Input` (P2-09).
+- `motion.rs`: native `MotionEvent`, satu pointer tanpa riwayat.
+- `Class.isInstance` dan `isAssignableFrom` milik `core-oj` diganti native VM di `linker.rs`: badan aslinya membaca `ifTable`, yang tidak diisi.
+- `Unsafe.park` bangun sendiri tiap 1 ms; `unpark` tidak berbuat apa-apa.
 - `xml_block.rs`: native `XmlBlock` untuk `XmlResourceParser`, di atas `Block` milik `orata-apk`.
 - `regex.rs`: `java.util.regex` di atas `fancy-regex` (P2-07). Perbedaan dengan ICU ditulis di kepala file.
 - `fonts.rs`: native pembuat font dan `Typeface`. Hanya susunannya yang disimpan; berkas font belum dibaca (P2-08).

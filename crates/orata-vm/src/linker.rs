@@ -717,13 +717,23 @@ impl<'a> Linker<'a> {
             let (name, proto) = self.method_parts(dex, encoded.method)?;
             modifiers::method(encoded.access_flags, name, &proto, class.is_interface())
                 .map_err(|reason| invalid(&class.name, reason))?;
+            // Badan milik `core-oj` membaca `ifTable`, yang tidak diisi VM ini: pakai native.
+            // shortcut: dua method ini saja; isi `ifTable` kalau ada kode lain yang membacanya.
+            let replaced = &*class.name == b"Ljava/lang/Class;"
+                && (name == b"isInstance" || name == b"isAssignableFrom");
             let sig = self.intern(name, &proto)?;
             let method = MethodRef(next_id(self.methods.len())?);
             self.methods.push(Method {
                 class: id,
                 sig,
-                access_flags: encoded.access_flags,
-                code: encoded.code_off.map(|offset| (dex, offset)),
+                access_flags: match replaced {
+                    true => encoded.access_flags | access::NATIVE,
+                    false => encoded.access_flags,
+                },
+                code: encoded
+                    .code_off
+                    .filter(|_| !replaced)
+                    .map(|offset| (dex, offset)),
                 vtable_index: None,
             });
             class.methods.push(method);

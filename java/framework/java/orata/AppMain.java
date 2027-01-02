@@ -24,7 +24,14 @@ public final class AppMain {
         Method attach = type.getDeclaredMethod("attach", boolean.class, long.class);
         attach.setAccessible(true);
         attach.invoke(constructor.newInstance(), false, 0L);
-        Looper.loop();
+        try {
+            Looper.loop();
+        } catch (Throwable error) {
+            // Seperti `RuntimeInit`: exception tak tertangkap mengakhiri proses, bukan hanya
+            // thread utamanya.
+            error.printStackTrace();
+            System.exit(1);
+        }
     }
 
     private static void call(Class<?> type, String name) throws Exception {

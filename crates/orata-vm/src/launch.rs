@@ -30,6 +30,8 @@ pub struct Options {
     pub activity: Option<ActivityListener>,
     /// Tujuan gambar window; tanpa ini tidak ada yang digambar.
     pub present: Option<Presenter>,
+    /// Input di window; diteruskan sesudah frame pertama.
+    pub input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
 }
 
 /// Kelas pengganti framework, dari `java/framework`.
@@ -86,6 +88,9 @@ pub fn run(path: Option<&Path>, class: &str, options: Options) -> Result<i32, St
     }
     if let Some(presenter) = options.present {
         vm.set_presenter(presenter);
+    }
+    if let Some(input) = options.input {
+        vm.set_input(input);
     }
 
     let descriptor = format!("L{};", class.replace('.', "/"));

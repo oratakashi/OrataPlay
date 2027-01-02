@@ -16,12 +16,18 @@ const ANTI_ALIAS: u32 = 1;
 const ARGB_8888: u32 = 5;
 /// Density bawaan; `createBitmap` menggantinya dengan milik layar.
 const DENSITY: u32 = 160;
+/// shortcut: disimpan sebagai RGBA juga; hanya dipakai mask `RippleDrawable`.
+const ALPHA_8: u32 = 1;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum GraphicsCall {
     CreateBitmap,
     GetPixel,
-    Present,
+    Erase,
+    Recycle,
+    SurfaceSize,
+    LockCanvas,
+    PostCanvas,
     Config,
     CreateCanvas,
     DrawColor,
@@ -42,6 +48,9 @@ pub(super) enum GraphicsCall {
     TextAdvances,
     DrawText,
     DrawChars,
+    /// `drawTextRun`: teks editable (`Layout` dengan span) digambar lewat sini.
+    DrawRun,
+    DrawRunChars,
     Width,
     Height,
     Save,
@@ -55,6 +64,7 @@ pub(super) enum GraphicsCall {
     ClipRect,
     QuickReject,
     FontMetricsInt,
+    FontMetrics,
     RunAdvance,
     FontMetricsForText,
     ClipBounds,
@@ -86,7 +96,10 @@ pub(super) enum GraphicsCall {
 macro_rules! graphics {
     ($($class:literal $method:literal => $call:expr,)+) => {
         &[
-            ("Lorata/ActivityManager;.present:(J)V", GraphicsCall::Present),
+            // Surface milik window: satu per proses.
+            ("Landroid/graphics/BLASTBufferQueue;.nativeUpdate:(JJJJI)V", GraphicsCall::SurfaceSize),
+            ("Landroid/view/Surface;.nativeLockCanvas:(JLandroid/graphics/Canvas;Landroid/graphics/Rect;)J", GraphicsCall::LockCanvas),
+            ("Landroid/view/Surface;.nativeUnlockCanvasAndPost:(JLandroid/graphics/Canvas;)V", GraphicsCall::PostCanvas),
             $((concat!("Landroid/graphics/", $class, ";.", $method), $call),)+
         ]
     };
@@ -95,6 +108,8 @@ macro_rules! graphics {
 pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "Bitmap" "nativeCreate:([IIIIIIZJ)Landroid/graphics/Bitmap;" => GraphicsCall::CreateBitmap,
     "Bitmap" "nativeGetPixel:(JII)I" => GraphicsCall::GetPixel,
+    "Bitmap" "nativeErase:(JI)V" => GraphicsCall::Erase,
+    "Bitmap" "nativeRecycle:(J)V" => GraphicsCall::Recycle,
     "Bitmap" "nativeConfig:(J)I" => GraphicsCall::Config,
     "Canvas" "nInitRaster:(J)J" => GraphicsCall::CreateCanvas,
     "BaseCanvas" "nDrawColor:(JII)V" => GraphicsCall::DrawColor,
@@ -135,6 +150,8 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "PorterDuffColorFilter" "native_CreateBlendModeFilter:(II)J" => GraphicsCall::CreateColorFilter,
     "Paint" "nSetColorFilter:(JJ)J" => GraphicsCall::PaintColorFilter,
     "BaseCanvas" "nDrawText:(J[CIIFFIJ)V" => GraphicsCall::DrawChars,
+    "BaseCanvas" "nDrawTextRun:(JLjava/lang/String;IIIIFFZJ)V" => GraphicsCall::DrawRun,
+    "BaseCanvas" "nDrawTextRun:(J[CIIIIFFZJJ)V" => GraphicsCall::DrawRunChars,
     "BitmapFactory" "nativeDecodeByteArray:([BIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;" => GraphicsCall::Decode,
     "BaseCanvas" "nDrawBitmap:(JJFFJIII)V" => GraphicsCall::DrawBitmap,
     "BaseCanvas" "nDrawBitmap:(JJFFFFFFFFJII)V" => GraphicsCall::DrawBitmapRect,
@@ -155,6 +172,7 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "text/LineBreaker" "nGetLineAscent:(JI)F" => GraphicsCall::LineAscent,
     "text/LineBreaker" "nGetLineDescent:(JI)F" => GraphicsCall::LineDescent,
     "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => GraphicsCall::FontMetricsInt,
+    "Paint" "nGetFontMetrics:(JLandroid/graphics/Paint$FontMetrics;Z)F" => GraphicsCall::FontMetrics,
     "Matrix$ExtraNatives" "nCreate:(J)J" => GraphicsCall::Matrix(MatrixCall::Create),
     "Matrix" "nReset:(J)V" => GraphicsCall::Matrix(MatrixCall::Reset),
     "Matrix" "nSetConcat:(JJJ)V" => GraphicsCall::Matrix(MatrixCall::SetConcat),
@@ -225,6 +243,8 @@ pub(super) struct Canvas {
 /// Handle adalah nomor urut mulai 1.
 #[derive(Default)]
 pub(crate) struct Graphics {
+    /// Bitmap yang menjadi buffer window.
+    surface: Option<usize>,
     pub(super) matrices: Vec<orata_graphics::Matrix>,
     bitmaps: Vec<Bitmap>,
     /// Gambar milik tiap `ImageDecoder`, sampai ditutup.
@@ -249,7 +269,9 @@ impl Cx<'_, '_, '_, '_> {
         match native {
             GraphicsCall::CreateBitmap => {
                 let (width, height) = (word(3) as i32, word(4) as i32);
-                if !arguments.first().is_none_or(|a| a.1.is_null()) || word(5) != ARGB_8888 {
+                if !arguments.first().is_none_or(|a| a.1.is_null())
+                    || ![ALPHA_8, ARGB_8888].contains(&word(5))
+                {
                     return self.verify_error("hanya bitmap ARGB_8888 kosong yang didukung");
                 }
                 let Some(bitmap) = Bitmap::new(width, height) else {
@@ -378,21 +400,57 @@ impl Cx<'_, '_, '_, '_> {
                     None => self.verify_error("piksel di luar bitmap"),
                 }
             }
-            GraphicsCall::Present => {
-                let bitmap = slot(0);
-                let machine = &mut self.vm().machine;
-                let Some(bitmap) = machine.graphics.bitmaps.get(bitmap) else {
-                    return self.verify_error("handle Bitmap tidak dikenal");
-                };
-                let (width, height) = bitmap.size();
-                // Kegagalan window tidak menghentikan aplikasinya.
-                if let Some(present) = &mut machine.present
-                    && let Err(error) = present(width as u32, height as u32, bitmap.pixels())
+            // `(ptr, surfaceControl, lebar, tinggi, format)`: semuanya `long` kecuali format.
+            GraphicsCall::SurfaceSize => {
+                let (width, height) = (long(4) as i32, long(6) as i32);
+                let graphics = &mut self.vm().machine.graphics;
+                let current = graphics.surface.and_then(|at| graphics.bitmaps.get(at));
+                if current.is_none_or(|bitmap| bitmap.size() != (width, height))
+                    && let Some(bitmap) = Bitmap::new(width, height)
                 {
-                    eprintln!("orata-vm: tampilkan window: {error}");
+                    // shortcut: bitmap lama tidak dibebaskan; terjadi lagi hanya saat resize.
+                    graphics.surface = Some(graphics.bitmaps.len());
+                    graphics.bitmaps.push(bitmap);
                 }
                 number(0)
             }
+            // `Canvas` milik `Surface` diarahkan ke bitmap window. Isinya dipertahankan.
+            GraphicsCall::LockCanvas => {
+                let field =
+                    self.boot_field("Landroid/graphics/BaseCanvas;", "mNativeCanvasWrapper", "J")?;
+                let canvas = self.vm().read_raw(arguments[2].1, field, b'J') as usize;
+                let surface = self.vm().machine.graphics.surface;
+                let canvas = self.canvas(canvas.wrapping_sub(1))?;
+                canvas.bitmap = surface;
+                canvas.state = State::default();
+                number(1)
+            }
+            GraphicsCall::PostCanvas => {
+                let machine = &mut self.vm().machine;
+                machine.presented = true;
+                if let Some(bitmap) = machine.graphics.surface
+                    && let Some(bitmap) = machine.graphics.bitmaps.get(bitmap)
+                    && let Some(present) = &mut machine.present
+                {
+                    let (width, height) = bitmap.size();
+                    // Kegagalan window tidak menghentikan aplikasinya.
+                    if let Err(error) = present(width as u32, height as u32, bitmap.pixels()) {
+                        eprintln!("orata-vm: tampilkan window: {error}");
+                    }
+                }
+                number(0)
+            }
+            GraphicsCall::Erase => {
+                let (bitmap, color) = (slot(0), word(2));
+                let bitmaps = &mut self.vm().machine.graphics.bitmaps;
+                let Some(bitmap) = bitmaps.get_mut(bitmap) else {
+                    return self.verify_error("handle Bitmap tidak dikenal");
+                };
+                bitmap.draw_color(&State::default(), color, Blend::Src);
+                number(0)
+            }
+            // shortcut: piksel bitmap belum pernah dibebaskan.
+            GraphicsCall::Recycle => number(0),
             GraphicsCall::Config => number(ARGB_8888.into()),
             GraphicsCall::CreateCanvas => {
                 let bitmap = (long(0) != 0).then(|| slot(0));
@@ -517,17 +575,27 @@ impl Cx<'_, '_, '_, '_> {
             }
             // `(canvas, teks, awal, akhir, x, y, bidi, paint)`.
             // `String` memberi `(awal, akhir)`, `char[]` memberi `(indeks, jumlah)`.
-            GraphicsCall::DrawText | GraphicsCall::DrawChars => {
+            GraphicsCall::DrawText
+            | GraphicsCall::DrawChars
+            | GraphicsCall::DrawRun
+            | GraphicsCall::DrawRunChars => {
                 let text = match native {
-                    GraphicsCall::DrawText => self.substring(arguments, 2, word(3), word(4))?,
+                    GraphicsCall::DrawText | GraphicsCall::DrawRun => {
+                        self.substring(arguments, 2, word(3), word(4))?
+                    }
                     _ => {
                         let array = arguments.get(2).map_or(ObjRef::NULL, |a| a.1);
                         let (from, count) = (word(3) as i32, word(4) as i32);
                         utf16(&self.array_values(array, from, Some(count))?)
                     }
                 };
-                let at = (f32::from_bits(word(5)), f32::from_bits(word(6)));
-                let paint = *self.paint(slot(8))?;
+                // Bentuk "run" membawa rentang konteks sebelum posisinya.
+                let (x, paint) = match native {
+                    GraphicsCall::DrawText | GraphicsCall::DrawChars => (5, 8),
+                    _ => (7, 10),
+                };
+                let at = (f32::from_bits(word(x)), f32::from_bits(word(x + 1)));
+                let paint = *self.paint(slot(paint))?;
                 let canvas = slot(0);
                 self.font()?;
                 let graphics = &mut self.vm().machine.graphics;
@@ -631,6 +699,28 @@ impl Cx<'_, '_, '_, '_> {
                     }
                 }
                 number((descent - ascent + leading) as u32 as u64)
+            }
+            GraphicsCall::FontMetrics => {
+                let size = self.paint(slot(0))?.text_size;
+                let metrics = self.font()?.metrics(size);
+                let into = arguments.get(2).map_or(ObjRef::NULL, |a| a.1);
+                if !into.is_null() {
+                    let values = [
+                        ("top", metrics.top),
+                        ("ascent", metrics.ascent),
+                        ("descent", metrics.descent),
+                        ("bottom", metrics.bottom),
+                        ("leading", metrics.leading),
+                    ];
+                    for (name, value) in values {
+                        let class = "Landroid/graphics/Paint$FontMetrics;";
+                        let offset = self.boot_field(class, name, "F")?;
+                        self.vm()
+                            .write_raw(into, offset, b'F', value.to_bits().into());
+                    }
+                }
+                let spacing = metrics.descent - metrics.ascent + metrics.leading;
+                number(spacing.to_bits().into())
             }
             // `(paint, char[], awal, akhir, konteksAwal, konteksAkhir, rtl, offset, advances,
             // indeks, drawBounds, runInfo)`. Mengembalikan lebar dari awal sampai offset.

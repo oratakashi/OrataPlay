@@ -680,6 +680,10 @@ impl<'a> Vm<'a> {
         self.machine.present = Some(presenter);
     }
 
+    pub fn set_input(&mut self, input: std::sync::mpsc::Receiver<orata_ipc::Input>) {
+        self.machine.input = Some(input);
+    }
+
     pub fn set_system_dir(&mut self, folder: std::path::PathBuf) {
         self.machine.files.image = Some(folder.clone());
         self.machine.assets.system = Some(folder);

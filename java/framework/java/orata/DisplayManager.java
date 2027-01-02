@@ -6,8 +6,8 @@ import android.view.Display;
 /** Bagian {@code IDisplayManager}: satu layar berskala 100% (P2-07). */
 final class DisplayManager {
     // shortcut: ukuran tetap. Ukuran dan kepadatan sebenarnya datang dari window (P2-09).
-    static final int WIDTH = 1280;
-    static final int HEIGHT = 800;
+    static final int WIDTH = 360;
+    static final int HEIGHT = 640;
 
     private DisplayManager() {}
 

@@ -22,6 +22,7 @@ mod mapped;
 #[cfg(windows)]
 mod matrix;
 mod monitor;
+mod motion;
 mod nodes;
 mod os;
 mod parcel;
@@ -33,6 +34,7 @@ mod text;
 mod theme;
 mod thread;
 mod throw;
+mod vsync;
 mod xml_block;
 
 use std::collections::HashMap;
@@ -126,6 +128,7 @@ enum Native {
     CurrentThread,
     Status,
     Sleep,
+    Park,
     Yield,
     Lookup,
     FindVarHandle,
@@ -147,6 +150,7 @@ enum Native {
     Regex(regex::RegexCall),
     Font(fonts::FontCall),
     Node(nodes::NodeCall),
+    Motion(motion::MotionCall),
     #[cfg(windows)]
     Graphics(graphics::GraphicsCall),
     Os(os::Os),
@@ -198,6 +202,7 @@ fn natives() -> NativeRegistry<Native> {
     ] {
         registry.register(format!("Ljava/lang/{class};.{name}"), native);
     }
+    registry.register("Ljdk/internal/misc/Unsafe;.park:(ZJ)V", Native::Park);
     let lookup = "Ljava/lang/invoke/MethodHandles";
     let returns = "Ljava/lang/invoke/VarHandle;";
     let find = "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)";
@@ -278,6 +283,9 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in graphics::NATIVES {
         registry.register(*name, Native::Graphics(*native));
     }
+    for (name, native) in motion::NATIVES {
+        registry.register(*name, Native::Motion(*native));
+    }
     for (name, native) in nodes::NATIVES {
         registry.register(*name, Native::Node(*native));
     }
@@ -343,8 +351,13 @@ pub(crate) struct Machine<'a> {
     pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
     pub(crate) present: Option<crate::Presenter>,
+    pub(crate) input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
+    /// Sudah ada frame window yang dikirim.
+    presented: bool,
     pub(crate) regexes: regex::Regexes,
     queues: Vec<framework::Queue>,
+    vsyncs: Vec<vsync::Vsync>,
+    motions: Vec<motion::Motion>,
     parcels: Vec<Option<parcel::Parcel>>,
     pub(crate) assets: assets::Assets,
 }
@@ -377,8 +390,12 @@ impl Machine<'_> {
             texts: Default::default(),
             activity: None,
             present: None,
+            input: None,
+            presented: false,
             regexes: Default::default(),
             queues: Vec::new(),
+            vsyncs: Vec::new(),
+            motions: Vec::new(),
             parcels: Vec::new(),
             assets: assets::Assets::default(),
         }
