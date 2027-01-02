@@ -9,24 +9,27 @@ use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
-use orata_ipc::{Pointer, PointerAction};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use orata_ipc::{Input, PointerAction};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BeginPaint, DIB_RGB_COLORS, EndPaint, InvalidateRect, PAINTSTRUCT, SRCCOPY,
-    StretchDIBits,
+    ScreenToClient, StretchDIBits,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem,
     SetThreadDpiAwarenessContext,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetCapture, GetKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_MENU, VK_SHIFT,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
     GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostMessageW,
     PostQuitMessage, RegisterClassW, SW_SHOWNORMAL, SetWindowLongPtrW, ShowWindow,
-    TranslateMessage, WM_APP, WM_CLOSE, WM_DESTROY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
-    WM_PAINT, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+    TranslateMessage, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETFOCUS, WNDCLASSW,
+    WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
 };
 
 use crate::Frame;
@@ -42,7 +45,9 @@ struct State {
     width: i32,
     height: i32,
     on_close: Box<dyn Fn() + Send>,
-    on_pointer: Box<dyn Fn(Pointer) + Send>,
+    on_input: Box<dyn Fn(Input) + Send>,
+    /// Paruh pertama pasangan surrogate dari `WM_CHAR`.
+    surrogate: std::cell::Cell<u16>,
 }
 
 pub struct Window {
@@ -55,13 +60,13 @@ pub struct Window {
 
 impl Window {
     /// Window yang menampilkan `frame`, satu piksel frame selebar satu piksel pada skala 100%.
-    /// `on_close` dipanggil di thread window kalau pengguna menutupnya, `on_pointer` untuk
-    /// mouse kiri, dalam piksel frame.
+    /// `on_close` dipanggil di thread window kalau pengguna menutupnya, `on_input` untuk mouse,
+    /// keyboard, dan fokus.
     pub fn open(
         title: &str,
         frame: Frame,
         on_close: impl Fn() + Send + 'static,
-        on_pointer: impl Fn(Pointer) + Send + 'static,
+        on_input: impl Fn(Input) + Send + 'static,
     ) -> io::Result<Self> {
         let title: Vec<u16> = std::ffi::OsStr::new(title)
             .encode_wide()
@@ -75,7 +80,8 @@ impl Window {
             width: width as i32,
             height: height as i32,
             on_close: Box::new(on_close),
-            on_pointer: Box::new(on_pointer),
+            on_input: Box::new(on_input),
+            surrogate: Default::default(),
         };
         let (ready, opened) = sync_channel(1);
         let thread = std::thread::Builder::new()
@@ -234,6 +240,36 @@ unsafe extern "system" fn procedure(
             unsafe { ReleaseCapture() };
             0
         }
+        (WM_MOUSEWHEEL, Some(state)) => {
+            // Posisi roda dalam koordinat layar, bukan client area.
+            let mut point = POINT {
+                x: i32::from(lparam as i16),
+                y: i32::from((lparam >> 16) as i16),
+            };
+            // SAFETY: `point` tempat hasil yang sah.
+            unsafe { ScreenToClient(window, &mut point) };
+            let local = (point.y as isize) << 16 | (point.x as isize & 0xFFFF);
+            let (x, y) = position(window, state, local);
+            let delta = i32::from((wparam >> 16) as i16);
+            (state.on_input)(Input::Scroll { x, y, delta });
+            0
+        }
+        (WM_KEYDOWN, Some(state)) => {
+            key(state, true, wparam);
+            0
+        }
+        (WM_KEYUP, Some(state)) => {
+            key(state, false, wparam);
+            0
+        }
+        (WM_CHAR, Some(state)) => {
+            text(state, wparam as u16);
+            0
+        }
+        (WM_SETFOCUS | WM_KILLFOCUS, Some(state)) => {
+            (state.on_input)(Input::Focus(message == WM_SETFOCUS));
+            0
+        }
         (WM_DROP, _) => {
             // SAFETY: window milik thread ini.
             unsafe { DestroyWindow(window) };
@@ -249,8 +285,13 @@ unsafe extern "system" fn procedure(
     }
 }
 
-/// Posisi di client area menjadi piksel frame.
 fn pointer(window: HWND, state: &State, action: PointerAction, lparam: LPARAM) {
+    let (x, y) = position(window, state, lparam);
+    (state.on_input)(Input::Pointer { action, x, y });
+}
+
+/// Posisi di client area menjadi piksel frame.
+fn position(window: HWND, state: &State, lparam: LPARAM) -> (i32, i32) {
     // SAFETY: struktur C yang sah kalau semua byte-nya nol.
     let mut client: RECT = unsafe { std::mem::zeroed() };
     // SAFETY: `client` tempat hasil yang sah.
@@ -258,11 +299,40 @@ fn pointer(window: HWND, state: &State, action: PointerAction, lparam: LPARAM) {
     // Dua bagian bertanda 16 bit: negatif kalau di kiri atau di atas window.
     let scaled =
         |value: isize, size: i32, client: i32| i32::from(value as i16) * size / client.max(1);
-    (state.on_pointer)(Pointer {
-        action,
-        x: scaled(lparam, state.width, client.right),
-        y: scaled(lparam >> 16, state.height, client.bottom),
-    });
+    (
+        scaled(lparam, state.width, client.right),
+        scaled(lparam >> 16, state.height, client.bottom),
+    )
+}
+
+fn key(state: &State, down: bool, virtual_key: WPARAM) {
+    let Some(code) = crate::keys::android(virtual_key as u16) else {
+        return;
+    };
+    // `KeyEvent.META_*`: shift, ctrl, dan alt beserta sisi kirinya.
+    let modifiers = [(VK_SHIFT, 0x41), (VK_CONTROL, 0x3000), (VK_MENU, 0x12)];
+    let meta = modifiers
+        .iter()
+        // SAFETY: hanya membaca keadaan keyboard thread ini.
+        .filter(|(key, _)| unsafe { GetKeyState(i32::from(*key)) } < 0)
+        .fold(0, |meta, (_, bit)| meta | bit);
+    (state.on_input)(Input::Key { down, code, meta });
+}
+
+/// `WM_CHAR` berisi satu unit UTF-16. Karakter kontrol sudah dikirim sebagai tombol.
+fn text(state: &State, unit: u16) {
+    let high = state.surrogate.replace(0);
+    if (0xD800..0xDC00).contains(&unit) {
+        state.surrogate.set(unit);
+        return;
+    }
+    let units = [high, unit];
+    let units = &units[usize::from(high == 0)..];
+    if let Some(Ok(typed)) = char::decode_utf16(units.iter().copied()).next()
+        && !typed.is_control()
+    {
+        (state.on_input)(Input::Text(typed));
+    }
 }
 
 fn paint(window: HWND, state: &State) {

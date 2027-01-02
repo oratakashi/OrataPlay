@@ -30,8 +30,8 @@ pub struct Options {
     pub activity: Option<ActivityListener>,
     /// Tujuan gambar window; tanpa ini tidak ada yang digambar.
     pub present: Option<Presenter>,
-    /// Mouse di window; diteruskan sesudah frame pertama.
-    pub input: Option<std::sync::mpsc::Receiver<orata_ipc::Pointer>>,
+    /// Input di window; diteruskan sesudah frame pertama.
+    pub input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
 }
 
 /// Kelas pengganti framework, dari `java/framework`.

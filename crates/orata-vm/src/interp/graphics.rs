@@ -48,6 +48,9 @@ pub(super) enum GraphicsCall {
     TextAdvances,
     DrawText,
     DrawChars,
+    /// `drawTextRun`: teks editable (`Layout` dengan span) digambar lewat sini.
+    DrawRun,
+    DrawRunChars,
     Width,
     Height,
     Save,
@@ -61,6 +64,7 @@ pub(super) enum GraphicsCall {
     ClipRect,
     QuickReject,
     FontMetricsInt,
+    FontMetrics,
     RunAdvance,
     FontMetricsForText,
     ClipBounds,
@@ -146,6 +150,8 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "PorterDuffColorFilter" "native_CreateBlendModeFilter:(II)J" => GraphicsCall::CreateColorFilter,
     "Paint" "nSetColorFilter:(JJ)J" => GraphicsCall::PaintColorFilter,
     "BaseCanvas" "nDrawText:(J[CIIFFIJ)V" => GraphicsCall::DrawChars,
+    "BaseCanvas" "nDrawTextRun:(JLjava/lang/String;IIIIFFZJ)V" => GraphicsCall::DrawRun,
+    "BaseCanvas" "nDrawTextRun:(J[CIIIIFFZJJ)V" => GraphicsCall::DrawRunChars,
     "BitmapFactory" "nativeDecodeByteArray:([BIILandroid/graphics/BitmapFactory$Options;JJ)Landroid/graphics/Bitmap;" => GraphicsCall::Decode,
     "BaseCanvas" "nDrawBitmap:(JJFFJIII)V" => GraphicsCall::DrawBitmap,
     "BaseCanvas" "nDrawBitmap:(JJFFFFFFFFJII)V" => GraphicsCall::DrawBitmapRect,
@@ -166,6 +172,7 @@ pub(super) const NATIVES: &[(&str, GraphicsCall)] = graphics! {
     "text/LineBreaker" "nGetLineAscent:(JI)F" => GraphicsCall::LineAscent,
     "text/LineBreaker" "nGetLineDescent:(JI)F" => GraphicsCall::LineDescent,
     "Paint" "nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I" => GraphicsCall::FontMetricsInt,
+    "Paint" "nGetFontMetrics:(JLandroid/graphics/Paint$FontMetrics;Z)F" => GraphicsCall::FontMetrics,
     "Matrix$ExtraNatives" "nCreate:(J)J" => GraphicsCall::Matrix(MatrixCall::Create),
     "Matrix" "nReset:(J)V" => GraphicsCall::Matrix(MatrixCall::Reset),
     "Matrix" "nSetConcat:(JJJ)V" => GraphicsCall::Matrix(MatrixCall::SetConcat),
@@ -568,17 +575,27 @@ impl Cx<'_, '_, '_, '_> {
             }
             // `(canvas, teks, awal, akhir, x, y, bidi, paint)`.
             // `String` memberi `(awal, akhir)`, `char[]` memberi `(indeks, jumlah)`.
-            GraphicsCall::DrawText | GraphicsCall::DrawChars => {
+            GraphicsCall::DrawText
+            | GraphicsCall::DrawChars
+            | GraphicsCall::DrawRun
+            | GraphicsCall::DrawRunChars => {
                 let text = match native {
-                    GraphicsCall::DrawText => self.substring(arguments, 2, word(3), word(4))?,
+                    GraphicsCall::DrawText | GraphicsCall::DrawRun => {
+                        self.substring(arguments, 2, word(3), word(4))?
+                    }
                     _ => {
                         let array = arguments.get(2).map_or(ObjRef::NULL, |a| a.1);
                         let (from, count) = (word(3) as i32, word(4) as i32);
                         utf16(&self.array_values(array, from, Some(count))?)
                     }
                 };
-                let at = (f32::from_bits(word(5)), f32::from_bits(word(6)));
-                let paint = *self.paint(slot(8))?;
+                // Bentuk "run" membawa rentang konteks sebelum posisinya.
+                let (x, paint) = match native {
+                    GraphicsCall::DrawText | GraphicsCall::DrawChars => (5, 8),
+                    _ => (7, 10),
+                };
+                let at = (f32::from_bits(word(x)), f32::from_bits(word(x + 1)));
+                let paint = *self.paint(slot(paint))?;
                 let canvas = slot(0);
                 self.font()?;
                 let graphics = &mut self.vm().machine.graphics;
@@ -682,6 +699,28 @@ impl Cx<'_, '_, '_, '_> {
                     }
                 }
                 number((descent - ascent + leading) as u32 as u64)
+            }
+            GraphicsCall::FontMetrics => {
+                let size = self.paint(slot(0))?.text_size;
+                let metrics = self.font()?.metrics(size);
+                let into = arguments.get(2).map_or(ObjRef::NULL, |a| a.1);
+                if !into.is_null() {
+                    let values = [
+                        ("top", metrics.top),
+                        ("ascent", metrics.ascent),
+                        ("descent", metrics.descent),
+                        ("bottom", metrics.bottom),
+                        ("leading", metrics.leading),
+                    ];
+                    for (name, value) in values {
+                        let class = "Landroid/graphics/Paint$FontMetrics;";
+                        let offset = self.boot_field(class, name, "F")?;
+                        self.vm()
+                            .write_raw(into, offset, b'F', value.to_bits().into());
+                    }
+                }
+                let spacing = metrics.descent - metrics.ascent + metrics.leading;
+                number(spacing.to_bits().into())
             }
             // `(paint, char[], awal, akhir, konteksAwal, konteksAkhir, rtl, offset, advances,
             // indeks, drawBounds, runInfo)`. Mengembalikan lebar dari awal sampai offset.

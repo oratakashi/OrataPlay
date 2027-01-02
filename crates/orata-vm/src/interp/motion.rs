@@ -67,6 +67,8 @@ pub(crate) struct Motion {
     y: f32,
     pressure: f32,
     size: f32,
+    /// `AXIS_VSCROLL`, dalam takik roda.
+    scroll: f32,
 }
 
 macro_rules! motion {
@@ -124,6 +126,8 @@ pub(super) const NATIVES: &[(&str, MotionCall)] = motion! {
 };
 
 const COORDS: &str = "Landroid/view/MotionEvent$PointerCoords;";
+/// `MotionEvent.AXIS_VSCROLL`.
+const VSCROLL: u32 = 9;
 const PROPERTIES: &str = "Landroid/view/MotionEvent$PointerProperties;";
 
 impl Cx<'_, '_, '_, '_> {
@@ -155,6 +159,7 @@ impl Cx<'_, '_, '_, '_> {
             motion.y = self.float_field(coords, "y")?;
             motion.pressure = self.float_field(coords, "pressure")?;
             motion.size = self.float_field(coords, "size")?;
+            motion.scroll = self.packed_axis(coords, VSCROLL)?;
             return number(self.store_motion(long(0), motion));
         }
         if let Copy = call {
@@ -206,6 +211,7 @@ impl Cx<'_, '_, '_, '_> {
                     1 => motion.y + dy,
                     2 => motion.pressure,
                     3 => motion.size,
+                    VSCROLL => motion.scroll,
                     _ => 0.0,
                 })
             }
@@ -235,7 +241,13 @@ impl Cx<'_, '_, '_, '_> {
             }
             // `SOURCE_CLASS_POINTER`.
             Constant(value) => number(value.into()),
-            IsTouch => number((motion.fields[Field::Source as usize] & 2 != 0).into()),
+            IsTouch => {
+                // `SOURCE_CLASS_POINTER`, dan `ACTION_DOWN` sampai `ACTION_POINTER_UP`: roda
+                // dan hover bukan sentuhan.
+                let pointer = motion.fields[Field::Source as usize] & 2 != 0;
+                let touch = motion.fields[Field::Action as usize] & 0xFF <= 6;
+                number((pointer && touch).into())
+            }
             Initialize | Copy | Dispose => unreachable!("sudah ditangani di atas"),
         }
     }
@@ -268,6 +280,22 @@ impl Cx<'_, '_, '_, '_> {
         let element = self.vm().element(array, 0);
         let (offset, ty) = self.check(element)?;
         Ok(ObjRef(self.vm().read_raw(array, offset, ty) as u32))
+    }
+
+    /// Nilai `axis` di `PointerCoords` yang tidak punya field sendiri: bit dari kiri di
+    /// `mPackedAxisBits`, nilainya urut menurut nomor axis.
+    fn packed_axis(&mut self, coords: ObjRef, axis: u32) -> Exec<f32> {
+        let bits = self.boot_field(COORDS, "mPackedAxisBits", "J")?;
+        let values = self.boot_field(COORDS, "mPackedAxisValues", "[F")?;
+        let bits = self.vm().read_raw(coords, bits, b'J');
+        if bits & (1 << (63 - axis)) == 0 {
+            return Ok(0.0);
+        }
+        let index = (bits >> (63 - axis)).count_ones() - 1;
+        let values = ObjRef(self.vm().read_raw(coords, values, b'L') as u32);
+        let element = self.vm().element(values, index as i32);
+        let (offset, ty) = self.check(element)?;
+        Ok(f32::from_bits(self.vm().read_raw(values, offset, ty) as u32))
     }
 
     fn int_field(&mut self, object: ObjRef, class: &str, name: &str) -> Exec<u32> {

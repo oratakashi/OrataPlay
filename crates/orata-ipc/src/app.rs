@@ -46,16 +46,27 @@ pub enum OpenMode {
 pub enum BrokerEvent {
     /// `from` diisi broker, jadi bisa dipercaya. Kosong berarti broker sendiri.
     Message { from: String, data: Vec<u8> },
-    /// Mouse di window aplikasi.
-    Pointer(Pointer),
+    /// Input di window aplikasi.
+    Input(Input),
 }
 
-/// Satu kejadian mouse, dalam piksel frame.
+/// Satu kejadian input. Posisi dalam piksel frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Pointer {
-    pub action: PointerAction,
-    pub x: i32,
-    pub y: i32,
+pub enum Input {
+    /// Mouse kiri.
+    Pointer {
+        action: PointerAction,
+        x: i32,
+        y: i32,
+    },
+    /// `code` dan `meta` memakai nilai `KeyEvent`.
+    Key { down: bool, code: i32, meta: i32 },
+    /// Satu karakter yang diketik, sesuai layout keyboard host.
+    Text(char),
+    /// Roda mouse di posisi `x`, `y`; 120 satu takik, positif menjauhi pengguna.
+    Scroll { x: i32, y: i32, delta: i32 },
+    /// Window mendapat atau kehilangan fokus keyboard.
+    Focus(bool),
 }
 
 /// Urutannya sama dengan `MotionEvent.ACTION_*`.

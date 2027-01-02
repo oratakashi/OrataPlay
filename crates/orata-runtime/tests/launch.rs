@@ -9,9 +9,12 @@ use std::time::{Duration, Instant};
 
 use orata_broker::{Config, run};
 use orata_sandbox::{DataRoot, Profile};
+use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::Foundation::RECT;
+use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, PostMessageW, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    FindWindowW, GetClientRect, PostMessageW, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEWHEEL, WM_SETFOCUS,
 };
 
 const PACKAGE: &str = "com.contoh.app";
@@ -73,7 +76,7 @@ fn the_broker_sees_the_activity_resume() {
         .lines()
         .find(|line| line.contains("app_exit"))
         .expect(&context);
-    // Status 0 hanya datang dari `onClick` tombolnya.
+    // Status 0 hanya datang dari `onClick`, sesudah ketikan dan gulirannya sampai.
     assert!(exit.contains(r#""code":"0""#), "{context}");
     assert!(
         exit.contains("com.contoh.app/.MainActivity Resumed"),
@@ -82,7 +85,8 @@ fn the_broker_sees_the_activity_resume() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-/// Menunggu window aplikasi, lalu mengklik tombol "Tekan" di frame 360 x 640.
+/// Menunggu window aplikasi, mengetik "ab", menghapus "b", menggulir satu takik, lalu mengklik
+/// tombol "Tekan" di frame 360 x 640.
 fn click_the_button() -> bool {
     let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
     let (class, title) = (wide("OrataPlayApp"), wide(PACKAGE));
@@ -101,10 +105,27 @@ fn click_the_button() -> bool {
         unsafe { GetClientRect(window, &mut client) };
         let (x, y) = (60 * client.right / 360, 107 * client.bottom / 640);
         let position = (y << 16 | x) as isize;
-        for message in [WM_LBUTTONDOWN, WM_LBUTTONUP] {
+        // `VK_BACK`, dan satu takik roda ke arah pengguna.
+        let back = 0x08;
+        let wheel = usize::from(-120_i16 as u16) << 16;
+        // Posisi roda dikirim dalam koordinat layar.
+        let mut point = POINT { x, y };
+        // SAFETY: `point` tempat hasil yang sah.
+        unsafe { ClientToScreen(window, &mut point) };
+        let on_screen = (point.y << 16 | (point.x & 0xFFFF)) as isize;
+        for (message, value, extra) in [
+            (WM_SETFOCUS, 0, 0),
+            (WM_CHAR, usize::from(b'a'), 0),
+            (WM_CHAR, usize::from(b'b'), 0),
+            (WM_KEYDOWN, back, 0),
+            (WM_KEYUP, back, 0),
+            (WM_MOUSEWHEEL, wheel, on_screen),
+            (WM_LBUTTONDOWN, 0, position),
+            (WM_LBUTTONUP, 0, position),
+        ] {
             // SAFETY: hanya mengirim pesan; handle yang sudah mati ditolak.
-            unsafe { PostMessageW(window, message, 0, position) };
-            std::thread::sleep(Duration::from_millis(100));
+            unsafe { PostMessageW(window, message, value, extra) };
+            std::thread::sleep(Duration::from_millis(200));
         }
         return true;
     }

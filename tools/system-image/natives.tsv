@@ -405,8 +405,8 @@ ada	-	Landroid/graphics/BaseCanvas;.nDrawText:(JLjava/lang/String;IIFFIJ)V
 ada	-	Landroid/graphics/BaseCanvas;.nDrawText:(J[CIIFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextOnPath:(JLjava/lang/String;JFFIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawTextOnPath:(J[CIIJFFIJ)V
-belum	-	Landroid/graphics/BaseCanvas;.nDrawTextRun:(JLjava/lang/String;IIIIFFZJ)V
-belum	-	Landroid/graphics/BaseCanvas;.nDrawTextRun:(J[CIIIIFFZJJ)V
+ada	-	Landroid/graphics/BaseCanvas;.nDrawTextRun:(JLjava/lang/String;IIIIFFZJ)V
+ada	-	Landroid/graphics/BaseCanvas;.nDrawTextRun:(J[CIIIIFFZJJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nDrawVertices:(JII[FI[FI[II[SIIJ)V
 belum	-	Landroid/graphics/BaseCanvas;.nPunchHole:(JFFFFFFF)V
 belum	-	Landroid/graphics/BaseRecordingCanvas;.nDrawArc:(JFFFFFFZJ)V
@@ -810,12 +810,12 @@ belum	-	Landroid/graphics/Paint;.nBreakText:(J[CIIFI[F)I
 belum	-	Landroid/graphics/Paint;.nCreateFontVariationBuilder:(I)J
 ada	-	Landroid/graphics/Paint;.nDescent:(J)F
 belum	-	Landroid/graphics/Paint;.nEqualsForTextMeasurement:(JJ)Z
-belum	-	Landroid/graphics/Paint;.nGetCharArrayBounds:(J[CIIILandroid/graphics/Rect;)V
+ada	-	Landroid/graphics/Paint;.nGetCharArrayBounds:(J[CIIILandroid/graphics/Rect;)V
 belum	-	Landroid/graphics/Paint;.nGetElegantTextHeight:(J)I
 ada	-	Landroid/graphics/Paint;.nGetEndHyphenEdit:(J)I
 belum	-	Landroid/graphics/Paint;.nGetFillPath:(JJJ)Z
 ada	-	Landroid/graphics/Paint;.nGetFlags:(J)I
-belum	-	Landroid/graphics/Paint;.nGetFontMetrics:(JLandroid/graphics/Paint$FontMetrics;Z)F
+ada	-	Landroid/graphics/Paint;.nGetFontMetrics:(JLandroid/graphics/Paint$FontMetrics;Z)F
 ada	-	Landroid/graphics/Paint;.nGetFontMetricsInt:(JLandroid/graphics/Paint$FontMetricsInt;Z)I
 ada	-	Landroid/graphics/Paint;.nGetFontMetricsIntForText:(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V
 ada	-	Landroid/graphics/Paint;.nGetFontMetricsIntForText:(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V
@@ -909,7 +909,7 @@ ada	-	Landroid/graphics/Path;.nClose:(J)V
 belum	-	Landroid/graphics/Path;.nComputeBounds:(JLandroid/graphics/RectF;)V
 belum	-	Landroid/graphics/Path;.nConicTo:(JFFFFF)V
 ada	-	Landroid/graphics/Path;.nCubicTo:(JFFFFFF)V
-belum	-	Landroid/graphics/Path;.nGetFillType:(J)I
+ada	-	Landroid/graphics/Path;.nGetFillType:(J)I
 ada	-	Landroid/graphics/Path;.nGetFinalizer:()J
 belum	-	Landroid/graphics/Path;.nGetGenerationID:(J)I
 belum	-	Landroid/graphics/Path;.nIncReserve:(JI)V
@@ -933,7 +933,7 @@ belum	-	Landroid/graphics/Path;.nRQuadTo:(JFFFF)V
 ada	-	Landroid/graphics/Path;.nReset:(J)V
 ada	-	Landroid/graphics/Path;.nRewind:(J)V
 belum	-	Landroid/graphics/Path;.nSet:(JJ)V
-belum	-	Landroid/graphics/Path;.nSetFillType:(JI)V
+ada	-	Landroid/graphics/Path;.nSetFillType:(JI)V
 belum	-	Landroid/graphics/Path;.nSetLastPoint:(JFF)V
 belum	-	Landroid/graphics/Path;.nTransform:(JJ)V
 belum	-	Landroid/graphics/Path;.nTransform:(JJJ)V
@@ -4135,7 +4135,7 @@ belum	-	Landroid/view/InputEventReceiver;.nativeDispose:(J)V
 belum	-	Landroid/view/InputEventReceiver;.nativeDump:(JLjava/lang/String;)Ljava/lang/String;
 belum	-	Landroid/view/InputEventReceiver;.nativeFinishInputEvent:(JIZ)V
 belum	-	Landroid/view/InputEventReceiver;.nativeGetFrameMetricsObserver:(J)J
-belum	-	Landroid/view/InputEventReceiver;.nativeGetToken:(J)Landroid/os/IBinder;
+ada	-	Landroid/view/InputEventReceiver;.nativeGetToken:(J)Landroid/os/IBinder;
 ada	-	Landroid/view/InputEventReceiver;.nativeInit:(Ljava/lang/ref/WeakReference;Landroid/view/InputChannel;Landroid/os/MessageQueue;)J
 belum	-	Landroid/view/InputEventReceiver;.nativeProbablyHasInput:(J)Z
 belum	-	Landroid/view/InputEventSender;.nativeDispose:(J)V
@@ -4150,11 +4150,11 @@ belum	-	Landroid/view/InputQueue;.nativeSendMotionEvent:(JLandroid/view/MotionEv
 belum	-	Landroid/view/InputWindowHandle;.nativeDispose:()V
 belum	-	Landroid/view/KeyCharacterMap;.nativeDispose:(J)V
 belum	-	Landroid/view/KeyCharacterMap;.nativeEquals:(JJ)Z
-belum	-	Landroid/view/KeyCharacterMap;.nativeGetCharacter:(JII)C
+ada	-	Landroid/view/KeyCharacterMap;.nativeGetCharacter:(JII)C
 belum	-	Landroid/view/KeyCharacterMap;.nativeGetDisplayLabel:(JI)C
 belum	-	Landroid/view/KeyCharacterMap;.nativeGetEvents:(J[C)[Landroid/view/KeyEvent;
 belum	-	Landroid/view/KeyCharacterMap;.nativeGetFallbackAction:(JIILandroid/view/KeyCharacterMap$FallbackAction;)Z
-belum	-	Landroid/view/KeyCharacterMap;.nativeGetKeyboardType:(J)I
+ada	-	Landroid/view/KeyCharacterMap;.nativeGetKeyboardType:(J)I
 belum	-	Landroid/view/KeyCharacterMap;.nativeGetMappedKey:(JI)I
 belum	-	Landroid/view/KeyCharacterMap;.nativeGetMatch:(JI[CI)C
 belum	-	Landroid/view/KeyCharacterMap;.nativeGetNumber:(JI)C
@@ -4164,7 +4164,7 @@ belum	-	Landroid/view/KeyCharacterMap;.nativeReadFromParcel:(Landroid/os/Parcel;
 belum	-	Landroid/view/KeyCharacterMap;.nativeWriteToParcel:(JLandroid/os/Parcel;)V
 belum	-	Landroid/view/KeyEvent;.nativeKeyCodeFromString:(Ljava/lang/String;)I
 belum	-	Landroid/view/KeyEvent;.nativeKeyCodeToString:(I)Ljava/lang/String;
-belum	-	Landroid/view/KeyEvent;.nativeNextId:()I
+ada	-	Landroid/view/KeyEvent;.nativeNextId:()I
 belum	-	Landroid/view/MotionEvent;.nativeAddBatch:(JJ[Landroid/view/MotionEvent$PointerCoords;I)V
 belum	-	Landroid/view/MotionEvent;.nativeApplyTransform:(JLandroid/graphics/Matrix;)V
 belum	-	Landroid/view/MotionEvent;.nativeAxisFromString:(Ljava/lang/String;)I
@@ -5833,7 +5833,7 @@ ada	-	Ljdk/internal/misc/Unsafe;.getShort:(Ljava/lang/Object;J)S
 ada	-	Ljdk/internal/misc/Unsafe;.getShortVolatile:(Ljava/lang/Object;J)S
 ada	-	Ljdk/internal/misc/Unsafe;.loadFence:()V
 ada	-	Ljdk/internal/misc/Unsafe;.pageSize:()I
-belum	-	Ljdk/internal/misc/Unsafe;.park:(ZJ)V
+ada	-	Ljdk/internal/misc/Unsafe;.park:(ZJ)V
 ada	-	Ljdk/internal/misc/Unsafe;.putBoolean:(Ljava/lang/Object;JZ)V
 ada	-	Ljdk/internal/misc/Unsafe;.putBooleanVolatile:(Ljava/lang/Object;JZ)V
 belum	-	Ljdk/internal/misc/Unsafe;.putByte:(JB)V
@@ -5861,7 +5861,7 @@ ada	-	Ljdk/internal/misc/Unsafe;.putShort:(Ljava/lang/Object;JS)V
 ada	-	Ljdk/internal/misc/Unsafe;.putShortVolatile:(Ljava/lang/Object;JS)V
 belum	-	Ljdk/internal/misc/Unsafe;.setMemory:(JJB)V
 ada	ya	Ljdk/internal/misc/Unsafe;.storeFence:()V
-belum	-	Ljdk/internal/misc/Unsafe;.unpark:(Ljava/lang/Object;)V
+ada	-	Ljdk/internal/misc/Unsafe;.unpark:(Ljava/lang/Object;)V
 belum	-	Ljdk/internal/misc/VM;.getNanoTimeAdjustment:(J)J
 belum	-	Ljdk/internal/vm/Continuation;.doYieldNative:(Ldalvik/system/VirtualThreadContext;Ldalvik/system/VirtualThreadParkedStates;Ldalvik/system/VirtualThreadParkingError;)I
 belum	-	Ljdk/internal/vm/Continuation;.enterSpecial:(Ljdk/internal/vm/Continuation;ZZ)V

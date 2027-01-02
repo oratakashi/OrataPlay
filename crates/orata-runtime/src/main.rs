@@ -57,14 +57,14 @@ fn start(args: &[String]) -> Result<i32, String> {
         Peer::connect(PipeReader::from(input), PipeWriter::from(output), TIMEOUT)
             .map_err(|error| error.to_string())?;
     // Thread ini juga mengosongkan antrean, supaya balasan tidak tertahan.
-    let (pointers, input_events) = std::sync::mpsc::channel();
+    let (inputs, input_events) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         for message in messages {
             // shortcut: pesan dari aplikasi lain belum dipakai.
             if let Message::Event(body) = message
-                && let Ok(BrokerEvent::Pointer(pointer)) = orata_ipc::decode(&body)
+                && let Ok(BrokerEvent::Input(input)) = orata_ipc::decode(&body)
             {
-                let _ = pointers.send(pointer);
+                let _ = inputs.send(input);
             }
         }
     });

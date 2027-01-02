@@ -17,7 +17,8 @@ View yang tidak menempel ke window tidak menjalankan `post`, sedangkan klik, ani
 
 - `ViewRootImpl` milik framework dijalankan apa adanya. Yang diganti adalah sisi di bawahnya: `IWindowSession` di dalam proses (`orata.WindowSession`), `SurfaceControl` dan `BLASTBufferQueue` kosong, dan vsync 60 Hz dari `nativePollOnce`.
 - Gambarnya lewat jalur software. `Surface.lockCanvas` mengarahkan canvas ke bitmap window, `unlockCanvasAndPost` mengirimnya ke broker.
-- Mouse dari broker dikirim sebagai `BrokerEvent::Pointer`, lalu `orata.Input` membuat `MotionEvent` dan memberikannya ke `ViewRootImpl.enqueueInputEvent`. `InputChannel` tidak dipakai.
+- Input dari broker dikirim sebagai `BrokerEvent::Input`, lalu `orata.Input` membuat `MotionEvent` atau `KeyEvent` dan memberikannya ke `ViewRootImpl.enqueueInputEvent`. `InputChannel` tidak dipakai.
+- Tombol dan karakter dikirim terpisah. Karakter mengikuti layout keyboard Windows dan datang sebagai teks; `KeyCharacterMap` keyboard virtualnya kosong supaya tombolnya tidak menyisipkan huruf kedua kali.
 
 ## Alternatif
 
@@ -28,7 +29,8 @@ View yang tidak menempel ke window tidak menjalankan `post`, sedangkan klik, ani
 
 - Method `void` `IWindowSession` yang belum ada diabaikan diam-diam. Yang mengembalikan nilai tetap melempar exception.
 - Ripple bermotif butuh akselerasi hardware, jadi dilewati framework sendiri dan dicatat sebagai error di log.
-- Antrean thread utama diperiksa 60 kali per detik selama ada window, karena pengirim mouse belum bisa membangunkan VM.
+- `KeyEvent.getUnicodeChar` mengembalikan 0, jadi aplikasi yang membaca huruf dari tombol tidak mendapatkannya.
+- Antrean thread utama diperiksa 60 kali per detik selama ada window, karena pengirim input belum bisa membangunkan VM.
 - Exception yang tidak tertangkap di thread utama sekarang mengakhiri proses.
 
 ## Terkait

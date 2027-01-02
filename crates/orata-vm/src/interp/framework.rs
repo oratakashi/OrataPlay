@@ -50,6 +50,35 @@ macro_rules! natives {
 }
 
 pub(super) const NATIVES: &[(&str, Framework)] = natives![
+    (
+        "Ljdk/internal/misc/Unsafe",
+        "unpark:(Ljava/lang/Object;)V",
+        Nothing
+    ),
+    (
+        "Landroid/view/InputEventReceiver",
+        "nativeGetToken:(J)Landroid/os/IBinder;",
+        Nothing
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetKeyboardType:(J)I",
+        One
+    ),
+    (
+        "Landroid/view/KeyCharacterMap",
+        "nativeGetCharacter:(JII)C",
+        Nothing
+    ),
+    ("Landroid/view/KeyEvent", "nativeNextId:()I", One),
+    ("Landroid/graphics/Path", "nSetFillType:(JI)V", Nothing),
+    ("Landroid/graphics/Path", "nGetFillType:(J)I", Nothing),
+    // shortcut: kotaknya dibiarkan kosong; ukur sungguhan kalau ada yang memakainya.
+    (
+        "Landroid/graphics/Paint",
+        "nGetCharArrayBounds:(J[CIIILandroid/graphics/Rect;)V",
+        Nothing
+    ),
     ("Landroid/util/StatsLog", "writeImpl:([BII)V", Nothing),
     (
         "Landroid/graphics/RuntimeShader",

@@ -5,6 +5,8 @@
 
 use std::time::{Duration, Instant};
 
+use orata_ipc::Input;
+
 use crate::InvokeKind;
 
 use super::thread::Cx;
@@ -23,7 +25,7 @@ pub(crate) struct Vsync {
 }
 
 impl Cx<'_, '_, '_, '_> {
-    /// Apakah `queue` antrean thread utama yang menerima mouse: pemilik vsync pertama.
+    /// Apakah `queue` antrean thread utama yang menerima input: pemilik vsync pertama.
     pub(super) fn takes_input(&mut self, queue: usize) -> bool {
         let machine = &self.vm().machine;
         machine.presented
@@ -34,7 +36,7 @@ impl Cx<'_, '_, '_, '_> {
                 .is_some_and(|first| first.queue == queue)
     }
 
-    /// Meneruskan satu kejadian mouse ke `orata.Input`. `false` kalau tidak ada.
+    /// Meneruskan satu kejadian input ke `orata.Input`. `false` kalau tidak ada.
     pub(super) fn input_deliver(&mut self) -> Exec<bool> {
         let received = self
             .vm()
@@ -42,22 +44,32 @@ impl Cx<'_, '_, '_, '_> {
             .input
             .as_ref()
             .map(|input| input.try_recv());
-        let Some(Ok(pointer)) = received else {
+        let Some(Ok(input)) = received else {
             return Ok(false);
         };
         let class = self.boot_class("Lorata/Input;")?;
         self.ensure_initialized(class)?;
-        let found =
-            self.vm()
-                .linker
-                .find_method(class, class, "pointer", "(III)V", InvokeKind::Static);
+        let int = |value: i32| value as u32;
+        let (name, proto, values) = match input {
+            Input::Pointer { action, x, y } => {
+                ("pointer", "(III)V", vec![action as u32, int(x), int(y)])
+            }
+            Input::Key { down, code, meta } => {
+                ("key", "(ZII)V", vec![down.into(), int(code), int(meta)])
+            }
+            Input::Text(typed) => ("text", "(I)V", vec![typed.into()]),
+            Input::Scroll { x, y, delta } => ("scroll", "(III)V", vec![int(x), int(y), int(delta)]),
+            Input::Focus(focused) => ("focus", "(Z)V", vec![focused.into()]),
+        };
+        let found = self
+            .vm()
+            .linker
+            .find_method(class, class, name, proto, InvokeKind::Static);
         let method = self.check(found)?;
-        let word = |value: i32| (value as u32, ObjRef::NULL);
-        let words = [
-            word(pointer.action as i32),
-            word(pointer.x),
-            word(pointer.y),
-        ];
+        let words: Vec<_> = values
+            .into_iter()
+            .map(|value| (value, ObjRef::NULL))
+            .collect();
         self.call(method, &words)?;
         Ok(true)
     }

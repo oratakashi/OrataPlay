@@ -128,6 +128,7 @@ enum Native {
     CurrentThread,
     Status,
     Sleep,
+    Park,
     Yield,
     Lookup,
     FindVarHandle,
@@ -201,6 +202,7 @@ fn natives() -> NativeRegistry<Native> {
     ] {
         registry.register(format!("Ljava/lang/{class};.{name}"), native);
     }
+    registry.register("Ljdk/internal/misc/Unsafe;.park:(ZJ)V", Native::Park);
     let lookup = "Ljava/lang/invoke/MethodHandles";
     let returns = "Ljava/lang/invoke/VarHandle;";
     let find = "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)";
@@ -349,7 +351,7 @@ pub(crate) struct Machine<'a> {
     pub(crate) texts: text::Texts,
     pub(crate) activity: Option<crate::ActivityListener>,
     pub(crate) present: Option<crate::Presenter>,
-    pub(crate) input: Option<std::sync::mpsc::Receiver<orata_ipc::Pointer>>,
+    pub(crate) input: Option<std::sync::mpsc::Receiver<orata_ipc::Input>>,
     /// Sudah ada frame window yang dikirim.
     presented: bool,
     pub(crate) regexes: regex::Regexes,

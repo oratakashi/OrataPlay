@@ -680,7 +680,7 @@ impl<'a> Vm<'a> {
         self.machine.present = Some(presenter);
     }
 
-    pub fn set_input(&mut self, input: std::sync::mpsc::Receiver<orata_ipc::Pointer>) {
+    pub fn set_input(&mut self, input: std::sync::mpsc::Receiver<orata_ipc::Input>) {
         self.machine.input = Some(input);
     }
 
