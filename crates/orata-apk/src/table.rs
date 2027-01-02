@@ -1,13 +1,17 @@
 //! `resources.arsc`: tabel resource dan pencarian menurut konfigurasi.
 //!
-//! shortcut: seluruh tabel dibaca di depan, dan chunk di balik feature flag dilewati. Tema,
-//! overlay, dan package dinamis belum ada.
+//! Byte tabel disimpan apa adanya; string dan entri baru dibaca saat diminta, karena
+//! `framework-res` punya ratusan ribu entri (PERF-02).
+//!
+//! shortcut: chunk di balik feature flag dilewati. Tema, overlay, dan package dinamis belum
+//! ada.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::ops::Range;
+use std::sync::Arc;
 
 use crate::config::Config;
-use crate::xml::{self, Value, string_pool};
+use crate::xml::{self, Pool, Value};
 use crate::{Error, Result, slice, u16_at, u32_at};
 
 const TABLE: u16 = 0x0002;
@@ -20,36 +24,59 @@ const SPARSE: u8 = 0x01;
 const OFFSET16: u8 = 0x02;
 const COMPLEX: u16 = 0x0001;
 const COMPACT: u16 = 0x0008;
+const STRING_VALUE: u8 = 0x03;
 
 /// Rantai referensi dan parent style yang diikuti.
 const MAX_CHAIN: usize = 20;
 
+/// `Res_value` apa adanya. String ditunjuk lewat indeks ke [`Table::strings`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Raw {
+    pub kind: u8,
+    pub data: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Data {
-    Value(Value),
+    Value(Raw),
     /// Style, array, plurals, atau definisi atribut.
     Bag {
         parent: u32,
-        items: Vec<(u32, Value)>,
+        items: Vec<(u32, Raw)>,
     },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
-    pub name: Rc<str>,
+    pub name: Arc<str>,
     pub data: Data,
 }
 
-/// Nilai satu tipe untuk satu konfigurasi, menurut indeks entri.
+/// Nilai satu tipe untuk satu konfigurasi.
 #[derive(Debug)]
 pub struct Variant {
     pub config: Config,
-    pub entries: BTreeMap<u16, Entry>,
+    /// Letak chunk-nya di tabel.
+    chunk: Range<usize>,
+    keys: Keys,
+}
+
+/// Pool beserta letaknya di tabel.
+#[derive(Debug, Clone, Default)]
+struct Keys {
+    chunk: Range<usize>,
+    pool: Pool,
+}
+
+impl Keys {
+    fn get(&self, data: &[u8], index: usize) -> Option<Arc<str>> {
+        self.pool.get(data.get(self.chunk.clone())?, index).ok()
+    }
 }
 
 #[derive(Debug, Default)]
 pub struct Type {
-    pub name: Rc<str>,
+    pub name: Arc<str>,
     pub entry_count: u32,
     pub variants: Vec<Variant>,
 }
@@ -64,10 +91,12 @@ pub struct Package {
 #[derive(Debug)]
 pub struct Table {
     pub packages: Vec<Package>,
+    data: Vec<u8>,
+    strings: Keys,
 }
 
-/// Anak-anak sebuah chunk, mulai `at`.
-fn chunks(data: &[u8], mut at: usize) -> impl Iterator<Item = Result<(u16, &[u8])>> {
+/// Anak-anak sebuah chunk mulai `at`: jenis, letak, dan isinya.
+fn chunks(data: &[u8], mut at: usize) -> impl Iterator<Item = Result<(u16, usize, &[u8])>> {
     std::iter::from_fn(move || {
         if at >= data.len() {
             return None;
@@ -78,11 +107,11 @@ fn chunks(data: &[u8], mut at: usize) -> impl Iterator<Item = Result<(u16, &[u8]
             if size < header.max(8) {
                 return Err(Error("ukuran chunk rusak"));
             }
-            Ok((u16_at(data, at)?, slice(data, at, size)?))
+            Ok((u16_at(data, at)?, at, slice(data, at, size)?))
         };
         let result = next();
         at = match &result {
-            Ok((_, chunk)) => at + chunk.len(),
+            Ok((_, _, chunk)) => at + chunk.len(),
             Err(_) => data.len(),
         };
         Some(result)
@@ -90,25 +119,77 @@ fn chunks(data: &[u8], mut at: usize) -> impl Iterator<Item = Result<(u16, &[u8]
 }
 
 impl Table {
-    pub fn parse(data: &[u8]) -> Result<Self> {
-        if u16_at(data, 0)? != TABLE {
+    /// Memeriksa susunan chunk. Entri yang rusak baru ketahuan saat dibaca, dan dianggap
+    /// tidak ada.
+    pub fn parse(mut data: Vec<u8>) -> Result<Self> {
+        if u16_at(&data, 0)? != TABLE {
             return Err(Error("bukan resources.arsc"));
         }
-        let data = slice(data, 0, u32_at(data, 4)? as usize)?;
-        let mut values = Vec::new();
+        let size = u32_at(&data, 4)? as usize;
+        if size > data.len() {
+            return Err(Error("tabel terpotong"));
+        }
+        data.truncate(size);
+        let mut strings = Keys::default();
         let mut packages = Vec::new();
-        for chunk in chunks(data, usize::from(u16_at(data, 2)?)) {
-            let (kind, chunk) = chunk?;
+        for child in chunks(&data, usize::from(u16_at(&data, 2)?)) {
+            let (kind, at, chunk) = child?;
             match kind {
-                STRING_POOL => values = string_pool(chunk)?,
-                PACKAGE => merge(&mut packages, package(chunk, &values)?),
+                STRING_POOL => {
+                    strings = Keys {
+                        chunk: at..at + chunk.len(),
+                        pool: Pool::parse(chunk)?,
+                    };
+                }
+                PACKAGE => merge(&mut packages, package(chunk, at)?),
                 _ => {}
             }
         }
-        Ok(Self { packages })
+        Ok(Self {
+            packages,
+            data,
+            strings,
+        })
     }
 
-    fn type_of(&self, id: u32) -> Option<&Type> {
+    pub fn string_count(&self) -> usize {
+        self.strings.pool.count
+    }
+
+    /// String ke-`index` milik pool tabel.
+    pub fn string(&self, index: u32) -> Option<Arc<str>> {
+        self.strings.get(&self.data, index as usize)
+    }
+
+    /// Entri ke-`index` dari `variant`, kalau ada.
+    pub fn entry(&self, variant: &Variant, index: u16) -> Option<Entry> {
+        let chunk = self.data.get(variant.chunk.clone())?;
+        let at = entry_offset(chunk, index).ok()??;
+        entry(chunk, at, &self.data, &variant.keys, &self.strings).ok()
+    }
+
+    /// Indeks entri yang mungkin ada di `variant`.
+    pub fn indices(&self, variant: &Variant) -> impl Iterator<Item = u16> + '_ {
+        let chunk = self.data.get(variant.chunk.clone()).unwrap_or_default();
+        let sparse = slice(chunk, 9, 1).is_ok_and(|flags| flags[0] & SPARSE != 0);
+        let header = usize::from(u16_at(chunk, 2).unwrap_or_default());
+        let count = u32_at(chunk, 12).unwrap_or_default() as usize;
+        (0..count.min(chunk.len() / 2)).filter_map(move |slot| match sparse {
+            true => u16_at(chunk, header + slot * 4).ok(),
+            false => u16::try_from(slot).ok(),
+        })
+    }
+
+    /// Nilai bertipe dari sebuah `Res_value`.
+    pub fn value(&self, raw: Raw) -> Value {
+        let string = |index: u32| {
+            self.string(index)
+                .ok_or(Error("indeks string di luar pool"))
+        };
+        xml::typed(raw.kind, raw.data, string).unwrap_or(Value::Null)
+    }
+
+    pub fn type_of(&self, id: u32) -> Option<&Type> {
         let package = self.packages.iter().find(|p| u32::from(p.id) == id >> 24)?;
         package.types.get(&((id >> 16) as u8))
     }
@@ -116,19 +197,19 @@ impl Table {
     /// `tipe/nama` sebuah resource.
     pub fn name(&self, id: u32) -> Option<String> {
         let kind = self.type_of(id)?;
-        let mut entries = kind.variants.iter().map(|v| v.entries.get(&(id as u16)));
-        let entry = entries.find_map(|e| e)?;
+        let mut all = kind.variants.iter();
+        let entry = all.find_map(|variant| self.entry(variant, id as u16))?;
         Some(format!("{}/{}", kind.name, entry.name))
     }
 
     /// Nilai yang paling cocok dengan `device`, beserta konfigurasinya.
-    pub fn get(&self, id: u32, device: &Config) -> Option<(&Config, &Entry)> {
+    pub fn get(&self, id: u32, device: &Config) -> Option<(&Config, Entry)> {
         let candidates = self.type_of(id)?.variants.iter().filter_map(|variant| {
-            let entry = variant.entries.get(&(id as u16))?;
-            variant
-                .config
-                .matches(device)
-                .then_some((&variant.config, entry))
+            if !variant.config.matches(device) {
+                return None;
+            }
+            let entry = self.entry(variant, id as u16)?;
+            Some((&variant.config, entry))
         });
         candidates.reduce(|best, next| {
             if next.0.is_better_than(best.0, device) {
@@ -143,15 +224,14 @@ impl Table {
     pub fn resolve(&self, mut id: u32, device: &Config) -> Option<Value> {
         for _ in 0..MAX_CHAIN {
             let (_, entry) = self.get(id, device)?;
-            match &entry.data {
-                Data::Value(Value::Reference(next)) if *next != 0 => {
+            match entry.data {
+                Data::Value(raw) => match self.value(raw) {
                     // Referensi ke luar tabel ini, misalnya ke framework, dibiarkan.
-                    if self.type_of(*next).is_none() {
-                        return Some(Value::Reference(*next));
+                    Value::Reference(next) if next != 0 && self.type_of(next).is_some() => {
+                        id = next;
                     }
-                    id = *next;
-                }
-                Data::Value(value) => return Some(value.clone()),
+                    value => return Some(value),
+                },
                 Data::Bag { .. } => return Some(Value::Reference(id)),
             }
         }
@@ -173,7 +253,7 @@ fn merge(packages: &mut Vec<Package>, new: Package) {
     }
 }
 
-fn package(chunk: &[u8], values: &[Rc<str>]) -> Result<Package> {
+fn package(chunk: &[u8], base: usize) -> Result<Package> {
     let header = usize::from(u16_at(chunk, 2)?);
     let id = u8::try_from(u32_at(chunk, 8)?).map_err(|_| Error("ID package rusak"))?;
     let name = slice(chunk, 12, 256)?.as_chunks::<2>().0.iter();
@@ -181,10 +261,14 @@ fn package(chunk: &[u8], values: &[Rc<str>]) -> Result<Package> {
         .map(|&pair| u16::from_le_bytes(pair))
         .take_while(|&unit| unit != 0);
     let name = String::from_utf16_lossy(&name.collect::<Vec<_>>());
-    let pool = |field: usize| -> Result<Vec<Rc<str>>> {
+    let pool = |field: usize| -> Result<Keys> {
         let at = u32_at(chunk, field)? as usize;
         let size = u32_at(chunk, at + 4)? as usize;
-        string_pool(slice(chunk, at, size)?)
+        let found = slice(chunk, at, size)?;
+        Ok(Keys {
+            chunk: base + at..base + at + size,
+            pool: Pool::parse(found)?,
+        })
     };
     let (type_names, keys) = (pool(268)?, pool(276)?);
     // Ditambahkan belakangan; header lama tidak punya.
@@ -194,99 +278,89 @@ fn package(chunk: &[u8], values: &[Rc<str>]) -> Result<Package> {
         0
     };
     let mut types = BTreeMap::<u8, Type>::new();
-    // Banyak entri boleh menunjuk byte yang sama; totalnya dibatasi supaya tidak meledak.
-    let mut budget = chunk.len() * 2;
     for child in chunks(chunk, header) {
-        let (kind, child) = child?;
+        let (kind, at, child) = child?;
         if kind != TYPE && kind != TYPE_SPEC {
             continue;
         }
         let id = slice(child, 8, 1)?[0];
-        let index = u32::from(id).checked_sub(1 + type_offset);
-        let type_name = index.and_then(|index| type_names.get(index as usize));
-        let type_name = type_name.ok_or(Error("tipe tanpa nama"))?;
         let found = types.entry(id).or_default();
-        found.name = type_name.clone();
+        if found.name.is_empty() {
+            let index = u32::from(id).checked_sub(1 + type_offset);
+            let names = slice(chunk, type_names.chunk.start - base, type_names.chunk.len())?;
+            let index = index.ok_or(Error("tipe tanpa nama"))?;
+            found.name = type_names.pool.get(names, index as usize)?;
+        }
         if kind == TYPE_SPEC {
             found.entry_count = u32_at(child, 12)?;
         } else {
-            found
-                .variants
-                .push(variant(child, &keys, values, &mut budget)?);
+            let config_size = u32_at(child, 20)? as usize;
+            found.variants.push(Variant {
+                config: Config::parse(slice(child, 20, config_size)?),
+                chunk: base + at..base + at + child.len(),
+                keys: keys.clone(),
+            });
         }
     }
     Ok(Package { id, name, types })
 }
 
-fn variant(
-    chunk: &[u8],
-    keys: &[Rc<str>],
-    values: &[Rc<str>],
-    budget: &mut usize,
-) -> Result<Variant> {
+/// Letak entri ke-`index` di chunk tipe; `None` kalau tidak ada di konfigurasi ini.
+fn entry_offset(chunk: &[u8], index: u16) -> Result<Option<usize>> {
     let header = usize::from(u16_at(chunk, 2)?);
     let flags = slice(chunk, 9, 1)?[0];
     let count = u32_at(chunk, 12)? as usize;
     let start = u32_at(chunk, 16)? as usize;
-    let config_size = u32_at(chunk, 20)? as usize;
-    let config = Config::parse(slice(chunk, 20, config_size)?);
     if count > chunk.len() / 2 {
         return Err(Error("jumlah entri melebihi chunk"));
     }
-    let mut entries = BTreeMap::new();
-    for slot in 0..count {
-        let (index, offset) = if flags & SPARSE != 0 {
-            let at = header + slot * 4;
-            let offset = usize::from(u16_at(chunk, at + 2)?) * 4;
-            (u16_at(chunk, at)?, Some(offset))
-        } else {
-            let offset = if flags & OFFSET16 != 0 {
-                let offset = u16_at(chunk, header + slot * 2)?;
-                (offset != u16::MAX).then(|| usize::from(offset) * 4)
+    let offset = if flags & SPARSE != 0 {
+        // Terurut menurut indeks.
+        let (mut low, mut high) = (0, count);
+        while low < high {
+            let middle = (low + high) / 2;
+            if u16_at(chunk, header + middle * 4)? < index {
+                low = middle + 1;
             } else {
-                let offset = u32_at(chunk, header + slot * 4)?;
-                (offset != u32::MAX).then_some(offset as usize)
-            };
-            let index = u16::try_from(slot).map_err(|_| Error("terlalu banyak entri"))?;
-            (index, offset)
-        };
-        let Some(offset) = offset else {
-            continue;
-        };
-        let at = start
+                high = middle;
+            }
+        }
+        if low < count && u16_at(chunk, header + low * 4)? == index {
+            Some(usize::from(u16_at(chunk, header + low * 4 + 2)?) * 4)
+        } else {
+            None
+        }
+    } else if usize::from(index) >= count {
+        None
+    } else if flags & OFFSET16 != 0 {
+        let offset = u16_at(chunk, header + usize::from(index) * 2)?;
+        (offset != u16::MAX).then(|| usize::from(offset) * 4)
+    } else {
+        let offset = u32_at(chunk, header + usize::from(index) * 4)?;
+        (offset != u32::MAX).then_some(offset as usize)
+    };
+    match offset {
+        Some(offset) => start
             .checked_add(offset)
-            .ok_or(Error("offset entri rusak"))?;
-        entries.insert(index, entry(chunk, at, keys, values, budget)?);
+            .map(Some)
+            .ok_or(Error("offset entri rusak")),
+        None => Ok(None),
     }
-    Ok(Variant { config, entries })
 }
 
-fn entry(
-    chunk: &[u8],
-    at: usize,
-    keys: &[Rc<str>],
-    values: &[Rc<str>],
-    budget: &mut usize,
-) -> Result<Entry> {
+fn entry(chunk: &[u8], at: usize, data: &[u8], keys: &Keys, strings: &Keys) -> Result<Entry> {
     let flags = u16_at(chunk, at + 2)?;
-    let string = |index: u32| {
-        let found = values.get(index as usize);
-        found.cloned().ok_or(Error("indeks string di luar pool"))
+    let checked = |kind: u8, value: u32| {
+        if kind == STRING_VALUE && value as usize >= strings.pool.count {
+            return Err(Error("indeks string di luar pool"));
+        }
+        Ok(Raw { kind, data: value })
     };
     // `Res_value`: ukuran u16, satu byte nol, tipe, lalu isinya.
-    let value = |at: usize| -> Result<Value> {
-        xml::typed(slice(chunk, at + 3, 1)?[0], u32_at(chunk, at + 4)?, string)
-    };
-    let mut spend = |bytes: usize| {
-        *budget = budget
-            .checked_sub(bytes)
-            .ok_or(Error("isi tabel melebihi batas"))?;
-        Ok::<_, Error>(())
-    };
-    spend(8)?;
-    let (key, data) = if flags & COMPACT != 0 {
+    let value = |at: usize| checked(slice(chunk, at + 3, 1)?[0], u32_at(chunk, at + 4)?);
+    let (key, found) = if flags & COMPACT != 0 {
         // Nama di tempat ukuran, tipe di byte atas flags, lalu isinya.
-        let value = xml::typed((flags >> 8) as u8, u32_at(chunk, at + 4)?, string)?;
+        let value = checked((flags >> 8) as u8, u32_at(chunk, at + 4)?)?;
         (u32::from(u16_at(chunk, at)?), Data::Value(value))
     } else {
         let size = usize::from(u16_at(chunk, at)?);
@@ -296,7 +370,8 @@ fn entry(
         } else {
             let parent = u32_at(chunk, at + 8)?;
             let count = u32_at(chunk, at + 12)? as usize;
-            spend(count.saturating_mul(12))?;
+            // Seluruh item harus muat sebelum apa pun dialokasikan.
+            slice(chunk, at + size, count.saturating_mul(12))?;
             let items = (0..count)
                 .map(|item| {
                     let at = at + size + item * 12;
@@ -306,7 +381,7 @@ fn entry(
             (key, Data::Bag { parent, items })
         }
     };
-    let name = keys.get(key as usize).cloned();
+    let name = keys.get(data, key as usize);
     let name = name.ok_or(Error("nama entri di luar pool"))?;
-    Ok(Entry { name, data })
+    Ok(Entry { name, data: found })
 }

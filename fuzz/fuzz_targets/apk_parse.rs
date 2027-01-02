@@ -12,7 +12,7 @@ fuzz_target!(|data: &[u8]| {
             let _ = archive.read(name, 1 << 20);
         }
     }
-    if let Ok(table) = Table::parse(data) {
+    if let Ok(table) = Table::parse(data.to_vec()) {
         for id in [0x7f01_0000, 0x7f04_0000] {
             let _ = table.resolve(id, &Config::default());
             let _ = table.name(id);

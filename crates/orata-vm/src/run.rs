@@ -14,9 +14,13 @@ pub struct Options {
     pub boot: Vec<PathBuf>,
     /// Folder data aplikasi.
     pub data: Option<PathBuf>,
+    pub system: Option<PathBuf>,
 }
 
 /// `Ok` berisi exit code program.
+/// Kelas pengganti framework, dari `java/framework`.
+const FRAMEWORK: &[u8] = include_bytes!("../../../java/framework/framework.dex");
+
 pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     let data = std::fs::read(path).map_err(|error| error.to_string())?;
     let parse = |data| DexContainer::parse(data).map_err(|error| error.to_string());
@@ -24,10 +28,14 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
         .iter()
         .map(|path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())))
         .collect::<Result<Vec<_>, _>>()?;
-    let boot = boot_data
+    let mut boot = boot_data
         .iter()
         .map(|data| parse(data))
         .collect::<Result<Vec<_>, _>>()?;
+    // Dipakai bersama resource sistem. Di depan, karena definisi pertama yang berlaku.
+    if options.system.is_some() {
+        boot.insert(0, parse(FRAMEWORK)?);
+    }
     let app = parse(&data)?;
     let mut linker = Linker::new(&boot).map_err(|error| error.to_string())?;
     let loader = linker
@@ -41,6 +49,9 @@ pub fn run(path: &Path, class: &str, options: &Options) -> Result<i32, String> {
     vm.set_trace(options.trace);
     if let Some(folder) = &options.data {
         vm.set_data_dir(folder.clone());
+    }
+    if let Some(folder) = &options.system {
+        vm.set_system_dir(folder.clone());
     }
 
     let descriptor = format!("L{};", class.replace('.', "/"));

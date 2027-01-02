@@ -4,7 +4,7 @@
 //! `aapt2` mencetaknya tak bertanda, sedangkan Android membacanya bertanda.
 
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::{Error, Result, SHORT, slice, u16_at, u32_at};
 
@@ -27,7 +27,7 @@ pub enum Value {
     Null,
     Reference(u32),
     Attribute(u32),
-    String(Rc<str>),
+    String(Arc<str>),
     Float(f32),
     /// Nilai dan satuannya.
     Dimension(f32, u8),
@@ -43,18 +43,18 @@ pub enum Value {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Attribute {
-    pub namespace: Option<Rc<str>>,
-    pub name: Rc<str>,
+    pub namespace: Option<Arc<str>>,
+    pub name: Arc<str>,
     /// ID resource atribut, kalau ada.
     pub resource_id: Option<u32>,
     /// Teks aslinya, kalau disimpan.
-    pub raw: Option<Rc<str>>,
+    pub raw: Option<Arc<str>>,
     pub value: Value,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Element {
-    pub name: Rc<str>,
+    pub name: Arc<str>,
     pub line: u32,
     pub attributes: Vec<Attribute>,
     pub children: Vec<Node>,
@@ -63,13 +63,13 @@ pub struct Element {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
     Namespace {
-        prefix: Rc<str>,
-        uri: Rc<str>,
+        prefix: Arc<str>,
+        uri: Arc<str>,
         line: u32,
         children: Vec<Node>,
     },
     Element(Element),
-    Text(Rc<str>),
+    Text(Arc<str>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -99,11 +99,11 @@ impl Document {
             let chunk = slice(data, at, size)?;
             at += size;
             let line = || u32_at(chunk, 8);
-            let string = |index: u32| -> Result<Rc<str>> {
+            let string = |index: u32| -> Result<Arc<str>> {
                 let found = strings.get(index as usize);
                 found.cloned().ok_or(Error("indeks string di luar pool"))
             };
-            let optional = |index: u32| -> Result<Option<Rc<str>>> {
+            let optional = |index: u32| -> Result<Option<Arc<str>>> {
                 (index != NO_STRING).then(|| string(index)).transpose()
             };
             match kind {
@@ -204,7 +204,7 @@ fn children<'a>(open: &'a mut [Node], top: &'a mut Vec<Node>) -> &'a mut Vec<Nod
 pub(crate) fn typed(
     data_type: u8,
     data: u32,
-    string: impl Fn(u32) -> Result<Rc<str>>,
+    string: impl Fn(u32) -> Result<Arc<str>>,
 ) -> Result<Value> {
     Ok(match data_type {
         0x00 => Value::Null,
@@ -230,30 +230,58 @@ fn complex(data: u32) -> f32 {
     mantissa / (1u64 << shift) as f32
 }
 
-pub(crate) fn string_pool(chunk: &[u8]) -> Result<Vec<Rc<str>>> {
-    let count = u32_at(chunk, 8)? as usize;
-    let utf8 = u32_at(chunk, 16)? & 0x100 != 0;
-    let start = u32_at(chunk, 20)? as usize;
-    let header = usize::from(u16_at(chunk, 2)?);
-    // Tiap string butuh offset empat byte, jadi `count` dibatasi ukuran chunk.
-    if count > chunk.len() / 4 {
-        return Err(Error("jumlah string melebihi pool"));
+/// Pool string. Isinya baru dibaca saat diminta, dan byte-nya dipinjam dari pemanggil.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Pool {
+    pub(crate) count: usize,
+    utf8: bool,
+    start: usize,
+    header: usize,
+}
+
+impl Pool {
+    pub(crate) fn parse(chunk: &[u8]) -> Result<Self> {
+        let pool = Self {
+            count: u32_at(chunk, 8)? as usize,
+            utf8: u32_at(chunk, 16)? & 0x100 != 0,
+            start: u32_at(chunk, 20)? as usize,
+            header: usize::from(u16_at(chunk, 2)?),
+        };
+        // Tiap string butuh offset empat byte, jadi `count` dibatasi ukuran chunk.
+        if pool.count > chunk.len() / 4 {
+            return Err(Error("jumlah string melebihi pool"));
+        }
+        Ok(pool)
     }
+
+    /// `chunk` harus yang dipakai [`Pool::parse`].
+    pub(crate) fn get(&self, chunk: &[u8], index: usize) -> Result<Arc<str>> {
+        if index >= self.count {
+            return Err(Error("indeks string di luar pool"));
+        }
+        let offset = u32_at(chunk, self.header + index * 4)? as usize;
+        let at = self.start.checked_add(offset).ok_or(SHORT)?;
+        let text = if self.utf8 {
+            utf8_string(chunk, at)?
+        } else {
+            utf16_string(chunk, at)?
+        };
+        Ok(text.into())
+    }
+}
+
+/// Seluruh isi pool, untuk XML yang memang dibaca semua.
+fn string_pool(chunk: &[u8]) -> Result<Vec<Arc<str>>> {
+    let pool = Pool::parse(chunk)?;
     // Banyak offset boleh menunjuk isi yang sama; totalnya dibatasi supaya tidak meledak.
     let mut budget = chunk.len() * 2;
-    (0..count)
+    (0..pool.count)
         .map(|index| {
-            let offset = u32_at(chunk, header + index * 4)? as usize;
-            let at = start.checked_add(offset).ok_or(SHORT)?;
-            let text = if utf8 {
-                utf8_string(chunk, at)?
-            } else {
-                utf16_string(chunk, at)?
-            };
+            let text = pool.get(chunk, index)?;
             budget = budget
                 .checked_sub(text.len())
                 .ok_or(Error("isi pool string melebihi batas"))?;
-            Ok(text.into())
+            Ok(text)
         })
         .collect()
 }

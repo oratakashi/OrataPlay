@@ -11,7 +11,7 @@ Membaca isi APK. Semua isinya tidak tepercaya, dan crate ini `#![forbid(unsafe_c
 - `zip`: central directory, entri `stored` dan `deflate` (lewat `miniz_oxide`). `read` meminta batas ukuran, dan memeriksa panjang serta CRC-32. Nama entri ganda, entri terenkripsi, dan ZIP64 ditolak.
 - `xml`: binary XML menjadi pohon namespace, elemen, dan teks, dengan nilai atribut bertipe. Kedalaman dan isi pool string dibatasi.
 
-- `table`: `resources.arsc` menjadi package, tipe, dan entri per konfigurasi, termasuk style, array, dan plurals. `get` memilih nilai untuk sebuah perangkat, `resolve` mengikuti referensi, dan `name` memberi `tipe/nama`.
+- `table`: byte `resources.arsc` disimpan apa adanya, dan string serta entri dibaca saat diminta. Isinya package, tipe, dan entri per konfigurasi, termasuk style, array, dan plurals. `get` memilih nilai untuk sebuah perangkat, `resolve` mengikuti referensi, dan `name` memberi `tipe/nama`.
 - `config`: `ResTable_config`, dengan aturan cocok dan lebih baik yang mengikuti `ResourceTypes.cpp`. Tanpa data CLDR, jadi pemilihan region dan script lebih sederhana daripada Android.
 
 ## Pembanding
@@ -20,6 +20,6 @@ Membaca isi APK. Semua isinya tidak tepercaya, dan crate ini `#![forbid(unsafe_c
 
 ## Belum ada
 
-- Tema dengan overlay, penggabungan resource framework dan aplikasi, dan native `AssetManager` (sisa P2-06).
+- Penggabungan style dan tema, serta resource aplikasi (sisa P2-06). Native-nya ada di [[Crate orata-vm]].
 - Chunk resource di balik feature flag, dan package dinamis.
 - Signature, split APK, dan ekstraksi ke disk beserta pemeriksaan path-nya (P3-01). `names` mengembalikan nama apa adanya.

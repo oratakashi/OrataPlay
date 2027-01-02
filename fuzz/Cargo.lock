@@ -152,6 +152,7 @@ name = "orata-vm"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "orata-apk",
  "orata-dex",
  "orata-sandbox",
  "windows-sys",

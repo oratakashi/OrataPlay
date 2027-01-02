@@ -68,16 +68,22 @@ fn dump(table: &Table) -> String {
             let name = table.name(resource).unwrap();
             writeln!(out, "    resource 0x{resource:08x} {name}").unwrap();
             for variant in &kind.variants {
-                let Some(found) = variant.entries.get(&(entry as u16)) else {
+                let Some(found) = table.entry(variant, entry as u16) else {
                     continue;
                 };
                 write!(out, "      ({}) ", qualifiers(&variant.config)).unwrap();
                 match &found.data {
-                    Data::Value(Value::String(text)) if text.starts_with("res/") => {
-                        writeln!(out, "(file) {text} type=XML").unwrap();
+                    Data::Value(raw) => match table.value(*raw) {
+                        Value::String(text) if text.starts_with("res/") => {
+                            writeln!(out, "(file) {text} type=XML").unwrap();
+                        }
+                        value => writeln!(out, "{}", show(table, &value)).unwrap(),
+                    },
+                    Data::Bag { parent, items } => {
+                        let items: Vec<_> =
+                            items.iter().map(|&(k, v)| (k, table.value(v))).collect();
+                        bag(&mut out, table, &kind.name, *parent, &items);
                     }
-                    Data::Value(value) => writeln!(out, "{}", show(table, value)).unwrap(),
-                    Data::Bag { parent, items } => bag(&mut out, table, &kind.name, *parent, items),
                 }
             }
         }
@@ -125,7 +131,7 @@ fn bag(out: &mut String, table: &Table, kind: &str, parent: u32, items: &[(u32, 
 
 #[test]
 fn matches_aapt2_dump() {
-    let table = Table::parse(&table_bytes()).unwrap();
+    let table = Table::parse(table_bytes()).unwrap();
     let expected = include_str!("fixtures/resources.txt").replace('\r', "");
     let expected = expected.strip_prefix("Binary APK\n").unwrap();
     assert_eq!(dump(&table), expected);
@@ -133,7 +139,7 @@ fn matches_aapt2_dump() {
 
 #[test]
 fn picks_the_value_for_the_device() {
-    let table = Table::parse(&table_bytes()).unwrap();
+    let table = Table::parse(table_bytes()).unwrap();
     let id = |name: &str| {
         let package = &table.packages[0];
         let all = package.types.iter().flat_map(|(kind, found)| {
@@ -186,7 +192,7 @@ fn chunks_of_one_package_are_merged() {
     data.extend_from_slice(&package);
     let size = (data.len() as u32).to_le_bytes();
     data[4..8].copy_from_slice(&size);
-    let table = Table::parse(&data).unwrap();
+    let table = Table::parse(data).unwrap();
     assert_eq!(table.packages.len(), 1);
     assert_eq!(table.name(0x7f09_0001).as_deref(), Some("string/nama"));
 }
@@ -196,13 +202,13 @@ fn damaged_input_never_panics() {
     let data = table_bytes();
     let device = Config::default();
     for length in 0..data.len() {
-        let _ = Table::parse(&data[..length]);
+        let _ = Table::parse(data[..length].to_vec());
     }
     for at in 0..data.len() {
         for value in [0, 1, 0x7f, 0x80, 0xff] {
             let mut damaged = data.clone();
             damaged[at] = value;
-            if let Ok(table) = Table::parse(&damaged) {
+            if let Ok(table) = Table::parse(damaged) {
                 for id in [0x7f04_0000, 0x7f0a_0001] {
                     let _ = table.resolve(id, &device);
                     let _ = table.name(id);

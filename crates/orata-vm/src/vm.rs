@@ -664,6 +664,11 @@ impl<'a> Vm<'a> {
         self.machine.files.root = Some(folder);
     }
 
+    /// Folder image berisi `system/` dan `product/`, tempat resource framework dibaca.
+    pub fn set_system_dir(&mut self, folder: std::path::PathBuf) {
+        self.machine.assets.system = Some(folder);
+    }
+
     /// Menulis setiap method yang dipanggil ke stderr.
     pub fn set_trace(&mut self, trace: bool) {
         self.trace = trace;

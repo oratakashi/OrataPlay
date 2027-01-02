@@ -4,6 +4,7 @@
 //! melewati alokasi kecuali sudah ada di register atau di handle.
 
 mod arith;
+mod assets;
 mod charset;
 mod core;
 mod files;
@@ -118,6 +119,7 @@ enum Native {
     Reflect(reflect::Reflect),
     Platform(platform::Platform),
     File(files::Fs),
+    Assets(assets::Call),
     Parcel(parcel::Call),
     Framework(framework::Framework),
     Os(os::Os),
@@ -244,6 +246,9 @@ fn natives() -> NativeRegistry<Native> {
     for (name, native) in parcel::NATIVES {
         registry.register(*name, Native::Parcel(*native));
     }
+    for (name, native) in assets::NATIVES {
+        registry.register(*name, Native::Assets(*native));
+    }
     for (name, native) in files::NATIVES {
         registry.register(*name, Native::File(*native));
     }
@@ -278,6 +283,7 @@ pub(crate) struct Machine<'a> {
     pub(crate) files: files::Files,
     queues: Vec<framework::Queue>,
     parcels: Vec<Option<parcel::Parcel>>,
+    pub(crate) assets: assets::Assets,
 }
 
 impl Machine<'_> {
@@ -301,6 +307,7 @@ impl Machine<'_> {
             files: Default::default(),
             queues: Vec::new(),
             parcels: Vec::new(),
+            assets: assets::Assets::default(),
         }
     }
 
