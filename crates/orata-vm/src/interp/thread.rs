@@ -412,7 +412,68 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             let trace = self.take_uncaught();
             eprintln!("Exception in thread \"Thread-{}\" {trace}", self.tid);
         }
+        self.exit_java();
         self.finish();
+    }
+
+    /// Yang dilakukan ART saat thread selesai: `nativePeer` jadi 0, lalu yang `join` bangun.
+    fn exit_java(&mut self) {
+        let object = self.stack().thread;
+        let vm = self.vm();
+        let Some(offset) = vm.known.thread_lock else {
+            return;
+        };
+        let lock = ObjRef(vm.heap.read_u32(object, offset));
+        vm.heap.write_u32(object, vm.known.thread_id, 0);
+        // Gagal hanya kalau VM sedang berhenti.
+        if !lock.is_null() && self.monitor_enter(lock).is_ok() {
+            let _ = self.notify(lock, true);
+            let _ = self.monitor_exit(lock);
+        }
+    }
+
+    /// Objek `Thread` main dibentuk lewat konstruktor yang sama dengan yang dipakai ART.
+    fn construct_main_thread(&mut self, object: ObjRef) -> Exec {
+        if self.vm().known.thread_lock.is_none() {
+            return Ok(());
+        }
+        let thread = self.vm().known.thread;
+        self.ensure_initialized(thread)?;
+        let group = self.boot_class("Ljava/lang/ThreadGroup;")?;
+        self.ensure_initialized(group)?;
+        let linker = &self.vm().linker;
+        let field = linker.find_field(
+            group,
+            group,
+            "mainThreadGroup",
+            "Ljava/lang/ThreadGroup;",
+            true,
+        );
+        let field = self.check(field)?;
+        let found = self.vm().static_field(field);
+        let (holder, offset, _) = self.check(found)?;
+        let found = self.vm().linker.find_method(
+            thread,
+            thread,
+            "<init>",
+            "(Ljava/lang/ThreadGroup;Ljava/lang/String;IZ)V",
+            InvokeKind::Direct,
+        );
+        let constructor = self.check(found)?;
+        let (_, name) = self.string_result(&(*b"main").map(u16::from))?;
+        let group = ObjRef(self.vm().heap.read_u32(holder, offset));
+        let arguments = [
+            (object.0, object),
+            (group.0, group),
+            (name.0, name),
+            (5, ObjRef::NULL),
+            (0, ObjRef::NULL),
+        ];
+        self.call(constructor, &arguments)?;
+        // ART menginisialisasi `System` sebelum kode aplikasi; kalau dipicu belakangan dari
+        // `<clinit>` yang dipakainya sendiri, ia melihat kelas yang setengah jadi.
+        let system = self.boot_class("Ljava/lang/System;")?;
+        self.ensure_initialized(system)
     }
 
     fn take_uncaught(&mut self) -> String {
@@ -514,8 +575,20 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             }
             Native::Interrupted => result.0 = self.take_interrupt().into(),
             Native::CurrentThread => result = object(self.stack().thread),
+            // Urutan `Thread.State`: NEW, RUNNABLE, ..., TERMINATED.
+            // shortcut: thread yang menunggu atau terblokir juga dilaporkan RUNNABLE.
+            Native::Status => {
+                let target = self.thread_id(this);
+                let started = arguments.get(1).is_some_and(|a| a.0 != 0);
+                result.0 = match self.info(target) {
+                    Some(_) => 1,
+                    None if started => 5,
+                    None => 0,
+                };
+            }
             Native::Sleep => {
-                let millis = long(0);
+                // `sleep(long)` di core library mini, `sleep(Object, long, int)` di `core-oj`.
+                let millis = long(usize::from(arguments.len() > 2));
                 let deadline = self.deadline(millis)?;
                 loop {
                     if self.take_interrupt() {
@@ -530,6 +603,10 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
                 }
             }
             Native::Lang(native) => result = self.lang_native(native, arguments)?,
+            Native::Core(native) => result = self.core_native(native, arguments)?,
+            Native::Reflect(native) => result = self.reflect_native(native, arguments)?,
+            Native::Os(native) => result = self.os_native(native, arguments)?,
+            Native::Icu(native) => result = self.icu_native(native, arguments)?,
             Native::Lookup => result = object(self.new_lookup()?),
             Native::FindVarHandle => result = object(self.find_var_handle(arguments, false)?),
             Native::FindStaticVarHandle => result = object(self.find_var_handle(arguments, true)?),
@@ -563,6 +640,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             let vm = self.vm();
             vm.heap.write_u32(object, vm.known.thread_id, tid);
             self.stack().thread = object;
+            self.construct_main_thread(object)?;
             self.ensure_initialized(class)?;
             self.call(method, arguments)
         });
@@ -575,6 +653,7 @@ impl<'s, 'e, 'v, 'a> Cx<'s, 'e, 'v, 'a> {
             Err(Unwind::Thrown) => Err(Some(self.take_uncaught())),
             Err(Unwind::Exit) => Err(None),
         };
+        self.exit_java();
         self.vm().machine.threads.remove(&tid);
         self.shared.wake();
         // Semua monitor milik thread utama lepas saat ia selesai.

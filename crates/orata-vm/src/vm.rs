@@ -138,6 +138,8 @@ pub(crate) struct Known {
     pub backtrace: FieldRef,
     pub thread_id: u32,
     pub thread_daemon: u32,
+    /// Monitor yang ditunggu `Thread.join`; hanya ada di `core-oj`.
+    pub thread_lock: Option<u32>,
     class: ClassId,
     pub(crate) string: ClassId,
     soft: ClassId,
@@ -223,8 +225,11 @@ impl<'a> Vm<'a> {
             detail_message,
             cause,
             backtrace,
-            thread_id: offset(thread, "vmId", "I")?,
+            // `core-oj` menyimpan peer native di `nativePeer`; core library mini di `vmId`.
+            thread_id: offset(thread, "nativePeer", "J")
+                .or_else(|_| offset(thread, "vmId", "I"))?,
             thread_daemon: offset(thread, "daemon", "Z")?,
+            thread_lock: offset(thread, "lock", "Ljava/lang/Object;").ok(),
             class,
             string,
             soft,

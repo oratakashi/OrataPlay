@@ -80,7 +80,7 @@ fn is_reference(ty: u8) -> bool {
 }
 
 /// Pelebaran primitif yang diizinkan Java. Boxing tidak termasuk.
-fn widen(from: u8, to: u8, bits: u64) -> Option<u64> {
+pub(super) fn widen(from: u8, to: u8, bits: u64) -> Option<u64> {
     let opcode = match (from, to) {
         _ if from == to => return Some(bits),
         (b'B', b'S' | b'I') | (b'C' | b'S', b'I') => return Some(bits),
@@ -129,13 +129,13 @@ impl Cx<'_, '_, '_, '_> {
         self.throw("Ljava/lang/ClassCastException;", Some(message))
     }
 
-    fn boot_class(&mut self, descriptor: &str) -> Exec<ClassId> {
+    pub(super) fn boot_class(&mut self, descriptor: &str) -> Exec<ClassId> {
         let result = self.vm().linker.load_class(Linker::BOOT, descriptor);
         self.check(result)
     }
 
     /// Offset field milik kelas boot, dicari berdasarkan nama (ADR 0001).
-    fn boot_field(&mut self, class: &str, name: &str, ty: &str) -> Exec<u32> {
+    pub(super) fn boot_field(&mut self, class: &str, name: &str, ty: &str) -> Exec<u32> {
         let class = self.boot_class(class)?;
         let linker = &self.vm().linker;
         let field = linker

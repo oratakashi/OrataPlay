@@ -124,3 +124,21 @@ fn run_reports_bad_input() {
         assert_eq!(orata_vm(arguments).status.code(), Some(2));
     }
 }
+
+#[test]
+fn boot_option_replaces_the_mini_core_library() {
+    let bootstrap = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../java/bootstrap/bootstrap.dex"
+    );
+    let program = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/programs/java.dex"
+    );
+    let output = orata_vm(&["run", "--boot", bootstrap, program, "Bits"]);
+    assert!(output.status.success(), "{output:?}");
+
+    let output = orata_vm(&["run", "--boot", "tidak-ada.dex", program, "Bits"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("tidak-ada.dex"));
+}

@@ -124,6 +124,19 @@ cargo run -p orata-vm -- disasm crates/orata-dex/tests/fixtures/d8/d8-039.dex
 python tools/system-image/natives.py \\wsl.localhost\Ubuntu-24.04\home\oratakashi\android\orata-image tools/system-image/natives.tsv
 ```
 
+### Boot classpath asli (P2-03)
+
+`orata-vm run --boot <file.dex> ...` mengganti core library mini dengan DEX lain, berurutan. Dengan `core-oj`, `core-libart`, `okhttp`, `bouncycastle`, `apache-xml`, dan `core-icu4j` dari image P2-01, ke-50 program uji Fase 0 memberi stdout dan exit code yang sama dengan JVM. Core library mini masih jadi default, karena image-nya tidak ada di repo dan CI.
+
+Native-nya dibagi per berkas di `src/interp/`:
+
+- `core.rs`: `Unsafe`, `String`, `Character`, `Class`, dan `Thread`.
+- `reflect.rs`: `java.lang.reflect`.
+- `os.rs`: `VMRuntime`, `libcore.io.Linux` (hanya stdout dan stderr), dan `StringFactory`.
+- `charset.rs`: pengganti ICU4C untuk enam charset standar Java.
+
+Banyak yang masih stub dan ditandai `shortcut:`, di antaranya anotasi kelas dalam, konstanta `OsConstants`, dan file sungguhan.
+
 ## Rancangan
 
 [[0001-layout-objek|layout objek]], [[0002-gc|GC]], [[0003-model-thread|thread]], [[0004-frame-interpreter|frame]], [[0005-dex-tidak-valid|DEX tidak valid]], [[0006-bangun-thread|bangun thread]], dan [[0007-method-handle-ditunda|VarHandle]].
